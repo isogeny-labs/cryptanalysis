@@ -57,6 +57,7 @@ pub mod pipeline;
 pub mod plane_trigonal;
 pub mod poly;
 pub mod quartic;
+pub mod relfile;
 pub mod rho;
 pub mod sparse;
 pub mod supersingular;

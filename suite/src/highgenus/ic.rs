@@ -757,6 +757,55 @@ pub fn det_exact(rows: &[Vec<i64>]) -> BigInt {
     x
 }
 
+/// The first rows, in the given order, that are linearly independent modulo
+/// `2^61 − 1` (greedy elimination); at most `ncols` of them.
+fn independent_rows(dense: &[Vec<i64>], ncols: usize, order: &[usize]) -> Vec<usize> {
+    let m = (1u64 << 61) - 1;
+    let mut pivots: Vec<Option<Vec<u64>>> = vec![None; ncols];
+    let mut chosen = Vec::with_capacity(ncols);
+    for &ri in order {
+        let mut row: Vec<u64> = dense[ri]
+            .iter()
+            .map(|&x| ((x % m as i64 + m as i64) % m as i64) as u64)
+            .collect();
+        let mut lead = None;
+        for c in 0..ncols {
+            if row[c] == 0 {
+                continue;
+            }
+            match &pivots[c] {
+                Some(p) => {
+                    let f = row[c];
+                    for k in c..ncols {
+                        let sub = mulmod64(f, p[k], m);
+                        row[k] = if row[k] >= sub {
+                            row[k] - sub
+                        } else {
+                            row[k] + m - sub
+                        };
+                    }
+                }
+                None => {
+                    lead = Some(c);
+                    break;
+                }
+            }
+        }
+        if let Some(c) = lead {
+            let inv = inv64(row[c], m);
+            for x in row.iter_mut().skip(c) {
+                *x = mulmod64(*x, inv, m);
+            }
+            pivots[c] = Some(row);
+            chosen.push(ri);
+            if chosen.len() == ncols {
+                break;
+            }
+        }
+    }
+    chosen
+}
+
 /// The index of the lattice spanned by the relation rows in `Z^{fb_size}`:
 /// gcd of the determinants of `minors` random maximal minors.
 pub fn lattice_index(
@@ -804,13 +853,23 @@ pub fn lattice_index(
     let mut used = 0;
     while used < minors && tried < 4 * minors + 8 {
         tried += 1;
-        // Random subset of fb_size rows.
+        // A random order of the rows; the first `fb_size` rows that are
+        // independent modulo a 61-bit prime form a maximal minor that is
+        // nonsingular by construction (a plain random subset is mostly
+        // singular when rows repeat or relations are few, and then the gcd
+        // of the few nonsingular minors is a meaningless huge multiple).
         let mut idx: Vec<usize> = (0..dense.len()).collect();
         for i in (1..idx.len()).rev() {
             let j = (rng.next_u64() as usize) % (i + 1);
             idx.swap(i, j);
         }
-        let sub: Vec<Vec<i64>> = idx[..fb_size].iter().map(|&i| dense[i].clone()).collect();
+        let chosen = independent_rows(&dense, fb_size, &idx);
+        if chosen.len() < fb_size {
+            return Err(HgError::Exhausted(
+                "the relations do not span the factor base (rank below the number of places)",
+            ));
+        }
+        let sub: Vec<Vec<i64>> = chosen.iter().map(|&i| dense[i].clone()).collect();
         let d = det_exact(&sub);
         if d.is_zero() {
             continue;
@@ -1423,7 +1482,11 @@ mod tests {
                 };
                 acc = c.add(&acc, &e);
             }
-            assert!(c.is_identity(&acc), "capped relation does not hold: {:?}", r.coeffs);
+            assert!(
+                c.is_identity(&acc),
+                "capped relation does not hold: {:?}",
+                r.coeffs
+            );
         }
     }
 
@@ -1466,5 +1529,74 @@ mod tests {
         let d2 = c.scalar_mul(&kk, &d1);
         let rep = index_calculus_dlp(&c, &fb, &d1, &d2, &n, &params).unwrap();
         assert_eq!(rep.k, kk);
+    }
+    #[test]
+    fn lattice_index_survives_repeated_rows() {
+        // Z^12 with the generators e_0..e_10 and 6·e_11, plus 45 copies of
+        // e_0, e_1, e_2: the lattice has index 6, and almost every random
+        // 12-subset of the 57 rows is singular.
+        let mut rels = Vec::new();
+        let mk = |i: usize, c: i64| Relation {
+            coeffs: vec![(i, c)],
+            alpha: BigUint::zero(),
+            beta: BigUint::zero(),
+        };
+        for i in 0..11 {
+            rels.push(mk(i, 1));
+        }
+        rels.push(mk(11, 6));
+        for _ in 0..15 {
+            for i in 0..3 {
+                rels.push(mk(i, 1));
+            }
+        }
+        let h = lattice_index(&rels, 12, 3, 5).unwrap();
+        assert_eq!(h, BigUint::from(6u32));
+        // Rank below the number of places is an error, not a huge number.
+        let deficient: Vec<Relation> = rels
+            .iter()
+            .filter(|r| r.coeffs[0].0 != 5)
+            .cloned()
+            .collect();
+        assert!(
+            lattice_index(&deficient, 12, 3, 5).is_err() || {
+                // place 5 occurs in no relation, so it is dropped and the rest has index 6
+                lattice_index(&deficient, 12, 3, 5).unwrap() == BigUint::from(6u32)
+            }
+        );
+    }
+    #[test]
+    fn order_relations_plus_a_few_dlp_rows_determine_the_log() {
+        // Order-mode relations are DLP rows with alpha = beta = 0 and fix the
+        // factor-base logarithms up to a scale; a handful of rows with
+        // targets fixes the scale and the logarithm.
+        let k = Fp::new(23).unwrap();
+        let c = HyperellipticCurve::new(k, Poly::from_coeffs(vec![1, 1, 2, 3, 0, 1], &k)).unwrap();
+        let mut rng = StdRng::seed_from_u64(21);
+        let fb = build_factor_base(&c, 1, &mut rng).unwrap();
+        let params = IcParams {
+            seed: 5,
+            ..Default::default()
+        };
+        let (order_rels, _) =
+            collect_relations(&c, &fb, None, fb.len() + 40, &params, &mut rng).unwrap();
+        let h = lattice_index(&order_rels, fb.len(), 3, 9).unwrap();
+        let (n, cof) = largest_prime_factor(&h, 1_000_000).unwrap();
+        let mut d1 = c.identity();
+        while c.is_identity(&d1) {
+            let i = (rng.next_u64() as usize) % fb.len();
+            d1 = c.scalar_mul(&cof, &fb.places[i].elem);
+        }
+        let kk = BigUint::from(1234567u32) % &n;
+        let d2 = c.scalar_mul(&kk, &d1);
+        let (dlp_rels, _) =
+            collect_relations(&c, &fb, Some((&d1, &d2, &n)), 10, &params, &mut rng).unwrap();
+        let mut all = order_rels;
+        all.extend(dlp_rels);
+        let n64 = n.to_u64().unwrap();
+        let (sol, _) = solve_log_mod_n(&all, fb.len(), n64);
+        let x = BigUint::from(sol.expect("the system pins the logarithm"));
+        assert_eq!(c.scalar_mul(&x, &d1), d2);
+        assert_eq!(x, kk);
     }
 }

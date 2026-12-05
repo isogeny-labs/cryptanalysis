@@ -1,4 +1,4 @@
-# Higher-genus panel results (2026-11-21)
+# Higher-genus panel results (2026-11-21, wording corrected 2026-12-05)
 
 Functional verification of `suite/src/highgenus/` on one 4-core cloud host,
 produced by `suite/examples/highgenus_panel.rs`; raw rows (JSON lines,
@@ -11,6 +11,39 @@ are seeded (`--seed 1`) and printed in the JSON rows.
 
 Engines: `cantor` = hyperelliptic Mumford/Cantor; `kummer` = one-point
 superelliptic ideal arithmetic (non-hyperelliptic for `m ≥ 3`, `g ≥ 5`).
+
+> **Correction, 2026-12-05.** Two things changed how the relation-lattice
+> numbers in this file must be read.
+>
+> 1. **They are candidate lattice indices, not orders.** The index of the
+>    lattice spanned by the collected relations is a multiple of the order of
+>    the subgroup the occurring places generate, and equals it only if the
+>    collected lattice is the whole relation lattice
+>    ([ORDER_CERTIFICATION_AUDIT.md](ORDER_CERTIFICATION_AUDIT.md)). Tables
+>    and prose below say "index" accordingly. The raw JSON rows in
+>    [`panel/`](panel/) keep their original key `order` so the data is not
+>    rewritten. The planted logarithms, which are verified by a scalar
+>    multiplication, are unaffected.
+> 2. **The 2026-11-21 indices used a flawed minor selection.** `lattice_index`
+>    took the gcd of three random maximal minors; when most random row subsets
+>    are singular it kept the one or two nonsingular minors, so it could
+>    return a large multiple of the index. Found on 2026-12-05 while
+>    re-collecting 138 relations (new collector) on the genus-23 F₃ curve of
+>    the table: with the old selection the full set gave 103457735104
+>    (37 bits), a random 70% subset gave exactly twice that, and a random 85%
+>    subset gave a 349-bit number (a multiple of it); with the new selection all three give
+>    103457735104. The 2026-11-21 table reports 38 bits for this curve from a
+>    different, smaller sample (107 relations), so that difference cannot be
+>    pinned on the selection alone. The old-selection values were observed
+>    interactively and cannot be rerun without the pre-fix source
+>    (`5678445e`); the relations are kept in
+>    [`evidence/g23-index-20261205/`](evidence/g23-index-20261205/) and the
+>    failure class is pinned by the unit test `lattice_index_survives_repeated_rows`.
+>    Rows below were **not** recomputed unless marked; treat their index bits
+>    as candidates that may be inflated multiples. `lattice_index` now picks
+>    rows independent modulo `2^61 − 1`, so every minor is nonsingular, and
+>    `highgenus_order merge-order` reports the index of random 70% and 85%
+>    subsets next to the full one.
 
 ## Pollard rho on planted instances (known prime subgroup order)
 
@@ -38,9 +71,9 @@ superelliptic ideal arithmetic (non-hyperelliptic for `m ≥ 3`, `g ≥ 5`).
 | cantor | 11 | - | - | 2 | 8832 | - | - | - | - | - | 1224.4 | error: budget exhausted: relation search trials (dlp mode) |
 | kummer | 7 | y^3 = x^8 + 2 over F_73 | 21 | 2 | 2836 | 55418 | 5.15e-02 | 77863 | 2741 | 3567 | 41.4 | verified |
 
-## Index calculus, order from the relation lattice, then a verified logarithm (random curves over small fields)
+## Index calculus, candidate lattice index from the relation lattice, then a verified logarithm (random curves over small fields)
 
-| engine | g | p | curve | B | FB | trials | smooth rate | walk ops | order bits | Hasse–Weil | h·R = 0 | det ms | wall s | DLP |
+| engine | g | p | curve | B | FB | trials | smooth rate | walk ops | index bits (candidate, old selection) | Hasse–Weil | h·R = 0 (3 random places) | det ms | wall s | DLP |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | cantor | 23 | 3 | y² = x^47 + x^46 + 2*x^45 + x^44 + x^40 + x^3… | 5 | 86 | 23518 | 4.34e-03 | 23610 | 38 | True | True | 507 | 1.3 | N 15 bits: verified (23892 trials, 1 ms LA) |
 | cantor | 31 | 3 | y² = x^63 + x^62 + 2*x^61 + x^60 + x^59 + x^5… | 6 | 210 | 1515127 | 1.49e-04 | 1515331 | 49 | True | True | 3440 | 98.7 | N 24 bits: verified (1481936 trials, 8 ms LA) |
@@ -65,6 +98,6 @@ superelliptic ideal arithmetic (non-hyperelliptic for `m ≥ 3`, `g ≥ 5`).
 - **Rho, hyperelliptic**: planted `y² = x^{2g+1} + a` with the exact order from Jacobi sums; verified at every sampled genus 5, 7, 11, 23, 47, 97, 131. Genus 131 (1393-bit Jacobian, 22-bit subgroup) took 40 s.
 - **Rho, non-hyperelliptic**: `y³ = x⁸ + a` (g = 7) and `y³ = x⁹⁸ + a` (g = 97, 1020-bit Jacobian) through the rank-3 ideal engine; `y^{2g+1} = x(1−x)²` at g = 5, 11, 23 through the rank-`2g+1` engine (rank 47 ≈ 7 s per group operation, 44 min for the genus-23 solve). No known-order non-hyperelliptic curve of genus 131 with usable arithmetic in this version.
 - **IC, known order**: works where places of degree ≤ 2 make degree-`g` norms smooth often enough: g = 5 (hyperelliptic, F₂₃) and g = 7 (`y³ = x⁸ + a` over F₇₃, 2836 places, dense solve of dimension 2741 in 3.6 s). The g = 11 hyperelliptic cell on F₁₃₉ exhausted 5·10⁷ trials with 8832 places: that regime needs `B = 3` and sparse linear algebra, which this version does not have.
-- **IC, order from the relation lattice** (the `g ≫ log q` regime): hyperelliptic g = 23, 31 over F₃ and trigonal g = 5, 11 (F₇), 23, 47 (F₂), each followed by a verified logarithm in the largest prime subgroup. The genus-47 trigonal row (231 places, 1.4·10⁵ trials, 51-bit order, 37-bit prime subgroup) is the largest complete non-hyperelliptic solve here. The first g = 11 and g = 47 trigonal attempts failed because unused factor-base columns made every minor singular; the fix (index over the occurring places) is in the same PR and the reruns are the rows shown.
+- **IC, candidate lattice index from the relation lattice** (the `g ≫ log q` regime): hyperelliptic g = 23, 31 over F₃ and trigonal g = 5, 11 (F₇), 23, 47 (F₂), each followed by a verified logarithm in the largest prime subgroup. The genus-47 trigonal row (231 places, 1.4·10⁵ trials, 51-bit candidate index, 37-bit prime subgroup) is the largest complete non-hyperelliptic solve here. The first g = 11 and g = 47 trigonal attempts failed because unused factor-base columns made every minor singular; the fix (index over the occurring places) is in the same PR and the reruns are the rows shown.
 - **Probes**: at g = 47 over F₃ (`B = 7`, 492 places) the measured rate 10⁻⁵ per trial at 0.12 ms per trial puts a full run at ~1.5 h; at g = 97 and 131 the measured rates with `B = 12` (and a 69923-place base at g = 131 over F₃) confirm the Enge–Gaudry regime is out of reach on one host, as the `L(1/2)` estimate says.
 - **Stopped run**: the genus-47 hyperelliptic order computation over F₃ (`ic-order --genera 47 --p 3 --bound 7`, 492 places, measured 10⁻⁵ smooth per 0.12 ms trial) was stopped by the session's 2 h background limit before collecting its ~5·10⁷ trials; it is not a negative result, only an unfinished one, and belongs on a lab host.

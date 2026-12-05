@@ -30,6 +30,7 @@ claim.
 | `rho.rs` | distinguished-point `r`-adding rho with the negation map on any `JacobianGroup` |
 | `ic.rs` | `IndexCalculusCurve` trait (places, decomposition), factor base, relation walk, candidate lattice index (exact CRT determinants of sampled minors; not a certified Jacobian order), dense solve mod `N`, verified logarithm |
 | `instances.rs` | planted `D₂ = k D₁` on both engines |
+| `relfile.rs` | append-only JSON-lines relation files (`highgenus.relfile/v1`) for resumable multi-process collection: run header with factor-base digest, resume, partial-line skip, foreign-header refusal, dedupe, and independent re-verification of every relation in the curve group |
 | `lines.rs` | line / interpolation relations `y − L(x)` (Diem's plane-curve relations; residual `g − 1` on plane quartics), vertical relations, relation replay |
 | `sparse.rs` | structured Gaussian elimination mod a prime `N < 2^256`, then a dense core or, for cores of 1000+ columns when cheaper, Wiedemann (symmetric preconditioner, Berlekamp–Massey, outcomes checked on the core rows) |
 | `zeta.rs` | exact `#Jac = L(1)` from point counts over `F_{p^d}`, `d ≤ g` |
@@ -42,6 +43,16 @@ Command line: `ca-ic hec` (also `crax ic hec`), documented in
 [`IC_HEC_CLI.md`](IC_HEC_CLI.md): hyperelliptic curves of genus 2–32 (to
 64), plane quartics (Picard `y³ = f₄`, `y⁴ = f₃`) and the other one-point
 superelliptic models, on planted known-answer instances.
+
+Parallel, resumable collection for odd characteristic, where `ca-ic hec
+--relations-file` does not apply (it needs the fast `F_2^k` walk) and the
+generic order phase is single-core and in memory:
+`suite/examples/highgenus_order.rs` (`collect` per worker, `merge-order`,
+`solve`; usage in its header comment). `merge-order` re-verifies every
+relation in the group, reports the candidate lattice index of the full set
+and of random 70% and 85% subsets, and checks that the index kills every
+place that occurs; `solve --order-files` reuses the order relations
+(`α = β = 0`) so only a few relations with targets are collected.
 
 Example: `suite/examples/highgenus_panel.rs`
 
