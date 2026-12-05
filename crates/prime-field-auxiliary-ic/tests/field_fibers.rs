@@ -76,6 +76,97 @@ fn torus_roots<const B: u32>(base: &FactorBase<B>) -> Vec<u64> {
     }
     roots
 }
+
+#[test]
+fn torus_subgroup_matches_the_distinct_chebyshev_roots() {
+    let source = Curve::<7>::new(2, 51).unwrap();
+    for curve in [source, source.quadratic_twist(126).unwrap()] {
+        for depth in 1..=7 {
+            let roots: Vec<_> = (0..127)
+                .filter(|&x| (0..depth).fold(x, |v, _| (v * v + 125) % 127) == 2)
+                .collect();
+            assert_eq!(roots.len(), (1 << (depth - 1)) + 1);
+            let direct = FactorBase::without_maps(curve, &roots);
+            for backend in [Backend::Scalar, Backend::Auto] {
+                let result = FactorBase::torus_subgroup(curve, depth, None, backend);
+                let Ok(control) = &direct else {
+                    assert_eq!(result.unwrap_err(), *direct.as_ref().unwrap_err());
+                    continue;
+                };
+                let base = result.unwrap();
+                assert_eq!(base.raw_root_count(), roots.len());
+                assert_eq!(base.terminal_coordinate(), 2);
+                assert_eq!(base.representatives(), control.representatives());
+                let mut actual = base.workspace();
+                let mut expected = control.workspace();
+                for q in (0..127).filter_map(|x| curve.lift_x(x).unwrap()) {
+                    assert_eq!(
+                        base.decompose(q, &mut actual).unwrap().is_some(),
+                        control.decompose(q, &mut expected).unwrap().is_some(),
+                        "depth {depth}, backend {backend:?}, q = {q:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn velu_tower_lifts_a_coset_on_an_independent_target() {
+    let source = Curve::<7>::new(1, 0).unwrap();
+    let target = Curve::<7>::new(2, 51).unwrap();
+    assert_eq!(source.quadratic_twist(3).unwrap().coefficients(), (9, 0));
+    for invalid in [0, 1, 4, 127] {
+        assert!(source.quadratic_twist(invalid).is_err());
+    }
+    for auxiliary in [source, source.quadratic_twist(3).unwrap()] {
+        let fiber = (0..127)
+            .filter_map(|x| auxiliary.lift_x(x).unwrap())
+            .find(|&point| {
+                auxiliary.mul(Some(point), 64).unwrap().is_some()
+                    && auxiliary.mul(Some(point), 128).unwrap().is_none()
+            })
+            .unwrap();
+        let kernel = auxiliary.mul(Some(fiber), 16).unwrap().unwrap();
+        let roots: Vec<_> = (0..8)
+            .map(|j| auxiliary.mul(Some(fiber), 1 + 16 * j).unwrap().unwrap().x())
+            .collect();
+        let base =
+            FactorBase::from_auxiliary_curve(target, auxiliary, 3, kernel, fiber, Backend::Scalar)
+                .unwrap();
+        let direct = FactorBase::without_maps(target, &roots).unwrap();
+        assert!(base.uses_auxiliary_maps());
+        assert_eq!(base.raw_root_count(), 8);
+        assert_eq!(base.representatives(), direct.representatives());
+        let mut actual = base.workspace();
+        let mut expected = direct.workspace();
+        for q in (0..127).filter_map(|x| target.lift_x(x).unwrap()) {
+            assert_eq!(
+                base.decompose(q, &mut actual).unwrap().is_some(),
+                direct.decompose(q, &mut expected).unwrap().is_some()
+            );
+        }
+        assert!(FactorBase::from_auxiliary_curve(
+            target,
+            auxiliary,
+            2,
+            kernel,
+            fiber,
+            Backend::Scalar
+        )
+        .is_err());
+        assert!(FactorBase::from_auxiliary_curve(
+            target,
+            auxiliary,
+            3,
+            kernel,
+            kernel,
+            Backend::Scalar
+        )
+        .is_err());
+    }
+}
+
 fn explicit_product<const B: u32>(curve: Curve<B>, roots: &[u64], x: u64, target: u64) -> u64 {
     let p = curve.modulus();
     let (a, b) = curve.coefficients();

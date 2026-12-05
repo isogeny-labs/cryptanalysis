@@ -96,6 +96,13 @@ pub enum FactorBaseEncoding {
         /// Primitive trace used to choose the terminal fiber.
         trace: u64,
     },
+    /// Traces of the order-2^depth subgroup of the norm-one torus.
+    TorusSubgroup {
+        /// Number of doubling maps, with terminal value 2.
+        depth: u8,
+        /// Primitive trace used to enumerate the subgroup.
+        trace: u64,
+    },
 }
 
 /// Target-independent random-base preparation counters, not performance evidence.
@@ -343,6 +350,88 @@ impl S3QueryConsts {
 }
 
 impl<const B: u32> FactorBase<B> {
+    /// Use the x-coordinates of a complete coset on an auxiliary curve.
+    ///
+    /// `kernel` must have exact order `2^depth` on `auxiliary`. The coset of
+    /// `fiber` must have distinct affine x-coordinates. Each source coordinate
+    /// is lifted afresh on `target`.
+    pub fn from_auxiliary_curve(
+        target: Curve<B>,
+        auxiliary: Curve<B>,
+        depth: u8,
+        kernel: Point,
+        fiber: Point,
+        backend: Backend,
+    ) -> Result<Self> {
+        if !(1..=20).contains(&depth) {
+            return Err(Error::Invalid("auxiliary curve depth must be 1..=20"));
+        }
+        if !auxiliary.contains(Some(kernel)) || !auxiliary.contains(Some(fiber)) {
+            return Err(Error::Invalid(
+                "kernel and fiber must be on the auxiliary curve",
+            ));
+        }
+        let count = 1u64 << depth;
+        if auxiliary.mul_inner(Some(kernel), count / 2).is_none()
+            || auxiliary.mul_inner(Some(kernel), count).is_some()
+        {
+            return Err(Error::Invalid(
+                "auxiliary kernel must have exact order 2^depth",
+            ));
+        }
+
+        let mut curve = auxiliary;
+        let mut generator = Some(kernel);
+        let mut representative = fiber;
+        let mut maps = Vec::with_capacity(usize::from(depth));
+        for exponent in (0..depth).rev() {
+            let torsion = curve
+                .mul_inner(generator, 1u64 << exponent)
+                .filter(|point| point.y() == 0)
+                .ok_or(Error::Invalid(
+                    "auxiliary isogeny kernel must have order two",
+                ))?;
+            let xi = torsion.x();
+            let (a, b) = curve.coefficients();
+            let tau = F::<B>::add(F::<B>::mul(3, F::<B>::sq(xi)), a);
+            let quotient = Curve::new(
+                F::<B>::sub(a, F::<B>::mul(5, tau)),
+                F::<B>::sub(b, F::<B>::mul(7 % F::<B>::P, F::<B>::mul(xi, tau))),
+            )?;
+            let image = |point: Point| {
+                let dx = F::<B>::sub(point.x(), xi);
+                if dx == 0 {
+                    return Ok(None);
+                }
+                let inv = F::<B>::inv(dx);
+                let x = F::<B>::add(point.x(), F::<B>::mul(tau, inv));
+                let y = F::<B>::mul(point.y(), F::<B>::sub(1, F::<B>::mul(tau, F::<B>::sq(inv))));
+                quotient.point(x, y).map(Some)
+            };
+            generator = generator.map(image).transpose()?.flatten();
+            representative =
+                image(representative)?.ok_or(Error::Invalid("auxiliary fiber maps to infinity"))?;
+            curve = quotient;
+            maps.push(AuxiliaryMap {
+                r: xi,
+                offset: xi,
+                residue: tau,
+            });
+        }
+
+        let mut roots = Vec::with_capacity(count as usize);
+        let mut point = Some(fiber);
+        for _ in 0..count {
+            roots.push(
+                point
+                    .ok_or(Error::Invalid("auxiliary coset contains infinity"))?
+                    .x(),
+            );
+            point = auxiliary.add_inner(point, Some(kernel));
+        }
+        Self::new(target, maps, representative.x(), &roots, backend)
+    }
+
     /// Validate a complete splitting fiber, lift it, and compile its circuit.
     /// At most 2^20 raw roots are accepted to bound preparation memory.
     pub fn new(
@@ -556,29 +645,7 @@ impl<const B: u32> FactorBase<B> {
                 "torus depth must be 1..=min(20, field_bits-2)",
             ));
         }
-        let primitive = |a: u64| {
-            if a >= p {
-                return false;
-            }
-            let mut v = a;
-            for _ in 0..B - 1 {
-                v = F::<B>::sub(F::<B>::sq(v), 2);
-            }
-            v == p - 2
-        };
-        let trace = match trace {
-            Some(a) if primitive(a) => a,
-            Some(_) => {
-                return Err(Error::Invalid(
-                    "trace must have primitive norm-one order p+1",
-                ))
-            }
-            None => (0..p.min(4096))
-                .find(|&a| primitive(a))
-                .ok_or(Error::ResourceLimit(
-                    "bounded primitive trace search exhausted",
-                ))?,
-        };
+        let trace = Self::primitive_torus_trace(trace)?;
         let mut last_root = trace;
         for _ in 1..depth {
             last_root = F::<B>::sub(F::<B>::sq(last_root), 2);
@@ -610,15 +677,7 @@ impl<const B: u32> FactorBase<B> {
             )
         };
         let count = 1usize << depth;
-        let mut roots = Vec::with_capacity(count);
-        roots.extend([trace, second]);
-        while roots.len() < count {
-            let i = roots.len();
-            roots.push(F::<B>::sub(
-                F::<B>::mul(step_trace, roots[i - 1]),
-                roots[i - 2],
-            ));
-        }
+        let roots = Self::torus_trace_orbit(trace, second, step_trace, count);
         let circuit = Circuit {
             first_pole: 0,
             steps: vec![Step::TorusSquare; usize::from(depth) - 1],
@@ -633,6 +692,81 @@ impl<const B: u32> FactorBase<B> {
             backend,
         )
     }
+
+    /// Construct the distinct traces of order dividing 2^depth on the
+    /// norm-one torus, including both inversion-fixed traces. Uses the
+    /// same doubling circuit as `torus` with terminal value 2.
+    pub fn torus_subgroup(
+        curve: Curve<B>,
+        depth: u8,
+        trace: Option<u64>,
+        backend: Backend,
+    ) -> Result<Self> {
+        if depth == 0 || u32::from(depth) > 20.min(B) {
+            return Err(Error::Invalid(
+                "torus subgroup depth must be 1..=min(20, field_bits)",
+            ));
+        }
+        let trace = Self::primitive_torus_trace(trace)?;
+        let mut step_trace = trace;
+        for _ in 0..B - u32::from(depth) {
+            step_trace = F::<B>::sub(F::<B>::sq(step_trace), 2);
+        }
+        let count = (1usize << (depth - 1)) + 1;
+        let roots = Self::torus_trace_orbit(2, step_trace, step_trace, count);
+        let circuit = Circuit {
+            first_pole: 0,
+            steps: vec![Step::TorusSquare; usize::from(depth) - 1],
+            terminal: Terminal::split::<B>(2, F::<B>::P - 2),
+            value: 2,
+        };
+        Self::generated(
+            curve,
+            roots,
+            circuit,
+            FactorBaseEncoding::TorusSubgroup { depth, trace },
+            backend,
+        )
+    }
+
+    fn torus_trace_orbit(first: u64, second: u64, step_trace: u64, count: usize) -> Vec<u64> {
+        let mut roots = Vec::with_capacity(count);
+        roots.extend([first, second]);
+        while roots.len() < count {
+            let i = roots.len();
+            roots.push(F::<B>::sub(
+                F::<B>::mul(step_trace, roots[i - 1]),
+                roots[i - 2],
+            ));
+        }
+        roots
+    }
+
+    fn primitive_torus_trace(trace: Option<u64>) -> Result<u64> {
+        let p = F::<B>::P;
+        let primitive = |a: u64| {
+            if a >= p {
+                return false;
+            }
+            let mut value = a;
+            for _ in 0..B - 1 {
+                value = F::<B>::sub(F::<B>::sq(value), 2);
+            }
+            value == p - 2
+        };
+        match trace {
+            Some(a) if primitive(a) => Ok(a),
+            Some(_) => Err(Error::Invalid(
+                "trace must have primitive norm-one order p+1",
+            )),
+            None => (0..p.min(4096))
+                .find(|&a| primitive(a))
+                .ok_or(Error::ResourceLimit(
+                    "bounded primitive trace search exhausted",
+                )),
+        }
+    }
+
     fn generated(
         curve: Curve<B>,
         roots: Vec<u64>,
@@ -647,7 +781,8 @@ impl<const B: u32> FactorBase<B> {
                 FactorBaseEncoding::Multiplicative { degree, .. } => {
                     F::<B>::pow(root, u64::from(degree))
                 }
-                FactorBaseEncoding::Torus { depth, .. } => {
+                FactorBaseEncoding::Torus { depth, .. }
+                | FactorBaseEncoding::TorusSubgroup { depth, .. } => {
                     let mut v = root;
                     for _ in 0..depth {
                         v = F::<B>::sub(F::<B>::sq(v), 2);
@@ -811,7 +946,46 @@ impl<const B: u32> FactorBase<B> {
             Backend::Scalar,
         )
     }
-    /// Whether decomposition uses the supplied auxiliary-curve maps.
+    /// Keep the lifted columns killed by the odd prime `order`. The raw
+    /// fiber and its circuit stay intact, so circuit hits still require an
+    /// exact sum of the retained columns.
+    pub fn restrict_to_prime_torsion(mut self, order: u64, generator: Point) -> Result<Self> {
+        if !(3..1u64 << 63).contains(&order) || !is_prime(order) {
+            return Err(Error::Invalid(
+                "odd prime subgroup order below 2^63 required",
+            ));
+        }
+        if self.curve.mul(Some(generator), order)?.is_some() {
+            return Err(Error::Invalid(
+                "generator does not have the claimed prime order",
+            ));
+        }
+        if hasse_cofactor(self.curve.modulus(), order) == Some(1) {
+            return Ok(self);
+        }
+        let before = self.points.len();
+        self.points
+            .retain(|&point| self.curve.mul_inner(Some(point), order).is_none());
+        if self.points.len() == before {
+            return Ok(self);
+        }
+        if self.points.is_empty() {
+            return Err(Error::Invalid(
+                "factor base contains no points in the target prime torsion",
+            ));
+        }
+        Self::assemble(
+            self.curve,
+            self.points,
+            self.roots,
+            self.maps,
+            self.circuit,
+            self.encoding,
+            self.backend,
+        )
+    }
+
+    /// Whether decomposition uses auxiliary-curve maps.
     pub fn uses_auxiliary_maps(&self) -> bool {
         self.encoding == FactorBaseEncoding::Auxiliary
     }

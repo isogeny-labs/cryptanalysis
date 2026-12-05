@@ -31,7 +31,7 @@ impl From<BackendArg> for aux::Backend {
 
 #[derive(Clone, Debug, Args)]
 pub struct AuxiliaryArgs {
-    /// Public curve, target, complete auxiliary-map fiber and raw roots (JSON).
+    /// Public curve and target, with optional auxiliary curve or map fiber (JSON).
     #[arg(long)]
     pub input: PathBuf,
     /// Exact circuit backend; auto detects available SIMD, with a scalar fallback.
@@ -58,12 +58,15 @@ pub struct AuxiliaryArgs {
     /// Nonzero coset representative for --multiplicative-degree (default 1).
     #[arg(long, requires = "multiplicative_degree")]
     pub coset: Option<u64>,
-    /// Generate a norm-one trace fiber of iterated x^2-2, with 2^depth roots.
+    /// Number of x^2-2 steps for the norm-one trace factor base.
     #[arg(long, conflicts_with = "multiplicative_degree", value_parser = clap::value_parser!(u8).range(1..=20))]
     pub torus_depth: Option<u8>,
     /// Explicit primitive norm-one trace; otherwise use bounded deterministic search.
     #[arg(long, requires = "torus_depth")]
     pub torus_trace: Option<u64>,
+    /// Use the norm-one subgroup trace set with terminal value 2.
+    #[arg(long, requires = "torus_depth")]
+    pub torus_subgroup: bool,
     /// Public coefficient sampler seed; never a target logarithm.
     #[arg(long, default_value_t = 0)]
     pub seed: u64,
@@ -124,6 +127,7 @@ struct Public {
     a: u64,
     b: u64,
     n: u64,
+    twist_nonresidue: Option<u64>,
     #[serde(rename = "P")]
     generator: [u64; 2],
     #[serde(rename = "Q")]
@@ -145,9 +149,20 @@ struct Encoding {
     root_count: Option<usize>,
 }
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AuxiliaryCurve {
+    a: u64,
+    b: u64,
+    twist_nonresidue: Option<u64>,
+    depth: u8,
+    kernel: [u64; 2],
+    fiber: [u64; 2],
+}
+#[derive(Deserialize)]
 struct Input {
     public: Public,
     auxiliary: Option<Encoding>,
+    auxiliary_curve: Option<AuxiliaryCurve>,
     #[serde(default, alias = "roots")]
     structured_roots: Vec<u64>,
 }
@@ -350,6 +365,9 @@ fn encoding_json(encoding: aux::FactorBaseEncoding) -> Value {
         aux::FactorBaseEncoding::Torus { depth, trace } => {
             json!({"kind":"torus","depth":depth,"trace":trace})
         }
+        aux::FactorBaseEncoding::TorusSubgroup { depth, trace } => {
+            json!({"kind":"torus-subgroup","depth":depth,"trace":trace})
+        }
     }
 }
 
@@ -381,7 +399,12 @@ fn execute<const B: u32>(
     begin: Instant,
 ) -> Result<Value, String> {
     let public = &input.public;
-    let curve = aux::Curve::<B>::new(public.a, public.b).map_err(|e| e.to_string())?;
+    let mut curve = aux::Curve::<B>::new(public.a, public.b).map_err(|e| e.to_string())?;
+    if let Some(d) = public.twist_nonresidue {
+        curve = curve
+            .quadratic_twist(d)
+            .map_err(|e| format!("target twist: {e}"))?;
+    }
     let generator = curve
         .point(public.generator[0], public.generator[1])
         .map_err(|e| e.to_string())?;
@@ -390,7 +413,17 @@ fn execute<const B: u32>(
     {
         return Err("direct control uses scalar group arithmetic".into());
     }
+    if input.auxiliary_curve.is_some()
+        && (input.auxiliary.is_some()
+            || !input.structured_roots.is_empty()
+            || args.random_base_columns.is_some()
+            || args.multiplicative_degree.is_some()
+            || args.torus_depth.is_some())
+    {
+        return Err("auxiliary_curve conflicts with another factor-base source".into());
+    }
     let mut random_stats = None;
+    let mut auxiliary_curve_metadata = None;
     let base = if let Some(columns) = args.random_base_columns {
         aux::FactorBase::random_control(
             curve,
@@ -407,7 +440,39 @@ fn execute<const B: u32>(
     } else if let Some(degree) = args.multiplicative_degree {
         aux::FactorBase::multiplicative(curve, degree, args.coset.unwrap_or(1), args.backend.into())
     } else if let Some(depth) = args.torus_depth {
-        aux::FactorBase::torus(curve, depth, args.torus_trace, args.backend.into())
+        if args.torus_subgroup {
+            aux::FactorBase::torus_subgroup(curve, depth, args.torus_trace, args.backend.into())
+        } else {
+            aux::FactorBase::torus(curve, depth, args.torus_trace, args.backend.into())
+        }
+    } else if let Some(source) = &input.auxiliary_curve {
+        let mut auxiliary = aux::Curve::<B>::new(source.a, source.b)
+            .map_err(|e| format!("auxiliary curve: {e}"))?;
+        if let Some(d) = source.twist_nonresidue {
+            auxiliary = auxiliary
+                .quadratic_twist(d)
+                .map_err(|e| format!("auxiliary twist: {e}"))?;
+        }
+        let kernel = auxiliary
+            .point(source.kernel[0], source.kernel[1])
+            .map_err(|e| format!("auxiliary kernel: {e}"))?;
+        let fiber = auxiliary
+            .point(source.fiber[0], source.fiber[1])
+            .map_err(|e| format!("auxiliary fiber: {e}"))?;
+        let (a, b) = auxiliary.coefficients();
+        auxiliary_curve_metadata = Some(json!({
+            "a":a,"b":b,"source_a":source.a,"source_b":source.b,
+            "twist_nonresidue":source.twist_nonresidue,"depth":source.depth,
+            "kernel":source.kernel,"fiber":source.fiber,
+        }));
+        aux::FactorBase::from_auxiliary_curve(
+            curve,
+            auxiliary,
+            source.depth,
+            kernel,
+            fiber,
+            args.backend.into(),
+        )
     } else if args.without_auxiliary {
         aux::FactorBase::without_maps(curve, &input.structured_roots)
     } else {
@@ -440,15 +505,27 @@ fn execute<const B: u32>(
         encoding_json(base.encoding())
     };
     let terminal_coordinate = base.terminal_coordinate();
+    let mut filtered_columns = None;
+    let base = if public.twist_nonresidue.is_some() {
+        let before = base.representatives().len();
+        let restricted = base
+            .restrict_to_prime_torsion(public.n, generator)
+            .map_err(|e| e.to_string())?;
+        filtered_columns = Some(before - restricted.representatives().len());
+        restricted
+    } else {
+        base
+    };
     let base = if args.without_auxiliary && base.uses_circuit() {
         base.direct_control().map_err(|e| e.to_string())?
     } else {
         base
     };
+    let (a, b) = curve.coefficients();
     let mut report = json!({
         "schema_version":2,"operation":"auxiliary-prime-field-ic","field_bits":B,"execution_class":"cpu-only",
         "input_blake3":input_hash,"binary_blake3":binary_hash(),"source_commit":git_commit(),
-        "public":{"p":public.p,"a":public.a,"b":public.b,"n":public.n,"P":public.generator,"Q":public.target},
+        "public":{"p":public.p,"a":a,"b":b,"n":public.n,"P":public.generator,"Q":public.target},
         "factor_base":{"raw_roots":base.raw_root_count(),"affine_points":base.affine_point_count(),"uses_auxiliary_maps":base.uses_auxiliary_maps(),
             "columns_blake3":columns_blake3(&base, public.n),
             "uses_circuit":base.uses_circuit(),"encoding":encoding_json(base.encoding()),
@@ -461,6 +538,15 @@ fn execute<const B: u32>(
         "online_exclusive_phases":null,"online_accounting":null,"online_wall_ns":null,
         "cli_accounting":null,"qualified_speedup":null,"gpu":{"devices":[]}
     });
+    if let Some(d) = public.twist_nonresidue {
+        report["public"]["twist"] = json!({"nonresidue":d,"source_a":public.a,"source_b":public.b});
+    }
+    if let Some(removed) = filtered_columns {
+        report["factor_base"]["columns_outside_target_torsion"] = json!(removed);
+    }
+    if let Some(source) = auxiliary_curve_metadata {
+        report["factor_base"]["auxiliary_curve"] = source;
+    }
     if let Some(stats) = random_stats {
         report["factor_base"]["random_preparation"] = json!({
             "sampler":"splitmix64-rejection-field-coordinates-cofactor-clear-negation-fold",
@@ -816,8 +902,8 @@ fn run_rho_reference<const B: u32>(
     target: aux::Point,
     args: &AuxiliaryArgs,
 ) -> Result<Value, String> {
-    let group =
-        libca::Group::ec(public.p, public.a, public.b, public.n).map_err(|e| e.to_string())?;
+    let (a, b) = curve.coefficients();
+    let group = libca::Group::ec(curve.modulus(), a, b, public.n).map_err(|e| e.to_string())?;
     let options = libca::Options {
         solver: libca::Solver::Rho,
         seed: args.seed.max(1),
@@ -1026,6 +1112,91 @@ mod tests {
         let incomplete = execute::<7>(&args, &input, "fixture".into(), Instant::now()).unwrap();
         assert_eq!(incomplete["status"], "incomplete");
         assert_eq!(incomplete["certificate"], Value::Null);
+    }
+
+    #[test]
+    fn generated_auxiliary_curve_and_twist_match_the_same_base_control() {
+        let mut args = TestCli::parse_from([
+            "test",
+            "--input",
+            "unused",
+            "--max-queries",
+            "10000",
+            "--rho",
+        ])
+        .args;
+
+        let source = aux::Curve::<7>::new(1, 0).unwrap();
+        for d in [None, Some(3)] {
+            let auxiliary = d.map_or(source, |d| source.quadratic_twist(d).unwrap());
+            let fiber = (0..127)
+                .filter_map(|x| auxiliary.lift_x(x).unwrap())
+                .find(|&point| {
+                    auxiliary.mul(Some(point), 64).unwrap().is_some()
+                        && auxiliary.mul(Some(point), 128).unwrap().is_none()
+                })
+                .unwrap();
+            let kernel = auxiliary.mul(Some(fiber), 16).unwrap().unwrap();
+            let input: Input = serde_json::from_value(json!({
+                "public":{"p":127,"a":2,"b":76,"twist_nonresidue":126,"n":109,
+                    "P":[3,46],"Q":[6,122]},
+                "auxiliary_curve":{"a":1,"b":0,"twist_nonresidue":d,"depth":3,
+                    "kernel":kernel.coordinates(),"fiber":fiber.coordinates()},
+            }))
+            .unwrap();
+
+            args.without_auxiliary = false;
+            let circuit = execute::<7>(&args, &input, "fixture".into(), Instant::now()).unwrap();
+            args.without_auxiliary = true;
+            let direct = execute::<7>(&args, &input, "fixture".into(), Instant::now()).unwrap();
+            assert_eq!(circuit["status"], "solved");
+            assert_eq!(circuit["public"]["b"], 51);
+            assert_eq!(circuit["public"]["twist"]["source_b"], 76);
+            assert_eq!(circuit["factor_base"]["raw_roots"], 8);
+            assert_eq!(
+                circuit["factor_base"]["auxiliary_curve"]["a"],
+                auxiliary.coefficients().0
+            );
+            assert_eq!(circuit["rho"]["status"], "solved");
+            assert_eq!(circuit["rho"]["scalar"], circuit["certificate"]["scalar"]);
+            assert_eq!(circuit["certificate"], direct["certificate"]);
+            assert_eq!(
+                circuit["factor_base"]["columns_blake3"],
+                direct["factor_base"]["columns_blake3"]
+            );
+        }
+    }
+
+    #[test]
+    fn torus_subgroup_on_a_cofactor_twist_restricts_lifted_columns() {
+        let mut args = TestCli::parse_from([
+            "test",
+            "--input",
+            "unused",
+            "--torus-depth",
+            "7",
+            "--torus-subgroup",
+            "--decompose-only",
+        ])
+        .args;
+        let input: Input = serde_json::from_value(json!({
+            "public":{"p":127,"a":2,"b":1,"twist_nonresidue":126,"n":7,
+                "P":[106,27],"Q":[106,27]},
+        }))
+        .unwrap();
+        let circuit = execute::<7>(&args, &input, "fixture".into(), Instant::now()).unwrap();
+        args.without_auxiliary = true;
+        let direct = execute::<7>(&args, &input, "fixture".into(), Instant::now()).unwrap();
+        assert_eq!(circuit["public"]["b"], 126);
+        assert_eq!(circuit["factor_base"]["encoding"]["kind"], "torus-subgroup");
+        assert_eq!(circuit["factor_base"]["raw_roots"], 65);
+        assert_eq!(circuit["factor_base"]["columns_outside_target_torsion"], 33);
+        assert_eq!(circuit["factor_base"]["folded_columns"], 2);
+        assert_eq!(
+            circuit["factor_base"]["columns_blake3"],
+            direct["factor_base"]["columns_blake3"]
+        );
+        assert_eq!(circuit["status"], direct["status"]);
     }
 
     #[test]

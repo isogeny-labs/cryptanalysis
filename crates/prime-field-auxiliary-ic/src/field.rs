@@ -262,6 +262,19 @@ impl<const B: u32> Curve<B> {
     pub fn coefficients(self) -> (u64, u64) {
         (self.a, self.b)
     }
+    /// Return the short-Weierstrass quadratic twist with coefficients
+    /// `(a*d^2, b*d^3)` for a canonical nonsquare `d`.
+    pub fn quadratic_twist(self, d: u64) -> Result<Self> {
+        let p = F::<B>::P;
+        if d == 0 || d >= p || F::<B>::pow(d, (p - 1) / 2) != p - 1 {
+            return Err(Error::Invalid(
+                "twist parameter must be a canonical nonsquare",
+            ));
+        }
+        let d2 = F::<B>::sq(d);
+        let d3 = F::<B>::mul(d2, d);
+        Self::new(F::<B>::mul(self.a, d2), F::<B>::mul(self.b, d3))
+    }
     /// Validate canonical affine coordinates and curve membership.
     pub fn point(self, x: u64, y: u64) -> Result<Point> {
         let point = Point { x, y };
