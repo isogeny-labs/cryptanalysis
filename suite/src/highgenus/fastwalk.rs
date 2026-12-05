@@ -96,9 +96,20 @@ pub fn checkpoint_header(
     d2: &Value,
     bound: usize,
 ) -> Value {
+    // Only the curve's own identity (its equation over its field) belongs in
+    // the header, not the annotations appended after it (" [draw k of 32
+    // curve draws: …; 0.00s for all of them]", supplied-target or subfield
+    // notes), whose draw timing is not reproducible across runs: a resume of
+    // the same instance must match its own earlier checkpoint. n, d1, d2 and
+    // the bound pin the instance; the canonical equation guards the curve.
+    let curve = curve_description
+        .split(" [")
+        .next()
+        .unwrap_or(curve_description)
+        .trim_end();
     json!({
         "schema": "ic.hec.relations/v1",
-        "curve": curve_description,
+        "curve": curve,
         "n": n.to_string(),
         "d1": d1, "d2": d2,
         "bound": bound,

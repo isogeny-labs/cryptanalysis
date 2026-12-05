@@ -25,6 +25,8 @@ ca-ic hec instance --model picard                 # plant and print D1, D2, N, k
 ca-ic hec run --genus 8 --rho                     # index calculus + the matched rho
 ca-ic hec run --model picard --rho                # plane quartic, line relations
 ca-ic hec run --model quartic-y4
+ca-ic hec run --model plane-quartic --field 31 --rho   # any smooth plane quartic (no hyperflex)
+ca-ic hec run --model plane-quartic --field 103 --quartic 9,78,59,29,73,97,20,49,7,64,96,15,8,43,27 --order-from bsgs
 ca-ic hec run --genus 32                          # random curve over F_3, lattice order
 ca-ic hec run --genus 3 --n-bits 30,48 --bound 1 --fb-limit 400 --large-primes 2
 ca-ic hec run --p 1009 --f 1,1,2,3,0,1            # custom curve, order counted
@@ -38,7 +40,7 @@ ca-ic hec run --rho --field 2^7 --f 1,0,0,1,0,1 --h 0,1,1  # custom curve, chara
 ca-ic hec rho --source subfield --genus 2 --field 2^127 --n-bits 20,32
 ca-ic hec run --genus 3 --n-bits 30,40 --subgroup full --rho  # composite order: Pohlig-Hellman
 ca-ic hec sweep --models hyperelliptic --genera 2..32
-ca-ic hec sweep --models picard,quartic-y4,trigonal --genera 3..12 --rho
+ca-ic hec sweep --models picard,quartic-y4,c34,plane-quartic,trigonal --genera 3..12 --rho
 # genus 31 over F_2^4 (JMS 2001 curve C124, 124-bit N), resumable, all cores:
 ca-ic hec run --source custom --field 2^4 --f <F> --h <H> --order <2r> --bound 5 --force \
     --max-trials 9000000000 --progress 120 --relations-file c124.rel --json --out c124.json
@@ -58,6 +60,8 @@ predicted cost (the message starts `refused:`); a usage error exits 2.
 | `hyperelliptic` | `y² + h(x)y = f(x)`, `deg f = 2g+1`, `deg h ≤ g` (`h = 0` in odd characteristic unless given, `h ≠ 0` in characteristic 2) | 1–64 | jacobi, random, custom | walk (lines leave `g` points, as a reduced divisor) |
 | `picard` | `y³ = f(x)`, `deg f = 4`: smooth plane quartic | 3 | jacobi, random, custom | lines through 2 places leave **2 = g − 1** (walk over very small fields) |
 | `quartic-y4` | `y⁴ = f(x)`, `deg f = 3`: smooth plane quartic | 3 | jacobi, random, custom | lines leave 2 |
+| `c34` | general smooth plane quartic **with a rational hyperflex**, as the one-point model `y³ + a₁(x)y² + a₂(x)y + a₃(x) = 0` (aliases `hyperflex`, `general-quartic`) | 3 | random, custom (`--c34 a1:a2:a3`), subfield, supersingular | lines through 2 places leave `2 = g − 1` (Diem) |
+| `plane-quartic` | **any** smooth plane quartic `F(X, Y, Z) = 0` (no hyperflex needed; aliases `general-quartic`, `quartic`, `smooth-quartic`), canonical-model `Pic⁰` arithmetic | 3 | random, custom (`--quartic` 15 coeffs), subfield, supersingular | lines leave `2 = g − 1` (Diem, with a hyperplane-class column) |
 | `superelliptic` | `y^m = f(x)`, `deg f = n`, `gcd(m, n) = 1`, `g = (m−1)(n−1)/2` | from `--m/--deg-f` or `--genus` | jacobi, random, custom | lines when `max(mℓ, n) − ℓ − 1 < g` and the family is large enough |
 | `trigonal` | `y³ = f₁ f₂²`, every genus | 1–64 | random | as above |
 | `three-point` | `y^(2g+1) = x(1−x)^b` | where `m = 2g+1` admits `b` (prime `m ≥ 7`; not 2, 4); slow beyond 5 | jacobi | walk |
@@ -68,8 +72,10 @@ predicted cost (the message starts `refused:`); a usage error exits 2.
 operation, so such runs take minutes. Give `--m 3 --deg-f n` (when
 `gcd(3, n) = 1`) or use `trigonal`, which has `m = 3` at every genus.
 
-Plane quartics without a one-point Kummer model are not covered yet; see
-"Not yet covered" below.
+Every smooth plane quartic is covered: those with a one-point Kummer model
+through `picard`, `quartic-y4` and `c34`, and **any** smooth plane quartic —
+no hyperflex required — through `plane-quartic` (canonical-model `Pic⁰`
+arithmetic). See "General smooth plane quartics" below.
 
 ## Instance sources and where the group order comes from
 
@@ -570,14 +576,34 @@ constant term first) and `subfield`; orders by point counting up to
 `--lattice-fb-cap` beyond 600 places, e.g. over `F_1009`). Any
 characteristic, 2 and 3 included.
 
-**Without a rational hyperflex: not covered (blocker recorded).** A general
-smooth plane quartic has no hyperflex at all; with only a rational flex or a
-rational point, every projection leaves two or three places above
-`x = ∞`, so `Pic⁰(C)` is no longer the ideal class group of the affine
-coordinate ring and the reduction used here (minimal element of one ideal,
-one place at infinity) does not give the class group. What it needs is
-divisor arithmetic with several places at infinity: Hess's Riemann–Roch
-reduction on the plane model (any rational base point), or the
-infrastructure corrections used for real models. Next step if wanted:
-Hess's algorithm on the plane quartic with a rational point as the base,
-reusing this module's maximal-order and place code for the finite part.
+**Without a rational hyperflex** (`--model plane-quartic`,
+[`quartic.rs`](../../src/highgenus/quartic.rs)): a general smooth plane
+quartic has no hyperflex, hence no one-point Kummer model and no single place
+at infinity — `Pic⁰(C)` is not the ideal class group of an affine coordinate
+ring. The engine works on the canonical model directly: a divisor class is
+`[D − deg(D)·P₀]` for a rational base point `P₀`; Riemann–Roch spaces `L(nH)`
+are realized as subspaces of `H⁰(nH) = S_n/(F)` (the degree-`n` part of the
+homogeneous coordinate ring modulo `F`) with products and ideal colons; each
+class is canonically reduced against `P₀`. Diem line relations use a
+hyperplane-class column: a line meets `C` in 4 points, so through two
+factor-base places it leaves a residual of degree `2 = g − 1`. Sources:
+`random`, `custom` (`--quartic` — the 15 coefficients of the ternary quartic
+form, as that flag lists them), `subfield`, and `supersingular` (the Picard
+curve `y³ = x⁴ + a`, `p ≡ 11 mod 12`, `#Jac = (p + 1)³`, read as a plane
+quartic, giving known-order instances over prime fields up to `2²⁵⁶`).
+`--base-point x:y` (or `X:Y:Z`) sets `P₀`; supplied targets `--d1/--d2 u:v`
+are the class `[D − deg u · P₀]`, reported back in input coordinates. Orders
+come from point counting up to `q ≈ 3·10⁴`, otherwise from baby-step
+giant-step in the Hasse–Weil interval (`--order-from bsgs`) or the relation
+lattice (`--order-from lattice`); `--subgroup full` draws the target inside
+the subgroup the factor base generates. Any characteristic, except that
+`4 | n` leaves no working model (the run is refused with the reason).
+Verified end to end by the known-answer tests in
+[`tests/ic_hec.rs`](../../tests/ic_hec.rs):
+`general_plane_quartics_without_a_hyperflex` (counted, BSGS and lattice
+orders agree on a fixed quartic over `F₁₀₃` at `#Jac = 1052631`, the Klein
+quartic over `F₂₃`, characteristic 2, and a subfield instance over `F₅₂₉`),
+`plane_quartic_targets_at_a_base_point`,
+`supplied_targets_with_a_relation_lattice_order`,
+`supplied_targets_on_every_source_and_verify`, and
+`supersingular_plane_quartics_in_the_forms_and_c34_engines`.

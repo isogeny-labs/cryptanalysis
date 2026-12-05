@@ -91,6 +91,11 @@ impl Foldable for C34Curve {
     // automorphism (a₁, a₂ ≠ 0), so there is nothing to fold.
 }
 
+impl Foldable for super::quartic::QuarticCurve {
+    // A general smooth plane quartic F(X, Y, Z) = 0 carries no distinguished
+    // automorphism, so there is nothing to fold (the default fold_order = 1).
+}
+
 impl SuperellipticCurve {
     /// A primitive `m`-th root of unity in `F_q`, and its powers `ζ^0..ζ^{m−1}`,
     /// when `m | q − 1` and the field is small enough to find a generator
