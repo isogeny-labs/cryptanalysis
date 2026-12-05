@@ -106,6 +106,23 @@ if [ -n "$BSSL_TAG" ]; then
   export ECCBIAS_BORINGSSL=/opt/boringssl
 fi
 
+# --- optional PuTTY source build: the release tarball (sha256 pinned in the plan), testcrypt only -----
+PUTTY_VER=$(python -c "import json;print(json.load(open('$OUT/plan.json')).get('putty_source',''))")
+if [ -n "$PUTTY_VER" ]; then
+  PUTTY_SHA=$(python -c "import json;print(json.load(open('$OUT/plan.json')).get('putty_sha256',''))")
+  echo "building PuTTY $PUTTY_VER testcrypt"
+  apt-get install -y -qq --no-install-recommends cmake g++ >/dev/null || echo "PuTTY build deps failed"
+  (cd /tmp && curl -fsSL "https://the.earth.li/~sgtatham/putty/$PUTTY_VER/putty-$PUTTY_VER.tar.gz" -o putty.tgz \
+    && echo "$PUTTY_SHA  putty.tgz" | sha256sum -c - \
+    && mkdir -p putty-src && tar xzf putty.tgz -C putty-src --strip-components=1 \
+    && cmake -S putty-src -B putty-build -DCMAKE_BUILD_TYPE=Release >/dev/null 2>&1 \
+    && cmake --build putty-build --target testcrypt -j"$(nproc)" >/dev/null 2>&1 \
+    && mkdir -p /opt/putty/src/test && cp putty-build/testcrypt /opt/putty/ \
+    && cp putty-src/test/testcrypt.py putty-src/test/testcrypt-func.h /opt/putty/src/test/ \
+    && echo "$PUTTY_VER" > /opt/putty/VERSION) && echo "built /opt/putty ($PUTTY_VER)" || echo "PuTTY source build FAILED"
+  export ECCBIAS_PUTTY=/opt/putty
+fi
+
 # --- optional OpenSSL source build (versions no distro image carries, e.g. 1.0.2u) ---------------
 OSSL_SRC=$(python -c "import json;print(json.load(open('$OUT/plan.json')).get('openssl_source',''))")
 if [ -n "$OSSL_SRC" ]; then

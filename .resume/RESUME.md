@@ -1,63 +1,88 @@
-# Resume: implicit section-incidence operator
+# Resume: eccbias real-world positive control, PuTTY CVE-2024-31497
 
 ## Goal
 
-Test whether the exact genus-two arity-four section family admits a compact
-target-conditioned relation evaluator and whether it supplies enough coverage
-for `p^o(1)` end-to-end prime-field Jacobian DLP.
+Show that eccbias's `nonce_v1` features detect a real, documented ECDSA nonce
+flaw from signatures alone, with the fixed version of the same code as the
+control arm. Every implementation measured so far (about 300 sources, 2.7e7
+keys) was indistinguishable from uniform, which only shows the tool finds
+nothing where nothing is expected.
 
 ## Lead / hypothesis
 
-For target `T=(a,b)`, the transformed coordinate
-`z_T(P)=(y+b)/(x-a)` turns a section zero into an affine-line incidence
-`z=-c*x-d`. Pair-line hashing should recover every seed-contained relation in
-`O(B^2)` work without scanning `p^2` sections. Capacity still predicts that
-constant target coverage needs `B=p^(1/2-o(1))`.
+PuTTY 0.68-0.80 `ecdsa_sign` (crypto/ecc-ssh.c) calls `dsa_gen_k`
+(crypto/dsa.c): `k = (SHA512(SHA512(id || x) || SHA1(data)) mod (n-2)) + 2`.
+The 512-bit value is below P-521's 521-bit n, so the top 9 bits of every P-521
+nonce are zero. PuTTY 0.81 calls `rfc6979` instead.
+
+Frozen prediction (2026-12-05, before any data): PuTTY 0.80 P-521 shows
+`k_msb5` = 0 and `k_deficit` = 4 on every signature and groups on `nonce_v1`
+with the synthetic `k_top8zero` P-521 arm; 0.81 on every curve, and 0.80 on
+P-256 and P-384, are indistinguishable from the synthetic uniform P-521/P-256
+arms (ratio to the expected A/A distance about 1, no Bonferroni flag).
+Scalars of both versions are indistinguishable from uniform (PuTTY draws
+bitlen + 128 random bits and reduces mod n - 1).
+
+Amendment (2026-12-05T23:00Z, before the 0.80 full data was seen; session log
+of that time): the control arms are synthetic arms with `low_s=0` (s stored
+signed, as PuTTY does), because the normalised synthetic arms differ from every
+PuTTY arm on `low_s` and so can never share a `nonce_v1` group with one.
+Grouping clause now: 0.80 P-521 groups with `uniform+k_top8zero-highs` P-521
+and nothing else; 0.81 on every curve and 0.80 on P-256/P-384 group with the
+`uniform+k_uniform-highs` arms of their curve. k-feature predictions unchanged.
+Replicates run1/run2 now get seeds 1 and 2 (`scale.tag_seed`); the first full
+runs had identical seeds and are kept only as a pipeline check.
 
 ## Spec
 
-- `experiments/prime-field-subexponential/implicit_section_incidence_protocol.md`
-- `experiments/prime-field-subexponential/implicit_section_incidence_control.py`
-
-The protocol freezes the conjugate tangent limit, exhaustive equality check,
-coverage calculation, and two-part falsifier before execution.
+- Driver: `tools/eccbias/eccbias/harness/putty.py` (PuTTY's own `testcrypt`
+  harness and `test/testcrypt.py` binding; PRNG seeded per shard, seed in
+  provenance).
+- Plans: `tools/eccbias/scale/runpod_plans.json` `putty-080`, `putty-081`
+  (P-521 at 1e5 keys x 2 replicates, P-256 and P-384 at 1e4 x 2; three
+  signatures per key), probes `putty-080-probe`, `putty-081-probe` (200 keys).
+- Tarballs pinned by sha256 in the plans (0.80 `2013c83a...`, 0.81
+  `cb8b00a9...`), checked against PuTTY's published sha256sums.
+- Protocol: `tools/eccbias/docs/SCALE_PROTOCOL.md` (cut = 3 x expected A/A
+  distance of the smallest source; Bonferroni G tests against the exact
+  uniform model; A/A replicates must share a group).
+- Controls: synthetic P-521 `uniform+k_uniform` seeds 1 and 2 and
+  `uniform+k_top8zero` seed 1, 1e5 each, generated locally
+  (`/tmp/eccbias-lab/putty-syn/ds`; reproducible from the seeds).
 
 ## State
 
-- Repository: `/workspace/fixed-genus-inversion-20261204`
-- Branch: `codex/implicit-incidence-operator-20261204`
-- Draft PR: #2290 targeting `main`
-- Tracking commit: `e8db893ab`
-- Protocol/script commit: `e05bf75e6`
-- Parent result PR #2289 is merged.
-- Checkpoint gate passed at
-  `snapshots/20261204T084636Z-e05bf75e64e9/`.
-- The exact run and byte-for-byte replay completed.
-- All relation sets agree for every affine target and all 76 height panels over
-  `p=11,31,53,61`: 17,314 relations total, including 1,354 using the conjugate
-  tangent limit and one Weierstrass target. No four-point bucket was rejected.
-- The evaluator is `O(B^2)` for an explicit seed, but mixing capacity
-  `B^4/p^2` requires `B=p^(1/2-o(1))`; query and sparse seed-log linear
-  algebra therefore retain exponent at least one.
-- The inherited hosted AWS credential failures and historical benchmark-record
-  damage remain external. Local untimed-symbolic pushes use only the documented
-  scoped `BENCHREC_SKIP`; correctness gates are unchanged.
+- Branch: `claude/eccbias-putty-cve-2024-31497-2`; draft PR #2305 (successor
+  to #2203, which merged at its ACTIVE-line commit).
+- Driver commit: `87c63b0ef`. Tests: 60 passed, 6 skipped (the skips need a
+  PuTTY or BoringSSL build).
+- Local PuTTY builds are refused by this session's permission classifier;
+  everything PuTTY runs on Runpod pods.
+- Probe pods launched at `87c63b0ef`: `39aylt8p3fhn8g` (0.80),
+  `df1egaytx9ixh1` (0.81).
 
 ## Next steps
 
-1. Commit the output, result note, README, and narrowed problem record.
-2. Push a fresh checkpoint, run the local research gate, and land PR #2290.
-3. Continue with a compressed dual incidence action on a structured large
-   logged set; stop any representation that materializes `p^epsilon` states.
+1. Read the probe output; fix the driver if the binding or blob parsing
+   fails; relaunch probes until both produce verified keys.
+2. Launch `putty-080` and `putty-081` at the fixed commit (about 1 h each).
+3. Fetch with `scale/runpod_fetch.sh /tmp/eccbias-lab/runpod --delete`,
+   assemble a root with the synthetic P-521 arms plus the Java 21 pod's
+   synthetic P-256 arms, run `scripts/analyze_lab_dataset.py` and
+   `scripts/scale_report.py`, write
+   `tools/eccbias/datasets/putty-cve-2024-31497-20261205/REPORT.md`
+   (prediction vs outcome, per-feature tables, groups).
+4. Session log, tick the ACTIVE line, mark #2305 ready with auto-merge.
 
 ## Runs in flight
 
-None. The exact incidence run and replay completed successfully.
+Probe pods above. Synthetic P-521 arms generating locally
+(`/tmp/eccbias-lab/putty-syn/log`).
 
 ## Stop and success conditions
 
-The explicit-seed evaluator succeeds only as a primitive; it does not satisfy
-the end-to-end goal. Promote the lane only with a `p^o(1)` representation and
-evaluation of a sufficiently large logged set, `p^-o(1)` target success,
-compressed extraction of the log sum, and complete setup/linear-algebra/
-verification accounting. The overall goal remains incomplete.
+Success: the frozen prediction holds in both directions (0.80 P-521 flagged
+and grouped with `k_top8zero`; 0.81 and the other curves clean). A clean 0.80
+P-521 would mean the nonce recovery or the features are wrong, and stops the
+lane until that is found. Either outcome is reported; all results
+`[pcc:unverified]` until replayed.

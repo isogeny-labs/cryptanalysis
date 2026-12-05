@@ -21,6 +21,8 @@ Nonce variants (feature in nonce_v1 that sees it), signatures made with python-e
   k_lsbzero    lowest 3 bits of k zero                                         (k_lsb3 = 0)
   k_rfc6979    deterministic nonce from (d, z) via python-ecdsa                 (deterministic = True)
   k_highs      s left unnormalised (python-ecdsa's default)                     (low_s about 1/2)
+Option low_s=0 leaves s unnormalised for any nonce variant (version suffix "-highs"), so a control arm
+can match an implementation that stores s as signed, such as PuTTY or OpenSSL.
 Scalar variant and nonce variant are combined as "<scalar>+<nonce>", e.g. "uniform+k_top8zero".
 """
 
@@ -110,7 +112,9 @@ def draw_nonce(rng, curve, variant):
 
 
 class Synthetic(Generator):
-    """options: variant='uniform+k_uniform', seed=int, order=hex string for a toy curve."""
+    """options: variant='uniform+k_uniform', seed=int, order=hex string for a toy curve,
+    low_s=1|0 (default 1: normalise s to the low half; 0 leaves s as signed, like PuTTY and OpenSSL, and
+    appends '-highs' to the version so the arm is its own source)."""
 
     category = 'Synthetic'
     library = 'synthetic'
@@ -127,9 +131,11 @@ class Synthetic(Generator):
             raise ValueError('nonce variant must be one of {}'.format(NONCE_VARIANTS))
         self.seed = int(options.get('seed', 1))
         self.order = options.get('order')
+        self.low_s = str(options.get('low_s', '1')).lower() not in ('0', 'false', 'no')
 
     def version(self):
-        return '{}+{}'.format(self.scalar_variant, self.nonce_variant)
+        v = '{}+{}'.format(self.scalar_variant, self.nonce_variant)
+        return v if self.low_s else v + '-highs'
 
     def curves(self):
         return [c.name for c in curves.known_curves()] + ['toy']
@@ -165,7 +171,7 @@ class Synthetic(Generator):
             else:
                 k = draw_nonce(rng, curve, self.nonce_variant)
                 sig = sk.sign_digest(dg, sigencode=sigencode_der, k=k)
-            if self.nonce_variant != 'k_highs':
+            if self.low_s and self.nonce_variant != 'k_highs':
                 sig = normalize_low_s(sig, curve)
             key.add_signature(sig, dg, 'sha256', msg_id=msg_id)
 

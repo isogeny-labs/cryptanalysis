@@ -192,9 +192,9 @@ def test_distribution_io_and_distance(tmp_path):
 
 # --- synthetic controls, clustering, classification -------------------------------------------
 
-def _synthetic_dist(variant, n=600, seed=1, curve='P-256', sign=False, trans_name='scalar_v1'):
+def _synthetic_dist(variant, n=600, seed=1, curve='P-256', sign=False, trans_name='scalar_v1', **opts):
     from eccbias.harness.synthetic import Synthetic
-    g = Synthetic('synthetic', variant=variant, seed=seed)
+    g = Synthetic('synthetic', variant=variant, seed=seed, **opts)
     t = trans(trans_name)
     vecs = []
     for key in g.generate(curve, n, sign=sign):
@@ -253,6 +253,10 @@ def test_nonce_controls_show_their_feature():
     assert 0.35 < low_s < 0.65
     normalised = top8.marginal(3).normalized().get((True,), 0)
     assert normalised == 1.0
+    # low_s=0 keeps the planted nonce bias but leaves s signed, matching PuTTY's and OpenSSL's storage
+    top8_highs = _synthetic_dist('uniform+k_top8zero', n=200, sign=True, trans_name='nonce_v1', low_s='0')
+    assert {k[0] for k in top8_highs.marginal(0).counts} == {0}
+    assert 0.35 < top8_highs.marginal(3).normalized().get((True,), 0) < 0.65
 
 
 def test_deterministic_feature():

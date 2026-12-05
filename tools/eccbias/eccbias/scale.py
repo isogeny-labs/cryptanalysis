@@ -18,6 +18,7 @@ files = the sample), `sample.jsonl.gz`, `dist.<transformation>.json` for each tr
 import gzip
 import hashlib
 import json
+import re
 import os
 import platform
 import socket
@@ -44,6 +45,19 @@ def _git_commit():
         return None
 
 
+# generators that draw from a seeded PRNG and get a distinct seed per shard (recorded in provenance)
+SEEDED_GENERATORS = ('synthetic', 'putty')
+
+
+def tag_seed(tag):
+    """Base seed for a seeded generator run under `tag` when no seed option is given: the tag's trailing
+    digits ('run2' -> 2), else a stable hash of the tag. Without this, two replicate tags of a seeded
+    generator would draw identical shards (seed 1 both), and the A/A pair would be a duplicate."""
+    m = re.search(r'(\d+)$', tag)
+    if m:
+        return int(m.group(1))
+    return int(hashlib.sha256(tag.encode()).hexdigest()[:8], 16) % 1000000 + 1
+
 def run_shard(spec):
     """Worker: generate one shard and write shards/<index>.json. Returns the shard summary."""
     from eccbias import harness
@@ -53,7 +67,7 @@ def run_shard(spec):
         with open(out_path) as f:
             return json.load(f)
     options = dict(spec['options'])
-    if spec['generator'] == 'synthetic':
+    if spec['generator'] in SEEDED_GENERATORS:
         base = int(options.get('seed', 1))
         options['seed'] = base * 100000 + index
     gen = harness.get_generator(spec['generator'], **options)
@@ -97,6 +111,8 @@ def run_source(generator, curve, count, out_root, options=None, trans=('scalar_v
     """Generate `count` keys of one source in shards and write the merged dataset directory."""
     from eccbias import harness
     options = dict(options or {})
+    if generator in SEEDED_GENERATORS and tag and 'seed' not in options:
+        options['seed'] = tag_seed(tag)
     gen = harness.get_generator(generator, **options)
     if not gen.available():
         raise SystemExit('Generator {} is not available here'.format(generator))

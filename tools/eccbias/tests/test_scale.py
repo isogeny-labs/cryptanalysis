@@ -56,3 +56,22 @@ def test_merge_sources(tmp_path):
     m = scale.merge_sources(str(tmp_path / 'm'), [a, b])
     assert _dist(m).total == 400
     assert _dist(m).counts == _dist(a).add(_dist(b)).counts
+
+
+def test_tag_seed_distinguishes_replicates():
+    """Seeded generators run under replicate tags draw different shards (regression: run1 == run2)."""
+    assert scale.tag_seed('run1') == 1 and scale.tag_seed('run2') == 2
+    assert scale.tag_seed('alpha') != scale.tag_seed('beta')
+
+
+def test_tagged_seeded_runs_differ(tmp_path):
+    root = str(tmp_path)
+    a, pa = scale.run_source('synthetic', 'P-256', 200, root, options={'variant': 'uniform'}, shard_size=100, jobs=1,
+                             sample=0, sign=False, tag='run1', log=lambda *a: None)
+    b, pb = scale.run_source('synthetic', 'P-256', 200, root, options={'variant': 'uniform'}, shard_size=100, jobs=1,
+                             sample=0, sign=False, tag='run2', log=lambda *a: None)
+    assert pa['shard_seeds'] == [100000, 100001] and pb['shard_seeds'] == [200000, 200001]
+    import json, os
+    da = json.load(open(os.path.join(a, 'dist.scalar_v1.json')))['counts']
+    db = json.load(open(os.path.join(b, 'dist.scalar_v1.json')))['counts']
+    assert da != db

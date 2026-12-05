@@ -44,6 +44,7 @@ GENERATORS = {
     'mbedtls': ('eccbias.harness.programs', 'MbedTLS'),
     'wolfssl': ('eccbias.harness.programs', 'WolfSSL'),
     'boringssl': ('eccbias.harness.programs', 'BoringSSL'),
+    'putty': ('eccbias.harness.putty', 'PuTTY'),
 }
 
 
