@@ -1,0 +1,109 @@
+//! (a,b) index-calculus relation-collection sweep for binary Koblitz curves.
+//!
+//! Collects relations of the form
+//!
+//!     [a]G + [b]Q = P_1 + ... + P_m        (P_i in the factor base)
+//!
+//! across a sweep of divisor factor bases, storing every successful
+//! decomposition with its probe scalars (a, b) and its witness.  This is the
+//! relation store for the later a/b pattern examination.
+//!
+//!     cargo run --release --example koblitz_ab_relation_sweep -- \
+//!         <n> <curve_a> <max_dim> <targets_per_base> <out.jsonl>
+//!
+//! This is the toy-degree proxy for the ECC2K-130 factor-base sweep: the
+//! exhaustive and algebraic oracles wired here run up to `MAX_N`.  The n=131
+//! cell needs the wide-field path (see
+//! `problems/ecc2k130-index-calculus-relation-yield.md` and the n131
+//! structure grid in `experiments/pdp-degree-heuristics`).
+//!
+//! Q is a fixed known-scalar subgroup point so every collected relation can be
+//! re-checked in the group; the probe scalars a, b are drawn uniformly and are
+//! what the sweep varies.
+use cryptanalysis_suite::binary_ecc::BinaryPoint;
+use cryptanalysis_suite::cryptanalysis::koblitz_index_calculus::*;
+use num_bigint::BigUint;
+use num_traits::ToPrimitive;
+use rand::{Rng, SeedableRng};
+use serde_json::json;
+use std::fs::File;
+use std::io::{BufWriter, Write};
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let n = args.get(1).map(|s| s.parse().unwrap()).unwrap_or(15u32);
+    let curve_a = args.get(2).map(|s| s.parse().unwrap()).unwrap_or(1u8);
+    let max_dim = args.get(3).map(|s| s.parse().unwrap()).unwrap_or(8usize);
+    let per_base = args.get(4).map(|s| s.parse().unwrap()).unwrap_or(64usize);
+    let out = args
+        .get(5)
+        .cloned()
+        .unwrap_or_else(|| "ab_relations.jsonl".into());
+    assert!(n % 2 == 1 && n <= MAX_N && max_dim <= 8 && per_base > 0);
+
+    let kc = KoblitzCurve::new(curve_a, n).expect("usable curve");
+    let r = kc.subgroup_order.to_u64().expect("r fits u64");
+    // Fixed target Q = [k]G with a known scalar; anchors verification.
+    let q_point = kc.mul(kc.generator(), &BigUint::from(0x1234567u64));
+
+    let factors = all_factors_of_x_n_minus_1(n);
+    assert!(factors.len() < 20);
+    let mut rng = rand::rngs::StdRng::seed_from_u64(0xC0FFEE_AB);
+    let mut writer = BufWriter::new(File::create(&out).expect("create output"));
+    let mut bases = 0usize;
+    let mut relations = 0usize;
+    let mut probes = 0usize;
+
+    for mask in 1..(1usize << factors.len()) {
+        let indices: Vec<usize> = (0..factors.len())
+            .filter(|i| (mask >> i) & 1 == 1)
+            .collect();
+        let dim: usize = indices
+            .iter()
+            .map(|&i| (63 - factors[i].leading_zeros()) as usize)
+            .sum();
+        if dim < 3 || dim > max_dim || dim >= n as usize {
+            continue;
+        }
+        let fb = build_frobenius_factor_base_from_divisor(&kc, &indices).expect("valid divisor");
+        let index = fb.index_map();
+        bases += 1;
+        for m in [2usize, 3] {
+            if !fb.m_can_decompose(&kc, m) {
+                continue;
+            }
+            for trial in 0..per_base {
+                let coef_a = rng.gen_range(1..r);
+                let coef_b = rng.gen_range(1..r);
+                let ag = kc.mul(kc.generator(), &BigUint::from(coef_a));
+                let bq = kc.mul(&q_point, &BigUint::from(coef_b));
+                let target = kc.add(&ag, &bq);
+                probes += 1;
+                if target == BinaryPoint::Infinity {
+                    continue;
+                }
+                let witness = match enumerate_decompose(&kc, &fb, &index, &target, m) {
+                    Some(w) => w,
+                    None => continue,
+                };
+                // Independent group re-check of the collected relation.
+                let sum = witness
+                    .iter()
+                    .fold(BinaryPoint::Infinity, |p, &i| kc.add(&p, &fb.points[i]));
+                assert_eq!(&sum, &target, "decomposition must verify in the group");
+                relations += 1;
+                let rec = json!({
+                    "n": n, "curve_a": curve_a, "r": r.to_string(),
+                    "divisor_indices": indices, "ell": dim, "m": m,
+                    "base_points": fb.points.len(), "orbits": fb.unknowns(),
+                    "trial": trial,
+                    "coef_a": coef_a.to_string(), "coef_b": coef_b.to_string(),
+                    "witness": witness,
+                });
+                writeln!(writer, "{}", rec).expect("write relation");
+            }
+        }
+    }
+    drop(writer);
+    println!("bases={bases} probes={probes} relations={relations} out={out}");
+}
