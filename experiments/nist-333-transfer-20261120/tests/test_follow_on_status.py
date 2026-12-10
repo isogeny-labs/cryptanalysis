@@ -122,6 +122,11 @@ class FollowOnStatusTests(unittest.TestCase):
             ]
         )
         self.assertTrue(
+            result["items"]["1_p224_source_to_jacobian_map"][
+                "selected_kernel_in_signed_backend_verified"
+            ]
+        )
+        self.assertTrue(
             result["items"]["2_end_to_end_correspondence"][
                 "finite_translated_kummer_mutations_rejected"
             ]
@@ -141,6 +146,17 @@ class FollowOnStatusTests(unittest.TestCase):
                 "identity_exception_branch_verified"
             ]
         )
+        self.assertTrue(
+            result["items"]["2_end_to_end_correspondence"][
+                "selected_kernel_in_signed_backend_verified"
+            ]
+        )
+        self.assertEqual(
+            result["items"]["2_end_to_end_correspondence"][
+                "selected_kernel_cardinality"
+            ],
+            27,
+        )
         self.assertFalse(result["items"]["2_end_to_end_correspondence"]["executable_signed_dual_composition_complete"])
         self.assertTrue(result["items"]["3_practical_jacobian_arithmetic"]["executed_generic_group_law_receipt"])
         self.assertTrue(
@@ -151,6 +167,11 @@ class FollowOnStatusTests(unittest.TestCase):
         self.assertTrue(
             result["items"]["3_practical_jacobian_arithmetic"][
                 "identity_exception_branch_verified"
+            ]
+        )
+        self.assertTrue(
+            result["items"]["3_practical_jacobian_arithmetic"][
+                "selected_kernel_zero_branch_verified"
             ]
         )
         self.assertGreater(

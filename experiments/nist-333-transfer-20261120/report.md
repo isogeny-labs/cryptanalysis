@@ -1,7 +1,7 @@
 # NIST genus-3 `(3,3,3)` transfer assessment
 
-Date: 2026-12-09
-Status: `PARTIAL — P-224 CANDIDATE-CONSUMING RATIONAL TRANSLATION ATLAS EXECUTED; SOURCE-ONLY MAP, TRANSPOSE, AND P-256 EXECUTION OPEN` [pcc:unverified]
+Date: 2026-12-10
+Status: `PARTIAL — P-224 EXACT SELECTED-KERNEL SIGNED-ZERO BRANCH EXECUTED; SOURCE-ONLY MAP, TRANSPOSE, AND P-256 EXECUTION OPEN` [pcc:unverified]
 Evidence scope: public curve structure and cost assessment; no discrete-logarithm solving
 
 ## Result
@@ -239,8 +239,11 @@ intersection without using the fixture root census as its degree proof. A
 candidate-consuming rational translated-class atlas now covers the retained
 24-row `+P` panel, including an exact identity branch. The remaining
 construction gap is source-only Tian divisor recovery/sign selection, coverage
-of the other exceptional/projective fibers, selected-kernel equality in that
-backend, and the polarized transpose on the same representation.
+of the other exceptional/projective fibers, and the polarized transpose on the
+same representation. Separately, all 27 elements of the selected quotient
+kernel now pass a strict signed-backend exceptional branch to the exact
+Khuri--Makdisi zero class. This closes the selected-kernel equality obligation
+for that dedicated branch only; it does not construct the generic source map.
 Kummer coordinates identify
 `Q` and `-Q`; the finite signed fixtures now support a homomorphism claim only on
 their retained 23-element lattice, not a global homomorphism or dual-composition
@@ -469,9 +472,9 @@ The exact aggregate ledger is `artifacts/follow_on_status.json`.
 
 | # | Workstream | Current result |
 |---:|---|---|
-| 1 | P-224 source map | 23 signed source fixtures, 276 verified ordered roots, 46 rank-14 divisor candidates, 18 exact orientation relations, and a 23-edge fresh translated-Kummer replay exist. Exact factored source coordinates have weight at most 54, a localized seven-relation graph replays 19 selected divisors, a theorem-backed certificate gives the generic unordered `{D,-D}` fiber, and a candidate-consuming rational translated-class atlas covers all 24 retained `+P` rows including the identity; source-only divisor/sign recovery and the remaining exceptional fibers remain open |
-| 2 | Kernel and dual | all three kernel generators collapse and a transverse control does not; theorem-level `[3]`/`[9]` certificate, 18 finite destination relations, 23 finite translated sign decisions, and one executable identity exception pass; selected-kernel equality in the signed backend and global forward/transpose composition remain open |
-| 3 | Jacobian representation | explicit conic base divisor, 46 rank-14 candidates, local exact inverse/negation/doubling/addition checks, 46 fresh candidate-plus-anchor additions, and a rational two-chart-plus-identity translation atlas execute; source-only map evaluation, remaining exceptional charts, and retraction remain open |
+| 1 | P-224 source map | 23 signed source fixtures, 276 verified ordered roots, 46 rank-14 divisor candidates, 18 exact orientation relations, and a 23-edge fresh translated-Kummer replay exist. Exact factored source coordinates have weight at most 54, a localized seven-relation graph replays 19 selected divisors, a theorem-backed certificate gives the generic unordered `{D,-D}` fiber, a candidate-consuming rational translated-class atlas covers all 24 retained `+P` rows including the identity, and the exact selected-kernel branch returns zero; source-only divisor/sign recovery and the remaining exceptional fibers remain open |
+| 2 | Kernel and dual | all 27 selected-kernel elements evaluate to the base quotient fiber and return exact signed-backend zero; actual zero laws pass and a transverse 3-torsion control is distinguished. The theorem-level `[3]`/`[9]` certificate, 18 finite destination relations, 23 finite translated sign decisions, and one executable identity exception also pass; global forward/transpose composition remains open |
+| 3 | Jacobian representation | explicit conic base divisor, 46 rank-14 candidates, local exact inverse/negation/doubling/addition checks, 46 fresh candidate-plus-anchor additions, a rational two-chart-plus-identity translation atlas, and an exact selected-kernel zero branch execute; source-only map evaluation, remaining exceptional charts, and retraction remain open |
 | 4 | P-256 quotient | separate non-scalar-Frobenius reconstruction, all 28-bitangent descent, and portable receipt replay pass; exact bridge run, signed root, and correspondence backend remain open |
 | 5 | Complexity-changing search | bounded primary-source screen found no qualifying mechanism; same-field soft-`O(p)` is rejected, and only a smaller field or complete exponent below `1/2` is admitted |
 | 6 | P-224 Frobenius | expected `E^3` polynomial and independent-count verifier complete; direct counts at degrees one, two, and three remain open |
@@ -644,8 +647,9 @@ easier than the original one and does not apply to arbitrary points of the
 ambient threefold.
 
 This is a theorem-level conditional certificate. Kummer map correctness and
-the selected kernel fiber are now executable; the signed dual identity still
-requires the missing divisor representation.
+the selected kernel fiber are now executable through exact signed destination
+zero; the signed dual identity still requires the missing global forward and
+transpose correspondence on one representation.
 
 ## Cost assessment
 
@@ -711,9 +715,9 @@ workflow, not an implementation of the sign-blocked P-224 `(3,3,3)` map.
 | P-224 plane quartic quotient/descent | Verified construction | Tian source control passes; nonsingular 15-term `F_p` quartic with Frobenius/Hilbert-90 and moduli certificates |
 | P-224 complete labeled bitangent set | Implemented and producer-checked | 28 distinct lines over `F_(p^3)`; every restriction check passes, the set is Frobenius closed, and all theta labels/descent coordinates replay [pcc:unverified] |
 | P-224 rational Jacobian base data | Verified complete | two smooth rational bitangent contacts, canonical divisor, and generic degree-three encoding |
-| P-224 practical Jacobian arithmetic | 23-fixture translated replay executed | local exact KM large model passes nonzero, sign distinction, identity, inverse sum, 46 rank-14 encodings, 18 unique orientation relations, three-basis reconstruction, and 46 fresh candidate-plus-anchor additions; no generic map, exceptional chart, or retraction |
+| P-224 practical Jacobian arithmetic | 23-fixture translated replay and selected-kernel zero branch executed | local exact KM large model passes nonzero, sign distinction, identity, inverse sum, 46 rank-14 encodings, 18 unique orientation relations, three-basis reconstruction, 46 fresh candidate-plus-anchor additions, and all 27 exact kernel-to-zero lookups; no generic map, global exceptional chart, or retraction |
 | P-256 plane quartic quotient/descent | Locally verified construction | all 28 bitangents, Frobenius cocycle, matrix Hilbert 90, smooth 15-term `F_p` quartic, and exact coordinate round trip; independent replay open |
-| Explicit point map | Partial | exact factored weight-54 source Kummer/good coordinates, a localized seven-relation Tian graph, a theorem-backed generic unordered `{D,-D}` fiber, 23 signed fixtures, and a fresh finite translated-Kummer replay with complete retained coverage; a rational translated-Kummer sign formula, exceptional fibers, and the transpose are open |
+| Explicit point map | Partial | exact factored weight-54 source Kummer/good coordinates, a localized seven-relation Tian graph, a theorem-backed generic unordered `{D,-D}` fiber, 23 signed fixtures, a fresh finite translated-Kummer replay with complete retained coverage, and an exact selected-kernel exceptional branch; a source-only rational sign formula, the remaining exceptional fibers, and the transpose are open |
 | Polarized-dual composition | Partial | exact theorem-level `[3]`/`[9]` recovery; executable signed composition open |
 | P-224 expected L-polynomial | Exact expected polynomial | independent point-count certification remains open |
 | Independent Frobenius verifier | Implemented and developer-tested | accepts hash-bound direct counts at degrees 1, 2, 3; no P-224 count receipt |
