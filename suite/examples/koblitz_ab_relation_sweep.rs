@@ -39,12 +39,17 @@ fn main() {
         .get(5)
         .cloned()
         .unwrap_or_else(|| "ab_relations.jsonl".into());
+    let stats = args.get(6);
     assert!(n % 2 == 1 && n <= MAX_N && max_dim <= 8 && per_base > 0);
 
     let kc = KoblitzCurve::new(curve_a, n).expect("usable curve");
     let r = kc.subgroup_order.to_u64().expect("r fits u64");
-    // Fixed target Q = [k]G with a known scalar; anchors verification.
-    let q_point = kc.mul(kc.generator(), &BigUint::from(0x1234567u64));
+    // Fixed target Q = [Q_SCALAR]G with a known scalar; anchors verification.
+    // The effective target scalar of a probe is s = (a + b * Q_SCALAR) mod r,
+    // so decomposability depends on s alone; the record stores Q_SCALAR so the
+    // a/b analysis can recover s without re-running the probe law.
+    const Q_SCALAR: u64 = 0x1234567;
+    let q_point = kc.mul(kc.generator(), &BigUint::from(Q_SCALAR));
 
     let factors = all_factors_of_x_n_minus_1(n);
     assert!(factors.len() < 20);
@@ -53,6 +58,7 @@ fn main() {
     let mut bases = 0usize;
     let mut relations = 0usize;
     let mut probes = 0usize;
+    let mut stats_rows: Vec<serde_json::Value> = Vec::new();
 
     for mask in 1..(1usize << factors.len()) {
         let indices: Vec<usize> = (0..factors.len())
@@ -72,6 +78,8 @@ fn main() {
             if !fb.m_can_decompose(&kc, m) {
                 continue;
             }
+            let mut probes_m = 0usize;
+            let mut rel_m = 0usize;
             for trial in 0..per_base {
                 let coef_a = rng.gen_range(1..r);
                 let coef_b = rng.gen_range(1..r);
@@ -79,6 +87,7 @@ fn main() {
                 let bq = kc.mul(&q_point, &BigUint::from(coef_b));
                 let target = kc.add(&ag, &bq);
                 probes += 1;
+                probes_m += 1;
                 if target == BinaryPoint::Infinity {
                     continue;
                 }
@@ -92,8 +101,10 @@ fn main() {
                     .fold(BinaryPoint::Infinity, |p, &i| kc.add(&p, &fb.points[i]));
                 assert_eq!(&sum, &target, "decomposition must verify in the group");
                 relations += 1;
+                rel_m += 1;
                 let rec = json!({
                     "n": n, "curve_a": curve_a, "r": r.to_string(),
+                    "q_scalar": Q_SCALAR,
                     "divisor_indices": indices, "ell": dim, "m": m,
                     "base_points": fb.points.len(), "orbits": fb.unknowns(),
                     "trial": trial,
@@ -102,8 +113,22 @@ fn main() {
                 });
                 writeln!(writer, "{}", rec).expect("write relation");
             }
+            stats_rows.push(json!({
+                "n": n, "curve_a": curve_a, "r": r.to_string(),
+                "divisor_indices": indices, "ell": dim, "m": m,
+                "base_points": fb.points.len(), "orbits": fb.unknowns(),
+                "probes": probes_m, "relations": rel_m,
+            }));
         }
     }
     drop(writer);
+    if let Some(path) = stats {
+        let mut sw = BufWriter::new(File::create(path).expect("create stats output"));
+        for row in &stats_rows {
+            writeln!(sw, "{row}").expect("write stats");
+        }
+        drop(sw);
+        println!("stats={path}");
+    }
     println!("bases={bases} probes={probes} relations={relations} out={out}");
 }
