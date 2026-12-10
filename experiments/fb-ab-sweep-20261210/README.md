@@ -27,7 +27,16 @@ feasible ECC2K-130 cell; the n=131 algebraic path itself is tracked in
 3. `suite/examples/koblitz_ab_planted_control.rs` — plants known m-sum
    targets per base and requires the same oracle to find them.  Gates any
    zero-yield run (oracle broken vs genuine yield collapse).
-4. `experiments/fb-ab-sweep-20261210/ab_patterns.py` — row-analysis glue
+4. `suite/examples/koblitz_ab_exact_yield.rs` — computes the decomposable
+   set S exactly for m = 2, 3 without probing: [r]P_i precomputed per base
+   point, multiset sums enumerated, subgroup membership by additions, hit
+   scalars by BSGS.  Cross-validated at n=15 against the exhaustive probe
+   mode (every |S| agrees).  Answers "is S empty, or just missed?" and
+   tests the coset quantization at a second degree.
+5. `suite/examples/koblitz_ab_relation_replay.rs` — independent replay
+   verifier: re-derives every stored target from the probe scalars alone,
+   re-checks the group sum, cross-checks the probe log.
+6. `experiments/fb-ab-sweep-20261210/ab_patterns.py` — row-analysis glue
    over the stored rows: per-base yield, decomposable-s set structure
    (negation/doubling closure, low-weight bias), scalar distributions.
 
@@ -36,11 +45,15 @@ re-derives every target from the probe scalars alone and re-checks the group
 sum — exhaustive: 2,010/2,010, random: 1,210/1,210, probe-log cross-checks
 all consistent)
 
-| n | mode | bases | probes | relations | yield | planted control |
-|---|------|-------|--------|-----------|-------|-----------------|
-| 15 | random | 16 | 2,944 | 1,210 | ~41% | 352/352 pass |
-| 15 | exhaustive (all s in 1..210 per base) | 22 (base, m) cells | 4,830 | 2,010 | exact below | — |
-| 45 | random | 19 | 3,200 | 0 | 0% | 384/384 pass |
+| n | mode | bases | probes | relations | planted control |
+|---|------|-------|--------|-----------|-----------------|
+| 15 | random | 16 | 2,944 | 1,210 (~41%) | 352/352 pass |
+| 15 | exhaustive (all s in 1..210 per base) | 22 (base, m) cells | 4,830 | 2,010 | — |
+| 15 | exact sums | 22 cells | ~1M multiset sums | agrees with probe mode on every \|S\| | — |
+| 45 | random | 19 | 28,800 | 0 | 384/384 pass |
+| 45 | exact sums | 24 cells | ~2M multiset sums | S = empty, exactly | — |
+| 51 | exact sums | 8 cells | ~0.1M multiset sums | S = empty | — |
+| 57 | exact sums | 2 cells | ~0.01M multiset sums | S = empty | — |
 
 Determinism: the sweep is seeded (`StdRng::seed_from_u64(0xC0FFEE_AB)`);
 n=15 reproduced bit-identically across runs (1,210/1,210 rows, same order).
@@ -76,16 +89,46 @@ plain pi-action on <G>. Next discriminating checks: (i) targeted n=45 probes
 testing s and 10*s simultaneously (invariance at a second degree), (ii)
 relating H to the divisor structure of x^15 - 1.
 
-## Interpretation limits
+## Yield-vs-degree trend and the n=131 extrapolation
 
-- The yield collapse from n=15 (41% sampled) to n=45 (0%) at base dimension
-  <= 8 is consistent with the basic heuristic F^m / (r * m!) shrinking as n
-  grows (r ~ 2^n while enumerable bases cap at F ~ 2^8). The exact
-  psi-quotient prediction (`experiments/pdp-degree-heuristics/relations.py::
-  predicted_yield`) has not been run at n=45.
-- The coset quantization is measured at n=15 only; whether an analogous H
-  exists at n=45/57/131 is untested (the exhaustive mode is infeasible
-  there; targeted invariance probes are the cheap test).
-- No claim yet about the n=131 cell beyond structure: it needs the large
-  base (l=28) and the algebraic descent solver (m=5), i.e. the build tracked
-  in the problem file.
+Measured points (base dimension capped at 8, the exhaustive oracle's
+enumerable range):
+
+- n=15 (r=211): yield is coset-quantized (see above); bases with >= 251
+  points decompose everything, small bases 0..6/7 cosets.
+- n=45 (r = 29,264,761, 30 | r-1): **S = empty, exactly** — `koblitz_ab_exact_yield`
+  enumerates every multiset sum (~2M across all 24 (base, m) cells at
+  dim <= 8, F <= 281) and not one lands in <G>; 0/28,800 random probes
+  agree, planted control 384/384 passes.  Even the loosest heuristic
+  (F^3/h ~ 8 expected hits) over-predicts: the sums avoid <G> more strongly
+  than uniform — the psi-quotient correction (`relations.py`'s T_psi/Z) is
+  what decides yield, and for these bases it zeroes it out.  The coset
+  quantization has no visible footprint here because S is empty; the
+  H-orbit test is vacuous at this degree with dim <= 8 bases.
+- n=51 (r = 2,452,358,563) and n=57 (r = 39,208,594,219): S = empty in
+  every eligible cell (8 and 2 cells; n=57 has a single eligible base at
+  dim 3).  Neither r-1 is divisible by 30, so no order-30 subgroup exists
+  at these degrees anyway.
+
+Net: at fixed enumerable base size (dim <= 8), decomposable density is
+"often 100%" at n=15 and **exactly 0** at every n >= 45 tested.  The basic
+heuristic F^m/(r m!) over-predicts even at n=15 (it says a 61-point m=3
+base saturates; the exact answer is 150/210 via coset structure) and
+over-predicts at n=45 (it allows ~8 hits; exact answer 0), so the
+coset/psi correction, not the raw count, is what decides yield.  Extrapolating
+to n=131: the l=28/m=5 cell needs F ~ 2^28 summand choices — exhaustive
+enumeration is out of the question (F^4 ~ 2^112/probe) and the cell's ~4.27
+expected decompositions/target (from
+`experiments/pdp-degree-heuristics/results/n131_structure.json`) comes from
+the exact psi-tuple count, which the n=15 data shows can be dominated by
+coset structure.  Whether an analogous invariance group exists at n=131,
+and whether it helps or hurts the 4.27 estimate, is untested.
+
+Next discriminating experiments:
+
+1. If an analogous invariance group appears at any larger degree with an
+   eligible base, re-derive the n=131 psi count with the invariance
+   correction before trusting the 4.27 estimate.
+2. The n=131 algebraic path itself remains the build in
+   `problems/ecc2k130-index-calculus-relation-yield.md` (multi-word field,
+   wide-monomial Boolean system, scaling solver; walls at N=140, n<=64).
