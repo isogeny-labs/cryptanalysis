@@ -349,6 +349,23 @@
     selected rows match their frozen neighbors. This is a rational formula on
     the candidate-plus-anchor graph, not source-only Tian divisor recovery or
     a global exceptional atlas. [pcc:unverified]
+48. The selected-kernel signed-backend execution required three retained
+    corrections. The first run rejected the evidence schema because it
+    treated the keyed `curves` object as a list. The second bound the shared
+    P-224 matrix instead of the zero-scalar-diagonal-incidence alternate used
+    by the quotient theta engine. The third evaluated all 27 corrected kernel
+    elements and proved their direct quotient images equal, but an unregistered
+    check incorrectly demanded equality of noncanonical rank-14 matrix
+    digests even though actual divisor-class equality passed. Protocol v3
+    admits those hash-bound receipts by class equality. The final execution
+    revalidated all 27 direct fibers, returned exact destination zero for all
+    27 strict lookups, replayed `0+0=0` and `-0=0`, rejected a transverse
+    3-torsion point and three mutations, and passed in 479.42 wall seconds.
+    The artifact SHA-256 is
+    `4ad9b3ef4c40902b6ed0de4052c1c8355033e4cf23a332c5be868228fadda39f`.
+    This closes only the exact selected-kernel exceptional branch, not the
+    source-only signed map, global homomorphism, transpose, compositions, or
+    complexity claim. [pcc:unverified]
 
 ## Reconstruction work that remains
 
@@ -372,17 +389,18 @@ input now present in `artifacts/evidence.json`; current status is shown inline:
    three-basis replay, fresh translated-Kummer replay, candidate-consuming
    rational translated-class atlas, and one exact identity branch pass on the
    retained panel, but source-only divisor/sign recovery, the remaining
-   exceptions, kernel equality in the signed backend, and transpose remain
-   open.
+   exceptions and transpose remain open. The selected kernel is now exact in
+   its dedicated strict signed-backend exceptional branch only.
 
 The present artifacts now supply the accepted P-224 finite-field quartic,
 exact normalization audits, descent/marking certificates, a generic bridge,
 23 exact signed effective-divisor pairs, a finite three-basis destination
 group replay, fresh finite translated-Kummer execution, and a
-candidate-consuming rational translated-class atlas with one identity branch.
-The active construction blocker is deriving source-only Tian divisor recovery
-and sign selection, extending the exceptional atlas, verifying the selected
-kernel in that backend, then attaching the transpose/composition verification.
+candidate-consuming rational translated-class atlas with one identity branch,
+and an exact selected-kernel-to-zero signed-backend branch. The active
+construction blocker is deriving source-only Tian divisor recovery and sign
+selection, extending the exceptional atlas, then attaching the
+transpose/composition verification.
 
 Because this specialization starts from `E^3`, the eventual reconstruction must
 also test whether the induced principal polarization is indecomposable; the

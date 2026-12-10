@@ -146,6 +146,13 @@ Start with [report.md](report.md). The principal machine-readable outputs are:
   `P:alternate` executes the identity branch `-P+P=0`. All 12 selected rows
   match their frozen neighbors. This is not source-only Tian divisor recovery
   or a global exceptional atlas [pcc:unverified];
+- `artifacts/p224_signed_kernel_branch.json` — exact selected-kernel
+  exceptional branch: all 27 source elements are evaluated directly through
+  the quotient fiber, all images equal the base image, and strict source
+  lookup returns the Khuri--Makdisi zero class. Actual-group-law zero checks
+  pass by class equality and a transverse 3-torsion control is distinguished.
+  This is not a generic signed map, transpose, composition, or speedup
+  [pcc:unverified];
 - `artifacts/complexity_mechanism_status.json` — full-stage exponent admission
   rule and bounded primary-source screen; the accepted same-field route is
   rejected at exponent one in `p`;
@@ -181,6 +188,10 @@ Start with [report.md](report.md). The principal machine-readable outputs are:
   `P224_RATIONAL_TRANSLATED_ATLAS_PROTOCOL.md` — frozen fixed-minor rational
   translation experiments, retained single-chart failure, restart admission,
   secondary-chart routing, and the executable identity branch.
+- `P224_SIGNED_KERNEL_BRANCH_PROTOCOL.md` and its v2/v3 follow-ups — frozen
+  exact selected-kernel branch, the corrected quotient-kernel binding, and
+  admission by actual divisor-class equality rather than noncanonical matrix
+  digest equality.
 - `src/marking_descent_receipt.py`, `src/destination_weil_bridge.py`,
   `src/signed_divisor_lift.py`, and `src/polarized_dual_verifier.py` —
   fail-closed producer/verifier
@@ -191,10 +202,11 @@ Start with [report.md](report.md). The principal machine-readable outputs are:
   acquisition/orientation, localized rank-six replay, and three low-weight
   interpolation falsification tests, derived finite anchored-sign atlas, and
   fresh finite translated-Kummer replay, generic unordered two-lift
-  certificate, and candidate-consuming rational translated-class atlas have
-  now run. Source-only Tian divisor recovery/sign selection, the remaining
-  exceptional charts, and the forward/transpose NIST correspondence remain
-  unimplemented. P-256 remains unrun.
+  certificate, candidate-consuming rational translated-class atlas, and exact
+  selected-kernel-to-zero branch have now run. Source-only Tian divisor
+  recovery/sign selection, the remaining exceptional charts, and the
+  forward/transpose NIST correspondence remain unimplemented. P-256 remains
+  unrun.
 - `src/p224_jacobian_km.py` — local exact large-model arithmetic specialized
   to the accepted plane quartic. It constructs a degree-eight conic base
   divisor through the canonical degree-three origin and executes exact

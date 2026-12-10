@@ -55,6 +55,7 @@ def build_status():
     generic_two_lift = read("p224_generic_two_lift.json")
     rational_chart = read("p224_rational_translated_chart.json")
     rational_atlas = read("p224_rational_translated_atlas.json")
+    signed_kernel = read("p224_signed_kernel_branch.json")
     return {
         "format": "nist-333-six-owner-obligations-v2",
         "standing": "producer audit; every item remains [pcc:unverified]",
@@ -91,6 +92,7 @@ def build_status():
                     "fresh exact candidate-plus-anchor destination arithmetic executes all 23 anchored edges, uniquely selects the frozen source and neighbor signs, and rejects three arithmetic mutations",
                     "the exact chart identity omega^2=v2^2*disc(U), rank-eight destination bridge, Riemann--Roch uniqueness, and the level-2 Kummer quotient certify the generic unordered fiber as exactly {D,-D} on a dense main-chart intersection without using finite root counts as the degree proof",
                     "fixed-minor rational translated-class formulas consume a Tian divisor candidate and cover all 24 retained +P translations through 22 Q-chart rows, one secondary P:selected chart, and an executable P:alternate identity branch; all 12 selected rows match their frozen neighbors",
+                    "the exact selected 27-element source kernel is evaluated directly through the quotient fiber and returned as the Khuri--Makdisi zero by a strict signed-backend branch; a transverse 3-torsion control is rejected",
                 ],
                 "evidence": [
                     "artifacts/p224_point_map_status.json",
@@ -124,6 +126,7 @@ def build_status():
                     "artifacts/p224_generic_two_lift.json",
                     "artifacts/p224_rational_translated_chart.json",
                     "artifacts/p224_rational_translated_atlas.json",
+                    "artifacts/p224_signed_kernel_branch.json",
                 ],
                 "recovered_unlabelled_bitangent_count": recovered_bitangents[
                     "distinct_projective_line_count"
@@ -242,6 +245,9 @@ def build_status():
                 "identity_exception_branch_verified": rational_atlas[
                     "identity_exception_branch_verified"
                 ],
+                "selected_kernel_in_signed_backend_verified": signed_kernel[
+                    "selected_kernel_in_signed_backend_verified"
+                ],
                 "source_image_effective_divisor_verified": all(
                     signed_root[key]
                     for key in (
@@ -252,7 +258,7 @@ def build_status():
                 ),
                 "open": (
                     "exact factored source coordinates, a theorem-backed generic unordered {D,-D} fiber, 23 reduced localized finite fibers, a finite three-basis destination-group reconstruction, a fresh translated-Kummer replay, and a candidate-consuming rational translated-class atlas with one identity branch are now available; "
-                    "the fixture root census remains producer-supplied and source-only divisor recovery/sign selection, the remaining exceptional/projective charts, and a transpose remain open"
+                    "the fixture root census remains producer-supplied and source-only divisor recovery/sign selection, the remaining exceptional/projective charts, and a transpose remain open; the exact selected-kernel branch does not supply the generic map"
                 ),
             },
             "2_end_to_end_correspondence": {
@@ -272,6 +278,7 @@ def build_status():
                     "all 23 retained fixtures execute their coefficient-derived translated-anchor edge with fresh destination arithmetic and uniquely select the frozen source and neighbor signs; all three mutations are rejected",
                     "the generic symmetric Tian fiber is independently certified as exactly {D,-D} on the dense main-chart intersection, with twelve ordered roots before quotienting support permutations",
                     "the candidate-consuming rational translated-class atlas covers all 24 retained +P rows, including exact P:alternate identity arithmetic",
+                    "all 27 elements of the selected quotient kernel evaluate to the direct base fiber and return exact destination zero under the strict signed-backend kernel branch; a transverse 3-torsion control is distinguished",
                 ],
                 "evidence": [
                     "artifacts/evidence.json",
@@ -291,6 +298,7 @@ def build_status():
                     "artifacts/p224_generic_two_lift.json",
                     "artifacts/p224_rational_translated_chart.json",
                     "artifacts/p224_rational_translated_atlas.json",
+                    "artifacts/p224_signed_kernel_branch.json",
                 ],
                 "finite_basis_homomorphism_fixture_count": basis_homomorphism[
                     "finite_homomorphism_certificate"
@@ -325,12 +333,21 @@ def build_status():
                 "identity_exception_branch_verified": rational_atlas[
                     "identity_exception_branch_verified"
                 ],
+                "selected_kernel_in_signed_backend_verified": signed_kernel[
+                    "selected_kernel_in_signed_backend_verified"
+                ],
+                "selected_kernel_cardinality": signed_kernel["source_kernel"][
+                    "cardinality"
+                ],
+                "selected_kernel_measured_wall_seconds": signed_kernel[
+                    "timing"
+                ]["measured_wall_seconds"],
                 "executable_signed_dual_composition_complete": point_map[
                     "polarized_dual_certificate"
                 ]["executable_signed_dual_composition_complete"],
                 "open": (
-                    "global signed correspondence beyond the generic unordered two-lift theorem and passing finite translated-Kummer replay, a rational translated-Kummer sign formula, exceptional charts, exact kernel equality in that backend, "
-                    "and both multiplier-three compositions"
+                    "global signed correspondence beyond the generic unordered two-lift theorem and passing finite translated-Kummer replay, a source-only rational sign formula, the remaining exceptional charts, "
+                    "and both multiplier-three compositions; the selected-kernel exceptional branch is now exact but is not a generic map"
                 ),
             },
             "3_practical_jacobian_arithmetic": {
@@ -366,6 +383,7 @@ def build_status():
                     "artifacts/p224_translated_kummer_replay.json",
                     "artifacts/p224_rational_translated_chart.json",
                     "artifacts/p224_rational_translated_atlas.json",
+                    "artifacts/p224_signed_kernel_branch.json",
                 ],
                 "rational_base_checks_pass": prerequisites["verification"]["all_checks_pass"],
                 "executed_generic_group_law_receipt": all(
@@ -385,6 +403,9 @@ def build_status():
                 ],
                 "identity_exception_branch_verified": rational_atlas[
                     "identity_exception_branch_verified"
+                ],
+                "selected_kernel_zero_branch_verified": signed_kernel[
+                    "selected_kernel_in_signed_backend_verified"
                 ],
                 "open": (
                     "derive source-only Tian divisor recovery/sign selection on top of the candidate-consuming rational translated-class atlas, extend divisor encoding across the remaining exceptional charts, certify the global forward map, "
@@ -451,11 +472,11 @@ def build_status():
             "fully_closed_items": [],
             "interface_or_evidence_advanced_items": [1, 2, 3, 4, 5, 6],
             "weakest_open_obligation": (
-                    "global signed P-224 correspondence and transpose: the generic unordered fiber is {D,-D}, the finite replay selects all retained signs, and a candidate-consuming rational translated-class atlas covers its 24-row +P panel including the identity, so derive the source-only divisor/sign formula and cover the remaining exceptional fixtures, "
+                    "global signed P-224 correspondence and transpose: the generic unordered fiber is {D,-D}, the finite replay selects all retained signs, the candidate-consuming rational translated-class atlas covers its 24-row +P panel including the identity, and the exact 27-element kernel branch returns destination zero, so derive the source-only divisor/sign formula and cover the remaining exceptional fixtures, "
                 "then verify pi-dagger*pi=[3] with actual group laws"
             ),
             "scientific_execution_blocker": (
-                    "the factored weight-54 source formula, generic unordered {D,-D} theorem, 23 reduced localized finite fibers, their finite three-basis homomorphism/sign replay, complete finite translated-Kummer execution, and candidate-consuming rational translated-class atlas are exact, but the fixture root census remains producer-supplied and source-only divisor recovery/sign selection, "
+                    "the factored weight-54 source formula, generic unordered {D,-D} theorem, 23 reduced localized finite fibers, their finite three-basis homomorphism/sign replay, complete finite translated-Kummer execution, candidate-consuming rational translated-class atlas, and exact selected-kernel zero branch are available, but the fixture root census remains producer-supplied and source-only divisor recovery/sign selection, "
                 "remaining exceptional-chart coverage, and an executable transpose correspondence are unavailable"
             ),
         },
