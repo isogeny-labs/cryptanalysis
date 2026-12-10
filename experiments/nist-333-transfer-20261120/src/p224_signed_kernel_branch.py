@@ -106,7 +106,9 @@ def bound_input_hashes():
 
 
 def p224_kernel_record(evidence):
-    matches = [row for row in evidence.get("curves", []) if row.get("curve") == "P-224"]
+    curves = evidence.get("curves", [])
+    rows = curves.values() if isinstance(curves, dict) else curves
+    matches = [row for row in rows if row.get("curve") == "P-224"]
     if len(matches) != 1:
         raise ValueError("expected exactly one P-224 evidence row")
     kernel = matches[0].get("kernel", {})

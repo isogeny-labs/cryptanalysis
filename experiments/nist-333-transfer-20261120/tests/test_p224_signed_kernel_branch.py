@@ -1,5 +1,6 @@
 import importlib.util
 import itertools
+import json
 import sys
 import unittest
 from dataclasses import dataclass
@@ -34,6 +35,12 @@ class SignedKernelBranchTests(unittest.TestCase):
     def test_protocol_and_bound_inputs_are_exact(self):
         observed = kernel.bound_input_hashes()
         self.assertEqual(observed, kernel.BOUND_INPUTS)
+
+    def test_actual_kernel_evidence_schema_is_qualified(self):
+        evidence = json.loads((ROOT / "artifacts" / "evidence.json").read_text())
+        retained = kernel.p224_kernel_record(evidence)
+        self.assertEqual(retained["cardinality"], 27)
+        self.assertEqual(len(retained["generators"]), 3)
 
     def test_strict_lookup_covers_exactly_f3_cubed(self):
         rows = {
