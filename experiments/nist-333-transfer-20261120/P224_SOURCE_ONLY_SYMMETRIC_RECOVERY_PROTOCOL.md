@@ -30,6 +30,7 @@ must not be used by the evaluator.
 | `artifacts/p224_destination_weil_bridge.json` | `84e735cbe747a38d2948f810051eb6faaa921412f84bc07ea3f294376d768c84` |
 | `artifacts/p224_additive_source_fixtures.json` | `ba474a51272c9733e0a454e3221877128518ac55baaa00e67249adb369e47d00` |
 | `artifacts/p224_additive_tian_systems.json` | `9279fbae2d33a4a3ca70743f5d2b478e53f8e1807bb8b016e145f15059ac642e` |
+| `artifacts/p224_additive_root_p.json` | `9f428e22deb85b793f998a1429451070496749a494cb1bb18cdb1056c3e0279e` |
 | `artifacts/p224_interpolation_source_fixtures.json` | `8d87ac16a0f1af293acc193ab5e58c372ab3ee96fdb59897957497b185aa7326` |
 | `artifacts/p224_interpolation_tian_systems.json` | `e90ebfe65e4d00e5ddddb60f1c03cc15c6d1ef885f33981a73702bb5fdab184c` |
 | `artifacts/p224_basis_homomorphism.json` | `45ca874e689680c8ca621f09f0a451be90a09f03644a5e8a63d58670d466ddc9` |
@@ -38,9 +39,10 @@ must not be used by the evaluator.
 | `P224_ANCHORED_KUMMER_SIGN_PROTOCOL.md` | `14d6aa0ac8605719ab8fbe992e49142a2632b809175e7e17dc7aea3c2918452a` |
 | `src/p224_symmetric_divisor_groebner.py` | `fe26e8971504b714916ca25e65cea8addad6f4650892c7260f6958a860683e96` |
 
-The basis-homomorphism and signed-orientation artifacts may supply only the
-already fixed signed anchor and post-selection grading digest. They may not
-supply either target candidate. The following paths are forbidden inputs:
+The additive `P` root, basis-homomorphism, and signed-orientation artifacts may
+supply only the already fixed signed anchor and post-selection grading digest.
+They may not supply either target candidate. The following paths are forbidden
+inputs:
 
 ```text
 runs/**/*.basis.txt
