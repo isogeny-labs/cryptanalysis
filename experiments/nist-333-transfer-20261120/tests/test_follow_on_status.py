@@ -100,6 +100,27 @@ class FollowOnStatusTests(unittest.TestCase):
                 "rational_translated_kummer_formula_verified"
             ]
         )
+        self.assertFalse(
+            result["items"]["1_p224_source_to_jacobian_map"][
+                "single_Q_chart_full_panel_verified"
+            ]
+        )
+        self.assertTrue(
+            result["items"]["1_p224_source_to_jacobian_map"][
+                "candidate_consuming_rational_translated_class_atlas_verified"
+            ]
+        )
+        self.assertEqual(
+            result["items"]["1_p224_source_to_jacobian_map"][
+                "rational_translated_atlas_row_count"
+            ],
+            24,
+        )
+        self.assertTrue(
+            result["items"]["1_p224_source_to_jacobian_map"][
+                "identity_exception_branch_verified"
+            ]
+        )
         self.assertTrue(
             result["items"]["2_end_to_end_correspondence"][
                 "finite_translated_kummer_mutations_rejected"
@@ -110,8 +131,28 @@ class FollowOnStatusTests(unittest.TestCase):
                 "generic_two_lift_structure_verified"
             ]
         )
+        self.assertTrue(
+            result["items"]["2_end_to_end_correspondence"][
+                "candidate_consuming_rational_translated_class_atlas_verified"
+            ]
+        )
+        self.assertTrue(
+            result["items"]["2_end_to_end_correspondence"][
+                "identity_exception_branch_verified"
+            ]
+        )
         self.assertFalse(result["items"]["2_end_to_end_correspondence"]["executable_signed_dual_composition_complete"])
         self.assertTrue(result["items"]["3_practical_jacobian_arithmetic"]["executed_generic_group_law_receipt"])
+        self.assertTrue(
+            result["items"]["3_practical_jacobian_arithmetic"][
+                "rational_translated_atlas_verified"
+            ]
+        )
+        self.assertTrue(
+            result["items"]["3_practical_jacobian_arithmetic"][
+                "identity_exception_branch_verified"
+            ]
+        )
         self.assertGreater(
             result["items"]["3_practical_jacobian_arithmetic"]["additive_ladder_measured_wall_seconds"],
             0,

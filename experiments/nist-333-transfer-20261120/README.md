@@ -136,6 +136,16 @@ Start with [report.md](report.md). The principal machine-readable outputs are:
   `{D,-D}` on a dense main-chart intersection (two invariant divisors, twelve
   ordered roots). The artifact does not select a rational sign or cover an
   exceptional chart [pcc:unverified];
+- `artifacts/p224_rational_translated_chart.json` — retained negative result
+  for the single `Q` fixed-minor chart: 22/24 candidate translations have
+  nonzero determinants and exact ordinary-backend agreement; the two `P`
+  rows are genuine determinant boundaries [pcc:unverified];
+- `artifacts/p224_rational_translated_atlas.json` — passing candidate-consuming
+  translated-class atlas: 22 rows route through the `Q` chart,
+  `P:selected` routes through a secondary 14-minor chart matching `2P`, and
+  `P:alternate` executes the identity branch `-P+P=0`. All 12 selected rows
+  match their frozen neighbors. This is not source-only Tian divisor recovery
+  or a global exceptional atlas [pcc:unverified];
 - `artifacts/complexity_mechanism_status.json` — full-stage exponent admission
   rule and bounded primary-source screen; the accepted same-field route is
   rejected at exponent one in `p`;
@@ -167,6 +177,10 @@ Start with [report.md](report.md). The principal machine-readable outputs are:
 - `P224_GENERIC_TWO_LIFT_PROTOCOL.md` — frozen theorem-backed contract for the
   generic unordered `{D,-D}` fiber, exact chart identity, bridge/polarization
   gates, and fail-closed scope boundary.
+- `P224_RATIONAL_TRANSLATED_CHART_PROTOCOL.md`, its v2/v3 follow-ups, and
+  `P224_RATIONAL_TRANSLATED_ATLAS_PROTOCOL.md` — frozen fixed-minor rational
+  translation experiments, retained single-chart failure, restart admission,
+  secondary-chart routing, and the executable identity branch.
 - `src/marking_descent_receipt.py`, `src/destination_weil_bridge.py`,
   `src/signed_divisor_lift.py`, and `src/polarized_dual_verifier.py` —
   fail-closed producer/verifier
@@ -176,8 +190,9 @@ Start with [report.md](report.md). The principal machine-readable outputs are:
   The P-224 marking, generic bridge, exact orbit checks, 23-fixture signed
   acquisition/orientation, localized rank-six replay, and three low-weight
   interpolation falsification tests, derived finite anchored-sign atlas, and
-  fresh finite translated-Kummer replay, and generic unordered two-lift
-  certificate have now run; the rational translated-Kummer sign formula,
+  fresh finite translated-Kummer replay, generic unordered two-lift
+  certificate, and candidate-consuming rational translated-class atlas have
+  now run. Source-only Tian divisor recovery/sign selection, the remaining
   exceptional charts, and the forward/transpose NIST correspondence remain
   unimplemented. P-256 remains unrun.
 - `src/p224_jacobian_km.py` — local exact large-model arithmetic specialized
@@ -242,6 +257,8 @@ SYMPY_GROUND_TYPES=python python src/p224_basis_homomorphism.py --jobs 6 --progr
 python src/p224_anchored_kummer_chart.py --out artifacts/p224_anchored_kummer_chart.json
 SYMPY_GROUND_TYPES=python python src/p224_translated_kummer_replay.py --jobs 6 --progress --local-cache-dir runs/translated-kummer/local-cache --out artifacts/p224_translated_kummer_replay.json
 SYMPY_GROUND_TYPES=python python src/p224_generic_two_lift.py --out artifacts/p224_generic_two_lift.json
+SYMPY_GROUND_TYPES=python python src/p224_rational_translated_chart_v3.py --jobs 6 --progress --out artifacts/p224_rational_translated_chart.json
+SYMPY_GROUND_TYPES=python python src/p224_rational_translated_atlas.py --progress --out artifacts/p224_rational_translated_atlas.json
 python src/p224_point_map_status.py --out artifacts/p224_point_map_status.json
 python src/p224_frobenius_certificate.py --out artifacts/p224_frobenius_certificate.json
 python src/p224_bitangent_recovery.py --out /tmp/p224-bitangent-preflight.json

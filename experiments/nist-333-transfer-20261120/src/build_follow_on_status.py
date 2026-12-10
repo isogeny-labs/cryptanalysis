@@ -53,6 +53,8 @@ def build_status():
     anchored_chart = read("p224_anchored_kummer_chart.json")
     translated_kummer = read("p224_translated_kummer_replay.json")
     generic_two_lift = read("p224_generic_two_lift.json")
+    rational_chart = read("p224_rational_translated_chart.json")
+    rational_atlas = read("p224_rational_translated_atlas.json")
     return {
         "format": "nist-333-six-owner-obligations-v2",
         "standing": "producer audit; every item remains [pcc:unverified]",
@@ -88,6 +90,7 @@ def build_status():
                     "the conditional anchored-Kummer collision lemma reduces ambiguity to 2D=0 or 2A=0, and a coefficient-derived signed-anchor atlas covers all 23 retained fixtures while rejecting three frozen mutations",
                     "fresh exact candidate-plus-anchor destination arithmetic executes all 23 anchored edges, uniquely selects the frozen source and neighbor signs, and rejects three arithmetic mutations",
                     "the exact chart identity omega^2=v2^2*disc(U), rank-eight destination bridge, Riemann--Roch uniqueness, and the level-2 Kummer quotient certify the generic unordered fiber as exactly {D,-D} on a dense main-chart intersection without using finite root counts as the degree proof",
+                    "fixed-minor rational translated-class formulas consume a Tian divisor candidate and cover all 24 retained +P translations through 22 Q-chart rows, one secondary P:selected chart, and an executable P:alternate identity branch; all 12 selected rows match their frozen neighbors",
                 ],
                 "evidence": [
                     "artifacts/p224_point_map_status.json",
@@ -119,6 +122,8 @@ def build_status():
                     "artifacts/p224_anchored_kummer_chart.json",
                     "artifacts/p224_translated_kummer_replay.json",
                     "artifacts/p224_generic_two_lift.json",
+                    "artifacts/p224_rational_translated_chart.json",
+                    "artifacts/p224_rational_translated_atlas.json",
                 ],
                 "recovered_unlabelled_bitangent_count": recovered_bitangents[
                     "distinct_projective_line_count"
@@ -225,6 +230,18 @@ def build_status():
                 "rational_translated_kummer_formula_verified": generic_two_lift[
                     "rational_translated_kummer_formula_verified"
                 ],
+                "single_Q_chart_full_panel_verified": rational_chart[
+                    "single_reference_chart_full_panel_verified"
+                ],
+                "candidate_consuming_rational_translated_class_atlas_verified": rational_atlas[
+                    "rational_translated_class_atlas_verified"
+                ],
+                "rational_translated_atlas_row_count": rational_atlas[
+                    "routed_panel"
+                ]["row_count"],
+                "identity_exception_branch_verified": rational_atlas[
+                    "identity_exception_branch_verified"
+                ],
                 "source_image_effective_divisor_verified": all(
                     signed_root[key]
                     for key in (
@@ -234,8 +251,8 @@ def build_status():
                     )
                 ),
                 "open": (
-                    "exact factored source coordinates, a theorem-backed generic unordered {D,-D} fiber, 23 reduced localized finite fibers, a finite three-basis destination-group reconstruction, and a fresh translated-Kummer replay with complete fixture coverage are now available; "
-                    "the fixture root census remains producer-supplied and a rational translated-Kummer sign formula, exceptional/projective charts, and a transpose remain open"
+                    "exact factored source coordinates, a theorem-backed generic unordered {D,-D} fiber, 23 reduced localized finite fibers, a finite three-basis destination-group reconstruction, a fresh translated-Kummer replay, and a candidate-consuming rational translated-class atlas with one identity branch are now available; "
+                    "the fixture root census remains producer-supplied and source-only divisor recovery/sign selection, the remaining exceptional/projective charts, and a transpose remain open"
                 ),
             },
             "2_end_to_end_correspondence": {
@@ -254,6 +271,7 @@ def build_status():
                     "all 23 retained fixtures and their negatives pass a three-basis actual-group-law reconstruction; basis-sign and source-coefficient mutations match neither Tian candidate",
                     "all 23 retained fixtures execute their coefficient-derived translated-anchor edge with fresh destination arithmetic and uniquely select the frozen source and neighbor signs; all three mutations are rejected",
                     "the generic symmetric Tian fiber is independently certified as exactly {D,-D} on the dense main-chart intersection, with twelve ordered roots before quotienting support permutations",
+                    "the candidate-consuming rational translated-class atlas covers all 24 retained +P rows, including exact P:alternate identity arithmetic",
                 ],
                 "evidence": [
                     "artifacts/evidence.json",
@@ -271,6 +289,8 @@ def build_status():
                     "artifacts/p224_anchored_kummer_chart.json",
                     "artifacts/p224_translated_kummer_replay.json",
                     "artifacts/p224_generic_two_lift.json",
+                    "artifacts/p224_rational_translated_chart.json",
+                    "artifacts/p224_rational_translated_atlas.json",
                 ],
                 "finite_basis_homomorphism_fixture_count": basis_homomorphism[
                     "finite_homomorphism_certificate"
@@ -299,6 +319,12 @@ def build_status():
                 "generic_two_lift_structure_verified": generic_two_lift[
                     "generic_two_lift_structure_verified"
                 ],
+                "candidate_consuming_rational_translated_class_atlas_verified": rational_atlas[
+                    "rational_translated_class_atlas_verified"
+                ],
+                "identity_exception_branch_verified": rational_atlas[
+                    "identity_exception_branch_verified"
+                ],
                 "executable_signed_dual_composition_complete": point_map[
                     "polarized_dual_certificate"
                 ]["executable_signed_dual_composition_complete"],
@@ -321,6 +347,7 @@ def build_status():
                     "all 46 candidates for the 23-fixture interpolation batches encode at rank 14 and eighteen relations select one sign assignment each",
                     "all 23 selected classes are reconstructed from three basis images by exact destination addition/scalar multiplication, and all 23 explicit negatives recover the alternate classes",
                     "all 46 finite source candidates execute fresh candidate-plus-anchor destination additions and both neighbor-sign comparisons across the 23 anchored edges",
+                    "a fixed-minor rational translated-class atlas routes 22 rows through the Q chart, P:selected through a secondary chart, and P:alternate through an exact identity branch",
                 ],
                 "evidence": [
                     "artifacts/p224_jacobian_prerequisites.json",
@@ -337,6 +364,8 @@ def build_status():
                     "artifacts/p224_basis_homomorphism.json",
                     "artifacts/p224_anchored_kummer_chart.json",
                     "artifacts/p224_translated_kummer_replay.json",
+                    "artifacts/p224_rational_translated_chart.json",
+                    "artifacts/p224_rational_translated_atlas.json",
                 ],
                 "rational_base_checks_pass": prerequisites["verification"]["all_checks_pass"],
                 "executed_generic_group_law_receipt": all(
@@ -351,8 +380,14 @@ def build_status():
                 "translated_kummer_replay_measured_wall_seconds": translated_kummer[
                     "measured_wall_seconds"
                 ],
+                "rational_translated_atlas_verified": rational_atlas[
+                    "rational_translated_class_atlas_verified"
+                ],
+                "identity_exception_branch_verified": rational_atlas[
+                    "identity_exception_branch_verified"
+                ],
                 "open": (
-                    "derive a rational translated-Kummer sign formula from the passing finite replay and generic unordered theorem, extend divisor encoding across exceptional charts, certify the global forward map, "
+                    "derive source-only Tian divisor recovery/sign selection on top of the candidate-consuming rational translated-class atlas, extend divisor encoding across the remaining exceptional charts, certify the global forward map, "
                     "and implement pi-dagger retraction"
                 ),
             },
@@ -416,12 +451,12 @@ def build_status():
             "fully_closed_items": [],
             "interface_or_evidence_advanced_items": [1, 2, 3, 4, 5, 6],
             "weakest_open_obligation": (
-                    "global signed P-224 correspondence and transpose: the generic unordered fiber is now certified as {D,-D} and the finite translated replay executes all 23 retained edges with unique selected signs, so derive the rational signed formula, cover exceptional fixtures, "
+                    "global signed P-224 correspondence and transpose: the generic unordered fiber is {D,-D}, the finite replay selects all retained signs, and a candidate-consuming rational translated-class atlas covers its 24-row +P panel including the identity, so derive the source-only divisor/sign formula and cover the remaining exceptional fixtures, "
                 "then verify pi-dagger*pi=[3] with actual group laws"
             ),
             "scientific_execution_blocker": (
-                    "the factored weight-54 source formula, generic unordered {D,-D} theorem, 23 reduced localized finite fibers, their finite three-basis homomorphism/sign replay, and the complete finite translated-Kummer execution are exact, but the fixture root census remains producer-supplied and the rational translated-Kummer sign formula, "
-                "exceptional-chart coverage, and an executable transpose correspondence are unavailable"
+                    "the factored weight-54 source formula, generic unordered {D,-D} theorem, 23 reduced localized finite fibers, their finite three-basis homomorphism/sign replay, complete finite translated-Kummer execution, and candidate-consuming rational translated-class atlas are exact, but the fixture root census remains producer-supplied and source-only divisor recovery/sign selection, "
+                "remaining exceptional-chart coverage, and an executable transpose correspondence are unavailable"
             ),
         },
     }

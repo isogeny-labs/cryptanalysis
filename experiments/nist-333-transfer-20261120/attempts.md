@@ -321,6 +321,34 @@
     `disc(U)`/`v2` mutations reject. This remains producer-unverified and does
     not give a rational sign, exceptional chart, selected-kernel equality in
     the signed backend, transpose, composition, or speedup. [pcc:unverified]
+45. The first rational translated-class protocol froze one fixed-minor
+    schedule per Tian orientation at `Q`. Both reference schedules had 14
+    choices and agreed with ordinary Khuri--Makdisi arithmetic, but the first
+    panel worker stopped at an internal fixed-order Gaussian pivot. A corrected
+    evaluator implemented the same fixed rational inverse as
+    `adj(M)/det(M)`, allowing row exchanges only inside the already selected
+    minor. The full replay then proved that the issue was partly real: the `Q`
+    chart passes 22/24 translations exactly, while both `P` rows have zero
+    fixed determinants (columns 29 and 27). The negative artifact is retained;
+    all three mandatory mutations reject. [pcc:unverified]
+46. Two executor reclaims exposed an operational defect: reference and worker
+    receipts were durable, but serial mutation controls were not. The v3
+    wrapper replayed the exact v2 producer hash, reference state, input hashes,
+    worker state, and every task digest before admitting 21 receipts; it then
+    completed the last three tasks and persisted both serial controls. It also
+    corrected the schedule-swap diagnostic: the selected and alternate
+    schedules have identical fixed row/pivot choices, while their reference
+    determinant digests naturally differ. This changed no arithmetic result.
+    [pcc:unverified]
+47. The atlas follow-up routed the 22 passing rows through the `Q` chart,
+    derived a secondary 14-minor chart at `P:selected` that equals both
+    ordinary `P+P` and the frozen `two_P` neighbor, and executed
+    `P:alternate` as the identity exception `-P+P=0`. The selected `2P` class
+    is not identity, the secondary duplicate-column mutation rejects, all 23
+    non-identity rows have rank 14 and ordinary-backend agreement, and all 12
+    selected rows match their frozen neighbors. This is a rational formula on
+    the candidate-plus-anchor graph, not source-only Tian divisor recovery or
+    a global exceptional atlas. [pcc:unverified]
 
 ## Reconstruction work that remains
 
@@ -340,18 +368,21 @@ input now present in `artifacts/evidence.json`; current status is shown inline:
 6. Gröbner recovery — producer-supplied for those fixtures; formal-point
    interpolation of the global homomorphism remains open;
 7. exceptional-point, generic homomorphism, kernel, and polarized-dual
-   verification — the generic unordered fiber is now certified as `{D,-D}`;
-   a three-basis actual-group-law replay and fresh translated-Kummer replay pass
-   on the retained 23-fixture lattice, but the rational sign, exceptions,
-   kernel equality in the signed backend, and transpose remain open.
+   verification — the generic unordered fiber is certified as `{D,-D}`; a
+   three-basis replay, fresh translated-Kummer replay, candidate-consuming
+   rational translated-class atlas, and one exact identity branch pass on the
+   retained panel, but source-only divisor/sign recovery, the remaining
+   exceptions, kernel equality in the signed backend, and transpose remain
+   open.
 
 The present artifacts now supply the accepted P-224 finite-field quartic,
 exact normalization audits, descent/marking certificates, a generic bridge,
 23 exact signed effective-divisor pairs, a finite three-basis destination
-group replay, and a fresh finite translated-Kummer execution. The active
-construction blocker is deriving the rational translated-Kummer sign formula
-and exceptional atlas on top of the generic unordered two-lift theorem, then
-attaching the transpose/composition verification.
+group replay, fresh finite translated-Kummer execution, and a
+candidate-consuming rational translated-class atlas with one identity branch.
+The active construction blocker is deriving source-only Tian divisor recovery
+and sign selection, extending the exceptional atlas, verifying the selected
+kernel in that backend, then attaching the transpose/composition verification.
 
 Because this specialization starts from `E^3`, the eventual reconstruction must
 also test whether the induced principal polarization is indecomposable; the

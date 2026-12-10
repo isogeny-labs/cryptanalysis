@@ -1,7 +1,7 @@
 # NIST genus-3 `(3,3,3)` transfer assessment
 
-Date: 2026-12-08
-Status: `PARTIAL — P-224 FINITE SIGN OBSTRUCTION MEASURED; GLOBAL SIGN, TRANSPOSE, AND P-256 EXECUTION OPEN` [pcc:unverified]
+Date: 2026-12-09
+Status: `PARTIAL — P-224 CANDIDATE-CONSUMING RATIONAL TRANSLATION ATLAS EXECUTED; SOURCE-ONLY MAP, TRANSPOSE, AND P-256 EXECUTION OPEN` [pcc:unverified]
 Evidence scope: public curve structure and cost assessment; no discrete-logarithm solving
 
 ## Result
@@ -210,6 +210,19 @@ The previously suspected NIST signal is now explicit and reproducible.
   mutations reject. This remains conditional on the retained
   producer-unverified bridge and supplies no rational sign, exceptional chart,
   signed-kernel equality, transpose, composition, or speedup. [pcc:unverified]
+- A fixed-minor rational translation experiment promotes the destination
+  addition itself to an explicit straight-line formula on recorded principal
+  opens. The first `Q` chart is retained as a negative result: 22/24 `+P`
+  candidate translations have nonzero determinants and exact ordinary-backend
+  agreement, while both `P` rows lie on its determinant boundary. The routed
+  atlas closes those two rows with a secondary 14-minor chart at `P:selected`
+  (matching both ordinary `P+P` and frozen `two_P`) and an executable
+  `P:alternate` identity branch (`-P+P=0`). All 23 non-identity rows have
+  rank-14 representations and ordinary-backend agreement; all 12 selected
+  rows match their frozen neighbors. This formula consumes a recovered Tian
+  divisor candidate and does not recover or select it from source coordinates.
+  It is one identity exception, not a global exceptional atlas.
+  [pcc:unverified]
 
 The P-224 plane-quartic, descent, destination marking, generic bridge, and 23
 generic signed effective-divisor lifts are now explicit. All `729` kernel
@@ -222,10 +235,12 @@ presentation, 23 reduced two-lift finite fibers, their exact three-basis
 destination-group reconstruction, and a fresh finite translated-Kummer replay
 with complete fixture coverage are now available. A theorem-backed certificate
 also gives the generic unordered `{D,-D}` fiber on the dense main-chart
-intersection without using the fixture root census as its degree proof. The
-remaining construction gap is deriving the rational translated-Kummer sign
-formula, covering exceptional/projective fibers with a second divisor/addition
-chart, and implementing the polarized transpose on the same representation.
+intersection without using the fixture root census as its degree proof. A
+candidate-consuming rational translated-class atlas now covers the retained
+24-row `+P` panel, including an exact identity branch. The remaining
+construction gap is source-only Tian divisor recovery/sign selection, coverage
+of the other exceptional/projective fibers, selected-kernel equality in that
+backend, and the polarized transpose on the same representation.
 Kummer coordinates identify
 `Q` and `-Q`; the finite signed fixtures now support a homomorphism claim only on
 their retained 23-element lattice, not a global homomorphism or dual-composition
@@ -454,9 +469,9 @@ The exact aggregate ledger is `artifacts/follow_on_status.json`.
 
 | # | Workstream | Current result |
 |---:|---|---|
-| 1 | P-224 source map | 23 signed source fixtures, 276 verified ordered roots, 46 rank-14 divisor candidates, 18 exact orientation relations, and a 23-edge fresh translated-Kummer replay exist. Exact factored source coordinates have weight at most 54, a localized seven-relation graph replays 19 selected divisors, and a theorem-backed certificate gives the generic unordered `{D,-D}` fiber; the rational sign formula, global identity, and exceptional fibers remain open |
-| 2 | Kernel and dual | all three kernel generators collapse and a transverse control does not; theorem-level `[3]`/`[9]` certificate, 18 finite destination relations, and 23 finite translated sign decisions pass; selected-kernel equality in the signed backend and global forward/transpose composition remain open |
-| 3 | Jacobian representation | explicit conic base divisor, 46 rank-14 candidates, local exact inverse/negation/doubling/addition checks, and 46 fresh candidate-plus-anchor additions execute; exceptional charts, general map evaluation, and retraction remain open |
+| 1 | P-224 source map | 23 signed source fixtures, 276 verified ordered roots, 46 rank-14 divisor candidates, 18 exact orientation relations, and a 23-edge fresh translated-Kummer replay exist. Exact factored source coordinates have weight at most 54, a localized seven-relation graph replays 19 selected divisors, a theorem-backed certificate gives the generic unordered `{D,-D}` fiber, and a candidate-consuming rational translated-class atlas covers all 24 retained `+P` rows including the identity; source-only divisor/sign recovery and the remaining exceptional fibers remain open |
+| 2 | Kernel and dual | all three kernel generators collapse and a transverse control does not; theorem-level `[3]`/`[9]` certificate, 18 finite destination relations, 23 finite translated sign decisions, and one executable identity exception pass; selected-kernel equality in the signed backend and global forward/transpose composition remain open |
+| 3 | Jacobian representation | explicit conic base divisor, 46 rank-14 candidates, local exact inverse/negation/doubling/addition checks, 46 fresh candidate-plus-anchor additions, and a rational two-chart-plus-identity translation atlas execute; source-only map evaluation, remaining exceptional charts, and retraction remain open |
 | 4 | P-256 quotient | separate non-scalar-Frobenius reconstruction, all 28-bitangent descent, and portable receipt replay pass; exact bridge run, signed root, and correspondence backend remain open |
 | 5 | Complexity-changing search | bounded primary-source screen found no qualifying mechanism; same-field soft-`O(p)` is rejected, and only a smaller field or complete exponent below `1/2` is admitted |
 | 6 | P-224 Frobenius | expected `E^3` polynomial and independent-count verifier complete; direct counts at degrees one, two, and three remain open |
