@@ -31,7 +31,10 @@ feasible ECC2K-130 cell; the n=131 algebraic path itself is tracked in
    over the stored rows: per-base yield, decomposable-s set structure
    (negation/doubling closure, low-weight bias), scalar distributions.
 
-## Results so far (unverified producer numbers; verification owed: replay)
+## Results (producer numbers; replay-verified: `koblitz_ab_relation_replay`
+re-derives every target from the probe scalars alone and re-checks the group
+sum — exhaustive: 2,010/2,010, random: 1,210/1,210, probe-log cross-checks
+all consistent)
 
 | n | mode | bases | probes | relations | yield | planted control |
 |---|------|-------|--------|-----------|-------|-----------------|
