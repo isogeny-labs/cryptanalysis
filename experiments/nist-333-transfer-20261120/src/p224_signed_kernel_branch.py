@@ -14,9 +14,18 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).parents[1]
-PROTOCOL = ROOT / "P224_SIGNED_KERNEL_BRANCH_PROTOCOL_V2.md"
+PROTOCOL = ROOT / "P224_SIGNED_KERNEL_BRANCH_PROTOCOL_V3.md"
 EXPECTED_PROTOCOL_SHA256 = (
+    "0241bbfe7ed360d3823b9ebb013089e37ee3cba5876b5ea1439d1ceb2a93d935"
+)
+ADMITTED_V2_PRODUCER_SHA256 = (
+    "fcd7cf8738101ad3d267b054c4f7316538066c20ab90dc07a0f5a04c600f6a00"
+)
+ADMITTED_V2_PROTOCOL_SHA256 = (
     "d25a3534e43ddd6d1cf43b98a0ed5454e91878e0bd5324ece65c35a2b60f2856"
+)
+ADMITTED_V2_STATE_SHA256 = (
+    "11b74c03dc6d66ebda48f17db4f2ab98d7c10e04c288fd7a5f5978425b794173"
 )
 BOUND_INPUTS = {
     "src/finite_field_theta.py": (
@@ -178,17 +187,21 @@ def cache_path(cache_root: Path, label: str, state_digest: str):
     return cache_root / f"{label}-{state_digest[:16]}.json"
 
 
-def cached_receipt(cache_root, label, state_digest, action):
-    path = cache_path(cache_root, label, state_digest)
-    if path.exists():
+def cached_receipt(cache_root, label, state_digest, action, admitted_states=()):
+    for admitted_state in (state_digest, *admitted_states):
+        path = cache_path(cache_root, label, admitted_state)
+        if not path.exists():
+            continue
         payload = json.loads(path.read_text())
         if (
             payload.get("format") == "nist-p224-signed-kernel-cache-v1"
-            and payload.get("state_sha256") == state_digest
+            and payload.get("state_sha256") == admitted_state
             and payload.get("label") == label
         ):
             payload["cache_hit"] = True
+            payload["admitted_prior_state"] = admitted_state != state_digest
             return payload
+    path = cache_path(cache_root, label, state_digest)
     started = time.perf_counter()
     payload = action()
     payload.update(
@@ -198,11 +211,19 @@ def cached_receipt(cache_root, label, state_digest, action):
             "label": label,
             "elapsed_seconds": time.perf_counter() - started,
             "cache_hit": False,
+            "admitted_prior_state": False,
         }
     )
     cache_root.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
     return payload
+
+
+def zero_laws_pass(receipt):
+    return bool(
+        receipt.get("zero_plus_zero_equal")
+        and receipt.get("negative_zero_equal")
+    )
 
 
 def load_inputs(observed_hashes):
@@ -296,6 +317,15 @@ def build_certificate(cache_root: Path, progress=None):
             "input_sha256": observed_hashes,
         }
     )
+    reconstructed_v2_state = json_digest(
+        {
+            "protocol_sha256": ADMITTED_V2_PROTOCOL_SHA256,
+            "producer_sha256": ADMITTED_V2_PRODUCER_SHA256,
+            "input_sha256": observed_hashes,
+        }
+    )
+    if reconstructed_v2_state != ADMITTED_V2_STATE_SHA256:
+        raise ValueError("admitted V2 receipt state does not reconstruct")
 
     mutation_expected = dict(BOUND_INPUTS)
     mutation_expected["artifacts/evidence.json"] = "0" * 64
@@ -351,7 +381,13 @@ def build_certificate(cache_root: Path, progress=None):
             }
 
         label = "kernel-" + "-".join(map(str, coefficients))
-        receipt = cached_receipt(cache_root, label, state_digest, execute_row)
+        receipt = cached_receipt(
+            cache_root,
+            label,
+            state_digest,
+            execute_row,
+            admitted_states=(ADMITTED_V2_STATE_SHA256,),
+        )
         if (
             receipt["coefficients"] != list(coefficients)
             or receipt["source_product_sha256"] != digest
@@ -392,13 +428,14 @@ def build_certificate(cache_root: Path, progress=None):
             "negative_zero_sha256": km.matrix_digest(negative_zero),
         }
 
-    zero_laws = cached_receipt(cache_root, "zero-laws", state_digest, zero_laws_action)
-    if not (
-        zero_laws["zero_plus_zero_equal"]
-        and zero_laws["negative_zero_equal"]
-        and zero_laws["zero_plus_zero_sha256"] == destination_zero_sha256
-        and zero_laws["negative_zero_sha256"] == destination_zero_sha256
-    ):
+    zero_laws = cached_receipt(
+        cache_root,
+        "zero-laws",
+        state_digest,
+        zero_laws_action,
+        admitted_states=(ADMITTED_V2_STATE_SHA256,),
+    )
+    if not zero_laws_pass(zero_laws):
         raise AssertionError("destination zero group laws failed")
     selected_p_is_zero = model.equal(destination["selected_p_space"], zero)
     if selected_p_is_zero:
@@ -448,8 +485,7 @@ def build_certificate(cache_root: Path, progress=None):
         "destination_zero_equals_canonical_origin_space": origin_space_equal,
         "all_27_signed_lookups_return_exact_zero": len(lookup_rows) == 27
         and all(row["output_is_exact_zero_matrix"] for row in lookup_rows),
-        "destination_zero_group_laws": zero_laws["zero_plus_zero_equal"]
-        and zero_laws["negative_zero_equal"],
+        "destination_zero_group_laws": zero_laws_pass(zero_laws),
         "selected_nonzero_pi_P_distinguished_from_zero": not selected_p_is_zero,
         "transverse_point_absent_from_kernel_table": not transverse_in_table,
         "transverse_branch_rejected": transverse_branch_rejected,
@@ -469,6 +505,8 @@ def build_certificate(cache_root: Path, progress=None):
         "protocol_sha256": EXPECTED_PROTOCOL_SHA256,
         "producer_sha256": source_sha,
         "state_sha256": state_digest,
+        "admitted_v2_producer_sha256": ADMITTED_V2_PRODUCER_SHA256,
+        "admitted_v2_state_sha256": ADMITTED_V2_STATE_SHA256,
         "input_sha256": observed_hashes,
         "source_kernel": {
             "coefficient_field": "F_3^3",
@@ -506,7 +544,13 @@ def build_certificate(cache_root: Path, progress=None):
             "measured_wall_seconds": time.perf_counter() - total_started,
             "kernel_row_cache_hits": sum(row["cache_hit"] for row in rows),
             "kernel_row_cache_misses": sum(not row["cache_hit"] for row in rows),
+            "kernel_rows_admitted_from_v2": sum(
+                row.get("admitted_prior_state", False) for row in rows
+            ),
             "zero_laws_cache_hit": zero_laws["cache_hit"],
+            "zero_laws_admitted_from_v2": zero_laws.get(
+                "admitted_prior_state", False
+            ),
             "transverse_control_cache_hit": transverse_receipt["cache_hit"],
         },
         "selected_kernel_in_signed_backend_verified": passed,

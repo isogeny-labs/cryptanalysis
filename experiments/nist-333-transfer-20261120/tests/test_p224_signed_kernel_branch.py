@@ -89,6 +89,17 @@ class SignedKernelBranchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "evidence.json"):
             kernel.validate_bound_hashes(expected, observed)
 
+    def test_zero_laws_use_class_equality_not_matrix_digest(self):
+        receipt = {
+            "zero_plus_zero_equal": True,
+            "negative_zero_equal": True,
+            "zero_plus_zero_sha256": "1" * 64,
+            "negative_zero_sha256": "2" * 64,
+        }
+        self.assertTrue(kernel.zero_laws_pass(receipt))
+        receipt["negative_zero_equal"] = False
+        self.assertFalse(kernel.zero_laws_pass(receipt))
+
 
 if __name__ == "__main__":
     unittest.main()
