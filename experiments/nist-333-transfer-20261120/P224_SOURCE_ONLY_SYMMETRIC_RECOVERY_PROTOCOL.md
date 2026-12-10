@@ -61,31 +61,34 @@ grading block, if the implementation opens them at all.
    source coordinates. Check all three elliptic-curve components and replay
    the componentwise source addition identity above.
 2. Recompute the level-2 source Kummer images for the target and translated
-   neighbor, then apply the accepted rank-eight bridge to obtain the target's
+   neighbor, then apply the accepted rank-eight bridge to obtain both sets of
    eight Tian good-function values.
-3. Build Tian's symmetric eleven-polynomial system in
+3. For each of the target and neighbor, build Tian's symmetric
+   eleven-polynomial system in
 
    ```text
    (s1,s2,s3,v0,v1,v2,tau)
    ```
 
    with `U=X^3-s1*X^2+s2*X-s3` and `V=v0+v1*X+v2*X^2`.
-   The saturation is exactly
+   Each saturation is exactly
    `tau*h_pivot^2*v2^2*disc(U)-1`.
-4. In a fresh exact finite-field process, compute a reduced degree-reverse-
-   lexicographic Groebner basis from those eleven equations. Derive the
-   quotient basis and multiplication matrices in that process; do not import
-   a basis or root list. Require quotient dimension two and extract exactly
-   two distinct coefficient-field roots.
-5. Convert each root directly to a degree-three divisor `(U,V)`. Check the
-   quartic incidence, nonzero saturation factors, all eleven equations, Tian
-   good values, and the target source Kummer image. Require the two resulting
-   divisor classes to be distinct inverses under exact Khuri--Makdisi
-   arithmetic.
+4. In fresh exact finite-field processes, compute a reduced degree-reverse-
+   lexicographic Groebner basis from each eleven-equation system. Derive each
+   quotient basis and its multiplication matrices in that process; do not
+   import a basis or root list. Require quotient dimension two and extract
+   exactly two distinct coefficient-field roots for each source argument.
+5. Convert all four roots directly to degree-three divisors `(U,V)`. Check
+   the quartic incidence, nonzero saturation factors, all eleven equations,
+   Tian good values, and the corresponding source Kummer image. For each
+   source argument, require its two resulting divisor classes to be distinct
+   inverses under exact Khuri--Makdisi arithmetic.
 6. Decode the fixed class `-pi(P)` independently of either target root. Add
    it to each target candidate in the exact destination backend. Select the
-   unique candidate whose translated destination Kummer coordinates equal
-   the source-derived Kummer coordinates of `P_plus_R`.
+   unique candidate whose translated class equals either member of the
+   freshly source-recovered neighbor pair. Equality with either neighbor sign
+   is the exact destination-group realization of equality with the neighbor's
+   source-derived Kummer image; no retained neighbor candidate is used.
 7. Only after the unique selection is fixed may the producer compare its
    digest with the pre-existing held-out orientation as a grading check.
 
@@ -101,12 +104,12 @@ A pass requires all of the following:
 1. every frozen input hash and both source-argument hashes match;
 2. the source coordinate identity `two_P_plus_R-P=P_plus_R` passes without
    consulting scalar labels;
-3. the symmetric system has eleven equations and the saturation factors are
-   nonzero on both recovered roots;
-4. the fresh quotient algebra has dimension two and exactly two distinct
+3. both symmetric systems have eleven equations and the saturation factors
+   are nonzero on all four recovered roots;
+4. both fresh quotient algebras have dimension two and exactly two distinct
    coefficient-field roots;
-5. both roots re-encode the target Tian and destination Kummer images and
-   give inverse non-two-torsion destination classes;
+5. both pairs re-encode their corresponding Tian and destination Kummer
+   images and give inverse non-two-torsion destination classes;
 6. exactly one target candidate satisfies the translated-Kummer predicate
    against the source-derived neighbor;
 7. the uniquely selected digest agrees with the prior orientation only in
