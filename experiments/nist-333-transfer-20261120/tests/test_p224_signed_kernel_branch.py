@@ -41,6 +41,10 @@ class SignedKernelBranchTests(unittest.TestCase):
         retained = kernel.p224_kernel_record(evidence)
         self.assertEqual(retained["cardinality"], 27)
         self.assertEqual(len(retained["generators"]), 3)
+        self.assertEqual(
+            retained["generator_matrix_mod_3"],
+            kernel.ft.nist.P224_ZERO_DIAGONAL_INCIDENCE_KERNEL_MATRIX,
+        )
 
     def test_strict_lookup_covers_exactly_f3_cubed(self):
         rows = {

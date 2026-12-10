@@ -14,9 +14,9 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).parents[1]
-PROTOCOL = ROOT / "P224_SIGNED_KERNEL_BRANCH_PROTOCOL.md"
+PROTOCOL = ROOT / "P224_SIGNED_KERNEL_BRANCH_PROTOCOL_V2.md"
 EXPECTED_PROTOCOL_SHA256 = (
-    "2857ba82faf1e96cd0009a1a61eca6fee0e36bcacd99119214c965c9a60c3a49"
+    "d25a3534e43ddd6d1cf43b98a0ed5454e91878e0bd5324ece65c35a2b60f2856"
 )
 BOUND_INPUTS = {
     "src/finite_field_theta.py": (
@@ -107,17 +107,23 @@ def bound_input_hashes():
 
 def p224_kernel_record(evidence):
     curves = evidence.get("curves", [])
-    rows = curves.values() if isinstance(curves, dict) else curves
-    matches = [row for row in rows if row.get("curve") == "P-224"]
-    if len(matches) != 1:
-        raise ValueError("expected exactly one P-224 evidence row")
-    kernel = matches[0].get("kernel", {})
+    if not isinstance(curves, dict) or "P-224" not in curves:
+        raise ValueError("expected keyed P-224 evidence row")
+    kernel = curves["P-224"].get(
+        "zero_scalar_diagonal_incidence_alternate_kernel", {}
+    )
+    expected_matrix = [
+        [1, 0, 0, 0, 0, 1],
+        [0, 1, 0, 1, 1, 0],
+        [0, 0, 1, 1, 0, 1],
+    ]
     if not (
         kernel.get("cardinality") == 27
-        and kernel.get("all_elements_killed_by_3")
         and kernel.get("maximal_isotropic")
         and kernel.get("frobenius_stable")
-        and kernel.get("factor_intersection_cardinalities") == [1, 1, 1]
+        and kernel.get("factor_transverse")
+        and kernel.get("scalar_diagonal_incidence") == []
+        and kernel.get("generator_matrix_mod_3") == expected_matrix
         and len(kernel.get("generators", [])) == 3
     ):
         raise ValueError("unqualified selected P-224 kernel evidence")
