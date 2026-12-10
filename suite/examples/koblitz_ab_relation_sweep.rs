@@ -40,6 +40,10 @@ fn main() {
         .cloned()
         .unwrap_or_else(|| "ab_relations.jsonl".into());
     let stats = args.get(6);
+    let probe_log = args.get(7);
+    // Exhaustive mode (only sensible when r is small): probe every target
+    // scalar s in 1..r-1 exactly once per (base, m) instead of sampling.
+    let exhaustive = args.get(8).map(|s| s == "exhaustive").unwrap_or(false);
     assert!(n % 2 == 1 && n <= MAX_N && max_dim <= 8 && per_base > 0);
 
     let kc = KoblitzCurve::new(curve_a, n).expect("usable curve");
@@ -55,6 +59,7 @@ fn main() {
     assert!(factors.len() < 20);
     let mut rng = rand::rngs::StdRng::seed_from_u64(0xC0FFEE_AB);
     let mut writer = BufWriter::new(File::create(&out).expect("create output"));
+    let mut probe_writer = probe_log.map(|p| BufWriter::new(File::create(p).expect("create probe log")));
     let mut bases = 0usize;
     let mut relations = 0usize;
     let mut probes = 0usize;
@@ -80,38 +85,70 @@ fn main() {
             }
             let mut probes_m = 0usize;
             let mut rel_m = 0usize;
-            for trial in 0..per_base {
-                let coef_a = rng.gen_range(1..r);
-                let coef_b = rng.gen_range(1..r);
+            // Probe scalars.  Random mode preserves the original gen_range
+            // order (determinism across runs).  Exhaustive mode hits every
+            // s in 1..r-1 once: target = [a]G + [b]Q = [a + b*k]G, so choose
+            // b = 1, a = s - k mod r (b = 2 when that gives a = 0).
+            let k_mod = Q_SCALAR % r;
+            let scalars: Box<dyn Iterator<Item = (u64, u64)>> = if exhaustive {
+                Box::new((1..r).map(move |s| {
+                    let a1 = (s + r - k_mod) % r;
+                    if a1 != 0 {
+                        (a1, 1u64)
+                    } else {
+                        ((s + r - 2 * k_mod) % r, 2u64)
+                    }
+                }))
+            } else {
+                Box::new((0..per_base).map(|_| {
+                    (rng.gen_range(1..r), rng.gen_range(1..r))
+                }))
+            };
+            for (trial, (coef_a, coef_b)) in scalars.enumerate() {
                 let ag = kc.mul(kc.generator(), &BigUint::from(coef_a));
                 let bq = kc.mul(&q_point, &BigUint::from(coef_b));
                 let target = kc.add(&ag, &bq);
                 probes += 1;
                 probes_m += 1;
-                if target == BinaryPoint::Infinity {
-                    continue;
-                }
-                let witness = match enumerate_decompose(&kc, &fb, &index, &target, m) {
-                    Some(w) => w,
-                    None => continue,
+                // Effective target scalar: target = [eff]G, so decomposability
+                // depends on eff alone.  u128: coef_b * Q_SCALAR overflows u64.
+                let eff = ((coef_a as u128 + (coef_b as u128) * (Q_SCALAR as u128)) % (r as u128)) as u64;
+                let witness = if target == BinaryPoint::Infinity {
+                    None
+                } else {
+                    enumerate_decompose(&kc, &fb, &index, &target, m)
                 };
-                // Independent group re-check of the collected relation.
-                let sum = witness
-                    .iter()
-                    .fold(BinaryPoint::Infinity, |p, &i| kc.add(&p, &fb.points[i]));
-                assert_eq!(&sum, &target, "decomposition must verify in the group");
-                relations += 1;
-                rel_m += 1;
-                let rec = json!({
-                    "n": n, "curve_a": curve_a, "r": r.to_string(),
-                    "q_scalar": Q_SCALAR,
-                    "divisor_indices": indices, "ell": dim, "m": m,
-                    "base_points": fb.points.len(), "orbits": fb.unknowns(),
-                    "trial": trial,
-                    "coef_a": coef_a.to_string(), "coef_b": coef_b.to_string(),
-                    "witness": witness,
-                });
-                writeln!(writer, "{}", rec).expect("write relation");
+                let found = witness.is_some();
+                if let Some(w) = witness {
+                    // Independent group re-check of the collected relation.
+                    let sum = w.iter().fold(BinaryPoint::Infinity, |p, &i| {
+                        kc.add(&p, &fb.points[i])
+                    });
+                    assert_eq!(&sum, &target, "decomposition must verify in the group");
+                    relations += 1;
+                    rel_m += 1;
+                    let rec = json!({
+                        "n": n, "curve_a": curve_a, "r": r.to_string(),
+                        "q_scalar": Q_SCALAR,
+                        "divisor_indices": indices, "ell": dim, "m": m,
+                        "base_points": fb.points.len(), "orbits": fb.unknowns(),
+                        "trial": trial,
+                        "coef_a": coef_a.to_string(), "coef_b": coef_b.to_string(),
+                        "witness": w,
+                    });
+                    writeln!(writer, "{}", rec).expect("write relation");
+                }
+                if let Some(pw) = probe_writer.as_mut() {
+                    let prec = json!({
+                        "n": n, "curve_a": curve_a, "r": r.to_string(),
+                        "q_scalar": Q_SCALAR,
+                        "divisor_indices": indices, "ell": dim, "m": m,
+                        "trial": trial,
+                        "coef_a": coef_a.to_string(), "coef_b": coef_b.to_string(),
+                        "s": eff, "ok": found,
+                    });
+                    writeln!(pw, "{prec}").expect("write probe log");
+                }
             }
             stats_rows.push(json!({
                 "n": n, "curve_a": curve_a, "r": r.to_string(),
@@ -122,6 +159,7 @@ fn main() {
         }
     }
     drop(writer);
+    drop(probe_writer);
     if let Some(path) = stats {
         let mut sw = BufWriter::new(File::create(path).expect("create stats output"));
         for row in &stats_rows {
