@@ -36,6 +36,7 @@ use std::collections::HashMap;
 
 use num_bigint::BigInt;
 use num_integer::Integer;
+use num_rational::BigRational;
 use num_traits::{One, Signed, ToPrimitive, Zero};
 use serde::{Deserialize, Serialize};
 
@@ -260,6 +261,40 @@ pub struct XedniRankControlReport {
     pub integral_point_bound: i64,
     pub rows: Vec<XedniRankControlRow>,
     pub work: XedniWorkAccounting,
+}
+
+/// Configuration for an explicit short-Weierstrass two-isogeny control.
+#[derive(Clone, Debug, Deserialize)]
+pub struct XedniAuxiliaryControlConfig {
+    pub source_coefficients: Vec<String>,
+    pub auxiliary_coefficients: Vec<String>,
+    pub source_points: Vec<[String; 3]>,
+    pub origin_pair: [usize; 2],
+    pub kernel_x: String,
+    #[serde(default = "default_aux_primes")]
+    pub num_aux_primes: usize,
+    #[serde(default = "default_max_coeff_abs")]
+    pub max_coeff_abs: i64,
+    #[serde(default = "default_max_exact_checks")]
+    pub max_exact_checks: usize,
+}
+
+/// Exact output of an auxiliary-curve relation-transport control.
+#[derive(Clone, Debug, Serialize)]
+pub struct XedniAuxiliaryControlReport {
+    pub kernel_x: String,
+    pub transported_points: Vec<[String; 3]>,
+    pub homomorphism_checks: usize,
+    pub source_coefficient_bits: u64,
+    pub auxiliary_coefficient_bits: u64,
+    pub source_certified_relations_found: usize,
+    pub auxiliary_certified_relations_found: usize,
+    pub source_non_collinear_relations_found: usize,
+    pub auxiliary_non_collinear_relations_found: usize,
+    pub source_aux_curve_group_ops: u64,
+    pub auxiliary_aux_curve_group_ops: u64,
+    pub source_rational_cert_checks: u64,
+    pub auxiliary_rational_cert_checks: u64,
 }
 
 /// Exact operation counters for cold cost comparisons against Pollard rho.
@@ -1844,6 +1879,210 @@ pub fn run_xedni_rank_control(
     })
 }
 
+fn rational_to_projective(x: BigRational, y: BigRational) -> Result<PlaneCubicPoint, String> {
+    let z = x.denom().lcm(y.denom());
+    let px = x.numer() * &z / x.denom();
+    let py = y.numer() * &z / y.denom();
+    PlaneCubicPoint::new([px, py, z])
+}
+
+/// Evaluate the short-Weierstrass two-isogeny with kernel `(kernel_x, 0)` over Q.
+fn evaluate_velu2_global(
+    source_a: &BigInt,
+    kernel_x: &BigInt,
+    point: &PlaneCubicPoint,
+) -> Result<PlaneCubicPoint, String> {
+    if point.coordinates[2].is_zero() {
+        return PlaneCubicPoint::new([BigInt::zero(), BigInt::one(), BigInt::zero()]);
+    }
+    let x = BigRational::new(point.coordinates[0].clone(), point.coordinates[2].clone());
+    let y = BigRational::new(point.coordinates[1].clone(), point.coordinates[2].clone());
+    let dx = x.clone() - BigRational::from_integer(kernel_x.clone());
+    if dx.is_zero() {
+        return PlaneCubicPoint::new([BigInt::zero(), BigInt::one(), BigInt::zero()]);
+    }
+    let v = BigRational::from_integer(BigInt::from(3) * kernel_x * kernel_x + source_a);
+    let dx_inverse = BigRational::one() / dx;
+    let x_image = x + &v * &dx_inverse;
+    let y_image = y * (BigRational::one() - &v * &dx_inverse * &dx_inverse);
+    rational_to_projective(x_image, y_image)
+}
+
+/// Compare exact relation extraction on both sides of an explicit global
+/// two-isogeny, with codomain, point-image, and pairwise homomorphism checks.
+pub fn run_xedni_auxiliary_control(
+    config: &XedniAuxiliaryControlConfig,
+) -> Result<XedniAuxiliaryControlReport, String> {
+    let source_coefficients: Vec<BigInt> = config
+        .source_coefficients
+        .iter()
+        .map(|value| parse_dec(value, "source coefficients"))
+        .collect::<Result<_, _>>()?;
+    let auxiliary_coefficients: Vec<BigInt> = config
+        .auxiliary_coefficients
+        .iter()
+        .map(|value| parse_dec(value, "auxiliary coefficients"))
+        .collect::<Result<_, _>>()?;
+    if source_coefficients.len() != PLANE_CUBIC_COEFFICIENTS
+        || auxiliary_coefficients.len() != PLANE_CUBIC_COEFFICIENTS
+    {
+        return Err("source and auxiliary models need ten plane-cubic coefficients".into());
+    }
+    let source_a = &source_coefficients[7];
+    let source_b = &source_coefficients[9];
+    let kernel_x = parse_dec(&config.kernel_x, "kernel_x")?;
+    let kernel_square = &kernel_x * &kernel_x;
+    if !(&kernel_square * &kernel_x + source_a * &kernel_x + source_b).is_zero() {
+        return Err("kernel_x is not a two-torsion point on the source curve".into());
+    }
+    let v = BigInt::from(3) * &kernel_square + source_a;
+    let expected_a = source_a - BigInt::from(5) * &v;
+    let expected_b = source_b - BigInt::from(7) * &kernel_x * &v;
+    if auxiliary_coefficients[7] != expected_a || auxiliary_coefficients[9] != expected_b {
+        return Err("auxiliary curve does not match the two-isogeny codomain".into());
+    }
+    for (name, coefficients) in [
+        ("source", &source_coefficients),
+        ("auxiliary", &auxiliary_coefficients),
+    ] {
+        let expected = vec![
+            BigInt::one(),
+            BigInt::zero(),
+            BigInt::zero(),
+            BigInt::zero(),
+            BigInt::zero(),
+            BigInt::zero(),
+            BigInt::from(-1),
+            coefficients[7].clone(),
+            BigInt::zero(),
+            coefficients[9].clone(),
+        ];
+        if coefficients != &expected {
+            return Err(format!(
+                "{name} model is not in direct short-Weierstrass form"
+            ));
+        }
+    }
+
+    let source_points: Vec<PlaneCubicPoint> = config
+        .source_points
+        .iter()
+        .map(|point| {
+            PlaneCubicPoint::new([
+                parse_dec(&point[0], "source point X")?,
+                parse_dec(&point[1], "source point Y")?,
+                parse_dec(&point[2], "source point Z")?,
+            ])
+        })
+        .collect::<Result<_, _>>()?;
+    let [origin_a, origin_b] = config.origin_pair;
+    if source_points.len() < 2
+        || origin_a == origin_b
+        || origin_a >= source_points.len()
+        || origin_b >= source_points.len()
+    {
+        return Err("need at least two source points and distinct in-range origin indices".into());
+    }
+    let infinity = PlaneCubicPoint::new([BigInt::zero(), BigInt::one(), BigInt::zero()])?;
+    let source_standard = PlaneCubicGroup::new(source_coefficients.clone(), infinity.clone())?;
+    let auxiliary_standard =
+        PlaneCubicGroup::new(auxiliary_coefficients.clone(), infinity.clone())?;
+    if let Some((index, _)) = source_points
+        .iter()
+        .enumerate()
+        .find(|(_, point)| !source_standard.is_on_curve(point))
+    {
+        return Err(format!("source point {index} is not on the source curve"));
+    }
+
+    let transported_points: Vec<PlaneCubicPoint> = source_points
+        .iter()
+        .map(|point| evaluate_velu2_global(source_a, &kernel_x, point))
+        .collect::<Result<_, _>>()?;
+    if let Some((index, _)) = transported_points
+        .iter()
+        .enumerate()
+        .find(|(_, point)| !auxiliary_standard.is_on_curve(point))
+    {
+        return Err(format!(
+            "transported point {index} is not on the auxiliary curve"
+        ));
+    }
+    let mut homomorphism_checks = 0usize;
+    for (i, p) in source_points.iter().enumerate() {
+        for (j, q) in source_points.iter().enumerate() {
+            let source_sum = source_standard.add(p, q)?;
+            let mapped_sum = evaluate_velu2_global(source_a, &kernel_x, &source_sum)?;
+            let auxiliary_sum =
+                auxiliary_standard.add(&transported_points[i], &transported_points[j])?;
+            if mapped_sum != auxiliary_sum {
+                return Err(format!(
+                    "two-isogeny homomorphism check failed at ({i},{j})"
+                ));
+            }
+            homomorphism_checks += 1;
+        }
+    }
+
+    let source_search = find_relations_modular_kernel_lll(
+        &source_coefficients,
+        &source_points,
+        config.origin_pair,
+        config.num_aux_primes,
+        config.max_coeff_abs,
+        config.max_exact_checks,
+    )?;
+    let auxiliary_search = find_relations_modular_kernel_lll(
+        &auxiliary_coefficients,
+        &transported_points,
+        config.origin_pair,
+        config.num_aux_primes,
+        config.max_coeff_abs,
+        config.max_exact_checks,
+    )?;
+    let coefficient_bits = |coefficients: &[BigInt]| {
+        coefficients
+            .iter()
+            .map(|value| value.magnitude().bits())
+            .max()
+            .unwrap_or(0)
+    };
+    Ok(XedniAuxiliaryControlReport {
+        kernel_x: kernel_x.to_string(),
+        transported_points: transported_points
+            .iter()
+            .map(|point| {
+                point
+                    .coordinates
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>()
+                    .try_into()
+                    .expect("three coordinates")
+            })
+            .collect(),
+        homomorphism_checks,
+        source_coefficient_bits: coefficient_bits(&source_coefficients),
+        auxiliary_coefficient_bits: coefficient_bits(&auxiliary_coefficients),
+        source_certified_relations_found: source_search.certified_relations.len(),
+        auxiliary_certified_relations_found: auxiliary_search.certified_relations.len(),
+        source_non_collinear_relations_found: source_search
+            .certified_relations
+            .iter()
+            .filter(|relation| !relation.is_collinear_alias)
+            .count(),
+        auxiliary_non_collinear_relations_found: auxiliary_search
+            .certified_relations
+            .iter()
+            .filter(|relation| !relation.is_collinear_alias)
+            .count(),
+        source_aux_curve_group_ops: source_search.aux_curve_group_ops,
+        auxiliary_aux_curve_group_ops: auxiliary_search.aux_curve_group_ops,
+        source_rational_cert_checks: source_search.rational_cert_checks,
+        auxiliary_rational_cert_checks: auxiliary_search.rational_cert_checks,
+    })
+}
+
 /// Solve modular linear system `rows * vars = rhs (mod modulus)` for prime `modulus`.
 /// Returns `Some(vars)` when all variables (or `vars[0]` = discrete log `x`) are uniquely determined.
 fn solve_linear_system_mod_prime(
@@ -2782,5 +3021,46 @@ mod tests {
         composite_order.curves[0].selected_point_orders = Some(vec![4, 2]);
         let error = run_xedni_rank_control(&composite_order).unwrap_err();
         assert!(error.contains("needs a prime exact order"), "{error}");
+    }
+
+    #[test]
+    fn auxiliary_two_isogeny_preserves_certified_relation_yield() {
+        let config: XedniAuxiliaryControlConfig = serde_json::from_str(include_str!(
+            "../../tests/fixtures/xedni_auxiliary_control.json"
+        ))
+        .unwrap();
+        let report = run_xedni_auxiliary_control(&config).unwrap();
+        assert_eq!(report.homomorphism_checks, 9);
+        assert_eq!(report.source_coefficient_bits, 12);
+        assert_eq!(report.auxiliary_coefficient_bits, 15);
+        assert!(report.source_non_collinear_relations_found > 0);
+        assert_eq!(
+            report.source_certified_relations_found,
+            report.auxiliary_certified_relations_found
+        );
+        assert_eq!(
+            report.source_non_collinear_relations_found,
+            report.auxiliary_non_collinear_relations_found
+        );
+        assert_eq!(
+            report.transported_points[0],
+            ["3", "216", "1"].map(String::from)
+        );
+        assert_eq!(
+            report.transported_points[1],
+            ["138", "-1836", "1"].map(String::from)
+        );
+        assert_eq!(
+            report.transported_points[2],
+            ["11255", "138376", "125"].map(String::from)
+        );
+
+        let mut invalid = config;
+        invalid.auxiliary_coefficients[7] = "5158".into();
+        let error = run_xedni_auxiliary_control(&invalid).unwrap_err();
+        assert!(
+            error.contains("does not match the two-isogeny codomain"),
+            "{error}"
+        );
     }
 }

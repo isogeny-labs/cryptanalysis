@@ -10,6 +10,7 @@
 //! - `icx xedni [curve]` — audit xedni's lift domain and evidence gates;
 //! - `icx xedni-relations` — decode verified relations from supplied lifts;
 //! - `icx xedni-rank-control` — compare lift availability and relation yield;
+//! - `icx xedni-auxiliary-control` — test explicit isogeny relation transport;
 //! - `icx <curve>` — shorthand for `inspect`.
 //!
 //! `icx run` (execute the pipeline on an in-envelope curve or a same-family
@@ -72,6 +73,8 @@ enum Action {
     XedniRelations(XedniRelationsArgs),
     /// Compare bounded lift availability and exact relation yield by global rank.
     XedniRankControl(XedniRankControlArgs),
+    /// Compare exact relation yield across an explicit global two-isogeny.
+    XedniAuxiliaryControl(XedniAuxiliaryControlArgs),
     /// Run the index-calculus pipeline on the curve (or a same-family analogue).
     Run(RunArgs),
     /// Solve a quadratic Boolean system with the FES kernel (CPU or GPU worker).
@@ -244,6 +247,13 @@ struct XedniRelationsArgs {
 #[derive(Args)]
 struct XedniRankControlArgs {
     /// JSON file specifying global plane cubics, selected points, and search limits.
+    #[arg(long)]
+    input: std::path::PathBuf,
+}
+
+#[derive(Args)]
+struct XedniAuxiliaryControlArgs {
+    /// JSON file specifying an explicit short-Weierstrass two-isogeny control.
     #[arg(long)]
     input: std::path::PathBuf,
 }
@@ -477,6 +487,22 @@ fn xedni_lift_cmd(args: &XedniLiftArgs) -> Result<Value, String> {
     }))
 }
 
+fn xedni_auxiliary_control_cmd(args: &XedniAuxiliaryControlArgs) -> Result<Value, String> {
+    let bytes =
+        std::fs::read(&args.input).map_err(|e| format!("read {}: {e}", args.input.display()))?;
+    let cfg: xedni_solver::XedniAuxiliaryControlConfig = serde_json::from_slice(&bytes)
+        .map_err(|e| format!("parse {}: {e}", args.input.display()))?;
+    let report = xedni_solver::run_xedni_auxiliary_control(&cfg)?;
+    Ok(json!({
+        "schema_version": 1,
+        "operation": "xedni-auxiliary-control",
+        "status": "complete",
+        "scope": "explicit global two-isogeny transport and exact relation comparison; no natural-yield or ECDLP speedup claim",
+        "input": args.input,
+        "result": report,
+    }))
+}
+
 fn xedni_rank_control_cmd(args: &XedniRankControlArgs) -> Result<Value, String> {
     let bytes =
         std::fs::read(&args.input).map_err(|e| format!("read {}: {e}", args.input.display()))?;
@@ -666,6 +692,17 @@ fn display(report: &Value) {
                     row["certified_relations_found"],
                 );
             }
+        }
+        Some("xedni-auxiliary-control") => {
+            let r = &report["result"];
+            println!(
+                "Xedni auxiliary two-isogeny: homomorphism_checks={}  relations source={} auxiliary={}  coefficient_bits source={} auxiliary={}",
+                r["homomorphism_checks"],
+                r["source_certified_relations_found"],
+                r["auxiliary_certified_relations_found"],
+                r["source_coefficient_bits"],
+                r["auxiliary_coefficient_bits"],
+            );
         }
         Some("run") => {
             let r = &report["result"];
@@ -997,6 +1034,7 @@ fn execute(cli: &Cli) -> Result<Value, String> {
         Some(Action::XedniSolve(a)) => xedni_solve_cmd(a),
         Some(Action::XedniRelations(a)) => xedni_relations_cmd(a),
         Some(Action::XedniRankControl(a)) => xedni_rank_control_cmd(a),
+        Some(Action::XedniAuxiliaryControl(a)) => xedni_auxiliary_control_cmd(a),
         Some(Action::Run(a)) => run_cmd(a, cli.json),
         Some(Action::Fes(a)) => fes_cmd(a),
         Some(Action::Install(a)) => install_cmd(a),
