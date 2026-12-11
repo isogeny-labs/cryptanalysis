@@ -50,7 +50,7 @@ All artifacts were moved to the corrected execution root at local commit `a1a816
 | Bochum master/EC reduction | `ECDLog.Master.dlog_spec`, `ECDLog.EC.dlog_spec` | Correctness, failure count, solver-query count and network-size bounds for finite trials | Explicitly no running time; solver is a parameter; networks/algorithm are noncomputable | Rebuilt Bochum; Verify axiom guards passed `[pcc:unverified]` |
 | Bochum encodings and coverage | `mulLang_hasParsimoniousEncoding`, `Master.coverage`, `decompLang_hasMultigraphEncoding`, `DecompOracle.ofSolver` | Integer/point/hash/decomposition encodings, 2/5-seed coverage and search | Predicate evaluation and description length are outside the cost model | Rebuilt Bochum; Verify axiom guards passed `[pcc:unverified]` |
 | Bochum integer kernel | `Master.primitiveKernel`, `exists_primitive_dependency` | Existence and specification of a primitive integer dependency | Smith normal form and its cost are not formalized; sampling/hash/group/Step-5 work is free in Lean | Source-audited |
-| External contraction runtime | OpenAI Theorem D.1 / Bochum Theorem 1 | Supplies the claimed subexponential contraction time | Neither stated nor assumed in Bochum Lean; current paper remains conditional and galactic | Not independently proved here |
+| External contraction runtime | OpenAI Theorem D.1 / Bochum Theorem 1 | Supplies the claimed subexponential contraction time | Neither stated nor assumed in Bochum Lean; current paper remains conditional and galactic | Not independently proved here | `[pcc:unverified]`
 
 The intentional `sorry` in `Challenge.lean` and v2 `L109_CountChallenge.lean` is a statement audit fixture, not evidence used by the corresponding `Solution`/final theorem. Source grep found no other `sorry` in fast-ecdlp and no `sorry` in Bochum Lean.
 
@@ -81,7 +81,7 @@ The average-over-curves variant instead assumes `SemaevNondeg`, which packages t
 
 ### 4.3 Semaev, Weil, Schoof and the sparse-LA bridge
 
-The upstream README explicitly lists the Weil bound for character sums on curves, Semaev's theorem, Schoof point counting, rigorous factoring and sparse linear algebra as classical inputs not in Lean. The v2 relation modules prove the algebraic implications: relation rows map into the relation lattice, a suitable spanning vector recovers a local logarithm, CRT combines local solutions, and the final candidate is checked against `Q`. They do not manufacture the curve order/factorization or a sparse-LA complexity certificate.
+The upstream README explicitly lists the Weil bound for character sums on curves, Semaev's theorem, Schoof point counting, rigorous factoring and sparse linear algebra as classical inputs not in Lean. The v2 relation modules prove the algebraic implications: relation rows map into the relation lattice, a suitable spanning vector recovers a local logarithm, CRT combines local solutions, and the final candidate is checked against `Q`. They do not manufacture the curve order/factorization or a sparse-LA complexity certificate. `[pcc:unverified]`
 
 The native Rust reduction has a separate concrete bridge: `row_dependency` performs metered modular elimination over `N+1` rows, and `verify_with_rng` independently checks factor-base membership, every group equation, slot-column cancellation, nonzero `V` and `[scalar]G=Q`. It is not a sparse Wiedemann implementation and its complete arithmetic cost is not established by the tensor proof.
 
@@ -136,7 +136,7 @@ Therefore the current upstream Lean build, even when successful, is not an execu
 - F2 initially failed before the Bochum build because Mathlib cache retrieval hit disk quota. F2B succeeded after deleting only the lane's disposable 15 GB historical clone; both the failure and focused remedy are retained.
 - No matched native timing, counted-S ratio or rho speedup was produced. Historical atlas rows reporting native-source/native-width `0/64` and `root_u=0` remain historical `[pcc:unverified]`, not reproduced or improved by this lane.
 - The fixed-m formal artifacts do not independently establish Semaev/Weil/Schoof/factorization/sparse-LA inputs or a practical 256-bit engine.
-- The external OpenAI contraction theorem and the complete D.4 proof itself were not independently proved in this lane.
+- The external OpenAI contraction theorem and the complete D.4 proof itself were not independently proved in this lane. `[pcc:unverified]`
 
 ## 8. Requirement ledger
 
@@ -156,9 +156,9 @@ Therefore the current upstream Lean build, even when successful, is not an execu
 ## 9. Next discriminating actions
 
 1. **Fixed-m completeness:** formalize the exact `SemaevNondeg`/`DilationNondeg` and `FactorBaseVar` obligations, then bind curve order/factorization and a sparse-LA cost theorem to the relation-lattice reduction. Preserve the existing quantifiers and exceptional cases.
-2. **Fixed-m concrete engine:** replace the short-input literal lookup with a compact constructor and prove a full-setup cost bound at ordinary sizes. A lower crossover schedule alone does not answer this obligation.
+2. **Fixed-m concrete engine:** replace the short-input literal lookup with a compact constructor and prove a full-setup cost bound at ordinary sizes. A lower crossover schedule alone does not answer this obligation. `[pcc:unverified]`
 3. **BTN correctness:** independently audit multi-coordinate packet/mode identities, immutable creation precision, degree/shrink invariants and resource propagation against D.4; preserve the first mismatch as a regression fixture.
-4. **BTN recursive cell:** either (a) prove a new parameter regime with a genuinely reachable `root_u>0` and charged construction/space cost, or (b) explicitly label a small-parameter forced configuration as non-source-admitted and run a complete synthetic native-source cell against same-target rho-neg-v2 with full arithmetic pricing. Native-width may run only as a separately labelled finite-elimination reference, never as evidence for `root_u>0`. Do not call (b) validation of the source asymptotic algorithm.
+4. **BTN recursive cell:** either (a) prove a new parameter regime with a genuinely reachable `root_u>0` and charged construction/space cost, or (b) explicitly label a small-parameter forced configuration as non-source-admitted and run a complete synthetic native-source cell against same-target rho-neg-v2 with full arithmetic pricing. Native-width may run only as a separately labelled finite-elimination reference, never as evidence for `root_u>0`. Do not call (b) validation of the source asymptotic algorithm. `[pcc:unverified]`
 5. **Native engineering:** repair the owning lockfiles, expose backend/root diagnostics in receipts, complete arithmetic inventory and rebuild-binary custody before any successor measurement.
 
 ## 10. Sources checked

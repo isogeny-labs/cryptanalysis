@@ -10,6 +10,6 @@ A disposable offline lockfile regeneration identified a pre-existing manifest/lo
 
 ## Authorized repair for this lane
 
-Do not edit either source crate in the research worktree. Use the disposable copy `/tmp/opencode/lane8-lock-workspace` as `/tmp/opencode/lane8-native-run`, preserving every `.rs`, `.toml`, fixture and test byte and changing only the generated standalone `Cargo.lock` through `cargo generate-lockfile --offline`. Run subsequent native commands with `--locked` against that regenerated lock. Record its SHA-256, prove source parity excluding `Cargo.lock` and build directories, and hash every executed binary.
+Do not edit either source crate in the research worktree. Use the disposable copy `/tmp/opencode/lane8-lock-workspace` as `/tmp/opencode/lane8-native-run`, preserving every `.rs`, `.toml`, fixture and test byte and changing only the generated standalone `Cargo.lock` through `cargo generate-lockfile --offline`. Run subsequent native commands with `--locked` against that regenerated lock. Record its SHA-256, prove source parity excluding `Cargo.lock` and build directories, and hash every executed binary. `[pcc:unverified]`
 
 This is a dependency-lock repair only. It does not change the algorithm, predictions, cells, acceptance criteria or native-source/native-width prohibition on fallback-only execution. The original stale lock and failed command remain part of the evidence. A future integrated fix must repair the owning crates' lockfiles separately; this lane does not silently commit that unrelated source change.

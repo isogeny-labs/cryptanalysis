@@ -31,6 +31,7 @@ REPORT = ROOT / "REPORT.md"
 SVG = ROOT / "lane8.svg"
 PDF = ROOT / "lane8.pdf"
 PNG = Path("/tmp/opencode/lane8-report-diagram.png")
+JPG = Path("/tmp/opencode/lane8-report-diagram.jpg")
 
 styles = getSampleStyleSheet()
 BODY = ParagraphStyle(
@@ -127,7 +128,7 @@ def build_story(lines: list[str]) -> list:
         if line.startswith("## 1.") and not inserted_diagram:
             story.append(PageBreak())
             story.append(Paragraph("Proof and execution boundary", H2))
-            story.append(Image(str(PNG), width=6.80 * inch, height=4.37 * inch))
+            story.append(Image(str(JPG), width=6.80 * inch, height=4.37 * inch))
             story.append(Paragraph(
                 "Figure 1. Formal decomposition and native recursive controls are distinct from the remaining analytic, admission and cost obligations.",
                 CAPTION,
@@ -182,7 +183,10 @@ def build_story(lines: list[str]) -> list:
 def main() -> None:
     if "PENDING_" in REPORT.read_text():
         raise SystemExit("REPORT.md still contains PENDING markers; resolve rebuild/artifact outcomes first")
-    subprocess.run(["rsvg-convert", "-w", "1400", "-h", "900", str(SVG), "-o", str(PNG)], check=True)
+    subprocess.run(["rsvg-convert", "-w", "650", "-h", "418", str(SVG), "-o", str(PNG)], check=True)
+    from PIL import Image as PILImage
+    with PILImage.open(PNG) as source:
+        source.convert("RGB").save(JPG, format="JPEG", quality=30, optimize=True, progressive=False)
     doc = SimpleDocTemplate(
         str(PDF), pagesize=A4,
         leftMargin=18 * mm, rightMargin=18 * mm,
