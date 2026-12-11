@@ -162,7 +162,7 @@ A cell is **geometrically positive** only with a fully replayed relation beyond
 all degree-through-three aliases. It is **negative** when the complete bounded
 panel has no such row, and **inconclusive** if extraction/resource limits leave
 the panel incomplete. Neither outcome addresses other lift families or proves
-an arbitrary-target algorithm.
+an arbitrary-target algorithm. `[pcc:unverified]`
 
 ## Resources and artifacts
 
