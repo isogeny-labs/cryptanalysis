@@ -12,7 +12,7 @@ use rand_chacha::ChaCha8Rng;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::error::Error;
 use std::fs;
 
@@ -288,17 +288,20 @@ fn select_primes(
         let curve_order = good_reduction.then(|| count_points_small(p, a, b));
         let mut source_points = Vec::with_capacity(global_points.len());
         let mut points_valid = good_reduction;
-        for point in global_points {
+        let mut invalid_point_indices = Vec::new();
+        for (point_index, point) in global_points.iter().enumerate() {
             let x = biguint_mod(&point.coordinates[0], p)?;
             let y = biguint_mod(&point.coordinates[1], p)?;
             let z = biguint_mod(&point.coordinates[2], p)?;
             if z != BigUint::one() {
                 points_valid = false;
+                invalid_point_indices.push(point_index);
                 break;
             }
             let affine = AffinePoint::Affine(x, y);
             if !ec.is_on_curve(&affine) {
                 points_valid = false;
+                invalid_point_indices.push(point_index);
             }
             source_points.push(affine);
         }
@@ -340,7 +343,8 @@ fn select_primes(
             curve_order,
             generator_order,
             certificate_add_calls,
-            status
+            status,
+            invalid_point_indices
         ]));
         if selected {
             let logs = optional_logs
@@ -419,7 +423,7 @@ fn planned_cells(
                 "curve_order": selection.curve_order,
                 "generator_order": selection.generator_order,
                 "cofactor": selection.curve_order / selection.generator_order,
-                "candidate_schema": ["p", "curve_order", "generator_order", "certificate_add_calls", "status"],
+                "candidate_schema": ["p", "curve_order", "generator_order", "certificate_add_calls", "status", "invalid_point_indices"],
                 "candidates": selection.candidate_rows,
             }));
             for base in &panel.bases {
