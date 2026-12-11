@@ -570,6 +570,19 @@ fn graph_fixture(curve: ToyCurve, d: usize, curve_ops: FieldOps) -> Result<Fixtu
     Err(format!("graph attempt cap on F_{} d={d}", curve.p))
 }
 
+fn thin_cone_fixture() -> Fixture {
+    make_fixture(
+        fixed_f17(),
+        "thin-membership-diagnostic",
+        1,
+        vec![8, 2],
+        vec![5, 6],
+        false,
+        1,
+        FieldOps::default(),
+    )
+}
+
 fn f17_fixtures() -> Vec<Fixture> {
     let curve = fixed_f17();
     let candidate = make_fixture(
@@ -779,11 +792,32 @@ fn build_param(
     signs: [i8; 2],
     target_count: usize,
 ) -> ParametricSystem<Fp64Field> {
+    build_param_with_beta(fixture, presentation, signs, target_count, 0)
+}
+
+fn build_param_with_beta(
+    fixture: &Fixture,
+    presentation: &Presentation,
+    signs: [i8; 2],
+    target_count: usize,
+    beta: u64,
+) -> ParametricSystem<Fp64Field> {
     let p = fixture.curve.p;
     let fld = Fp64Field::new(p);
     let m = target_count;
     let n_vars = m + (m - 2) + usize::from(presentation.root_slope);
-    let w_cubic = [fixture.curve.b, fixture.curve.a, 0, 1];
+    let beta2 = base::mulm(beta, beta, p);
+    let beta3 = base::mulm(beta2, beta, p);
+    let w_cubic = [
+        base::addm(
+            base::addm(beta3, base::mulm(fixture.curve.a, beta, p), p),
+            fixture.curve.b,
+            p,
+        ),
+        base::addm(base::mulm(3, beta2, p), fixture.curve.a, p),
+        base::mulm(3, beta, p),
+        1,
+    ];
     let mut tree = presentation.tree.clone();
     let mut internal_names = Vec::new();
     let mut next = m;
@@ -801,7 +835,7 @@ fn build_param(
         }
     }
 
-    let xr_pp = ParamPoly::xr(1, 0, &fld);
+    let xr_pp = ParamPoly::xr(1, beta, &fld);
     let yr_pp = ParamPoly::yr(&fld);
     let xr = ParamMPoly::from_param(n_vars, xr_pp.clone());
     let yr = ParamMPoly::from_param(n_vars, yr_pp.clone());
@@ -910,7 +944,7 @@ fn build_param(
         curve_b: fixture.curve.b,
         alpha: 1,
         alpha_inv: 1,
-        beta: 0,
+        beta,
         c_top: 0,
         w_cubic,
         m,
@@ -1194,6 +1228,7 @@ struct TargetOutcome {
     replay_fallbacks: u64,
     replay_ops: u64,
     replay_inversions: u64,
+    replay_false_negatives: u64,
     false_negatives: u64,
     exact_scan_fallbacks: u64,
     wall_ms: f64,
@@ -1515,6 +1550,7 @@ fn merge_outcome(
     total.replay_fallbacks += item.replay_fallbacks;
     total.replay_ops += item.replay_ops;
     total.replay_inversions += item.replay_inversions;
+    total.replay_false_negatives += item.replay_false_negatives;
     total.false_negatives += item.false_negatives;
     total.exact_scan_fallbacks += item.exact_scan_fallbacks;
     total.wall_ms += item.wall_ms;
@@ -1560,6 +1596,7 @@ struct TargetRow {
     exceptional_witnesses: usize,
     missing_witnesses: usize,
     unexpected_witnesses: usize,
+    replay_false_negatives: u64,
     false_negatives: u64,
     exact_scan_fallbacks: u64,
     f4_inconsistent: u64,
@@ -1593,9 +1630,12 @@ struct ArmSummary {
     replay_fallbacks: u64,
     replay_ops: u64,
     replay_inversions: u64,
+    replay_false_negatives: u64,
     cone_learn_ops: u64,
     cone_learn_inversions: u64,
     cone_learning_attempts: u64,
+    cone_beta: u64,
+    cone_failure_counts: BTreeMap<String, u64>,
     cone_status: String,
     false_negatives: u64,
     exact_scan_fallbacks: u64,
@@ -1638,6 +1678,7 @@ fn summarize(
         replay_fallbacks: total.replay_fallbacks,
         replay_ops: total.replay_ops,
         replay_inversions: total.replay_inversions,
+        replay_false_negatives: total.replay_false_negatives,
         cone_status: String::new(),
         false_negatives: total.false_negatives,
         exact_scan_fallbacks: total.exact_scan_fallbacks,
@@ -1661,6 +1702,7 @@ fn summarize(
             exceptional_witnesses: 0,
             missing_witnesses: 0,
             unexpected_witnesses: 0,
+            replay_false_negatives: 0,
             false_negatives: 0,
             exact_scan_fallbacks: 0,
             f4_inconsistent: 0,
@@ -1717,6 +1759,7 @@ fn run_standard_arm(
             exceptional_witnesses: item.exceptional.len(),
             missing_witnesses: expected_rows.difference(&recovered).count(),
             unexpected_witnesses: recovered.difference(&expected_rows).count(),
+            replay_false_negatives: item.replay_false_negatives,
             false_negatives: item.false_negatives,
             exact_scan_fallbacks: item.exact_scan_fallbacks,
             f4_inconsistent: item.matrix.f4_inconsistent,
@@ -1785,6 +1828,7 @@ fn run_direct_arm(
             exceptional_witnesses: 0,
             missing_witnesses: expected_rows.difference(&recovered).count(),
             unexpected_witnesses: recovered.difference(&expected_rows).count(),
+            replay_false_negatives: 0,
             false_negatives: 0,
             exact_scan_fallbacks: 0,
             f4_inconsistent: 0,
@@ -1881,6 +1925,7 @@ fn run_gag_arm(
                 exceptional_witnesses: item.exceptional.len(),
                 missing_witnesses: expected_rows.difference(&recovered).count(),
                 unexpected_witnesses: recovered.difference(&expected_rows).count(),
+                replay_false_negatives: item.replay_false_negatives,
                 false_negatives: item.false_negatives,
                 exact_scan_fallbacks: item.exact_scan_fallbacks,
                 f4_inconsistent: item.matrix.f4_inconsistent,
@@ -1935,6 +1980,8 @@ fn run_gag_arm(
     let mut cone_learn_ops = 0;
     let mut cone_learn_inversions = 0;
     let mut cone_learning_attempts = 0;
+    let mut cone_beta = 0;
+    let mut cone_failure_counts = BTreeMap::new();
     let mut cone_state: Option<Vec<(MinimalConeSLP<Fp64Field>, ConeReplayWorkspace<Fp64Field>)>> =
         None;
 
@@ -1964,6 +2011,7 @@ fn run_gag_arm(
                 exceptional_witnesses: item.exceptional.len(),
                 missing_witnesses: expected_rows.difference(&recovered).count(),
                 unexpected_witnesses: recovered.difference(&expected_rows).count(),
+                replay_false_negatives: item.replay_false_negatives,
                 false_negatives: item.false_negatives,
                 exact_scan_fallbacks: item.exact_scan_fallbacks,
                 f4_inconsistent: item.matrix.f4_inconsistent,
@@ -1980,45 +2028,55 @@ fn run_gag_arm(
             });
             merge_outcome(&mut total, item, fixture, &mut rank);
         }
-        'learn: for i in 0..unsat_targets.len() {
-            for j in i + 1..unsat_targets.len() {
-                let branches: Vec<[i8; 2]> = if presentation.secant_graph {
-                    vec![[1, 1], [1, -1], [-1, 1], [-1, -1]]
-                } else {
-                    vec![[1, 1]]
-                };
-                let mut compiled = Vec::new();
-                let mut pair_ok = true;
-                for signs in branches {
-                    let param = build_param(fixture, presentation, signs, m);
-                    match learn_raw_f4_trace_2pt_with_ops(
-                        &param,
-                        unsat_targets[i].x,
-                        unsat_targets[i].y,
-                        unsat_targets[j].x,
-                        unsat_targets[j].y,
-                        &cfg(),
-                    ) {
-                        Ok(raw) => {
-                            cone_learn_ops += raw.learn_field_ops;
-                            cone_learn_inversions += raw.learn_inv_count;
-                            let slp = compile_minimal_refutation_cone(&raw);
-                            let workspace = ConeReplayWorkspace::for_slp(&slp);
-                            compiled.push((slp, workspace));
-                        }
-                        Err((_, spent)) => {
-                            cone_learn_ops += spent;
-                            pair_ok = false;
-                            break;
+        'learn: for beta in 0..fixture.curve.p {
+            for i in 0..unsat_targets.len() {
+                for j in i + 1..unsat_targets.len() {
+                    let branches: Vec<[i8; 2]> = if presentation.secant_graph {
+                        vec![[1, 1], [1, -1], [-1, 1], [-1, -1]]
+                    } else {
+                        vec![[1, 1]]
+                    };
+                    let mut compiled = Vec::new();
+                    let mut pair_ok = true;
+                    for signs in branches {
+                        let param = build_param_with_beta(fixture, presentation, signs, m, beta);
+                        cone_learning_attempts += 1;
+                        match learn_raw_f4_trace_2pt_with_ops(
+                            &param,
+                            unsat_targets[i].x,
+                            unsat_targets[i].y,
+                            unsat_targets[j].x,
+                            unsat_targets[j].y,
+                            &cfg(),
+                        ) {
+                            Ok(raw) => {
+                                cone_learn_ops += raw.learn_field_ops;
+                                cone_learn_inversions += raw.learn_inv_count;
+                                let slp = compile_minimal_refutation_cone(&raw);
+                                let workspace = ConeReplayWorkspace::for_slp(&slp);
+                                compiled.push((slp, workspace));
+                            }
+                            Err((failure, spent)) => {
+                                cone_learn_ops += spent;
+                                *cone_failure_counts
+                                    .entry(format!("{failure:?}"))
+                                    .or_insert(0) += 1;
+                                pair_ok = false;
+                                break;
+                            }
                         }
                     }
-                }
-                if pair_ok {
-                    cone_state = Some(compiled);
-                    cone_status = "learned-two-point".into();
-                    break 'learn;
+                    if pair_ok {
+                        cone_state = Some(compiled);
+                        cone_beta = beta;
+                        cone_status = "learned-two-point".into();
+                        break 'learn;
+                    }
                 }
             }
+        }
+        if cone_state.is_none() && !unsat_targets.is_empty() {
+            cone_status = "no-generic-refutation-trace".into();
         }
     }
 
@@ -2046,7 +2104,7 @@ fn run_gag_arm(
                 }
                 if !certified || !expected_rows.is_empty() {
                     if certified {
-                        out.false_negatives = 1;
+                        out.replay_false_negatives = 1;
                         out.exact_scan_fallbacks = 1;
                     }
                     let cold = run_cold_target(
@@ -2084,6 +2142,7 @@ fn run_gag_arm(
             exceptional_witnesses: item.exceptional.len(),
             missing_witnesses: expected_rows.difference(&recovered).count(),
             unexpected_witnesses: recovered.difference(&expected_rows).count(),
+            replay_false_negatives: item.replay_false_negatives,
             false_negatives: item.false_negatives,
             exact_scan_fallbacks: item.exact_scan_fallbacks,
             f4_inconsistent: item.matrix.f4_inconsistent,
@@ -2117,6 +2176,8 @@ fn run_gag_arm(
     summary.cone_learn_ops = cone_learn_ops;
     summary.cone_learn_inversions = cone_learn_inversions;
     summary.cone_learning_attempts = cone_learning_attempts;
+    summary.cone_beta = cone_beta;
+    summary.cone_failure_counts = cone_failure_counts;
     summary.expected_witnesses = targets
         .iter()
         .map(|target| reference.get(target).map_or(0, BTreeSet::len))
@@ -2330,6 +2391,20 @@ pub fn run_panel(out_dir: &Path, replicates: usize, only: Option<&str>) -> Resul
             fixture_receipts.push(json!({"cell":fixture.cell_key(m),"reference_witnesses":reference_rows,"identity_witnesses":identity.len(),"reference_ops":reference_ops,"reference_rank":reference_rank_stats.stats.rank,"reference_rank_ops":reference_rank_stats.stats.ops}));
         }
     }
+    if only.is_none() {
+        let diagnostic = thin_cone_fixture();
+        let (reference, _, _) = direct_reference(&diagnostic, 2);
+        let (summary, rows) = run_gag_arm(
+            &diagnostic,
+            2,
+            0,
+            &diagnostic.curve.points,
+            &reference,
+            true,
+        );
+        write_jsonl(&out_dir.join("raw").join("cone-diagnostic.jsonl"), &rows)?;
+        summaries.push(summary);
+    }
     write_jsonl(&out_dir.join("summary.jsonl"), &summaries)?;
     let result = json!({
         "schema": "prime-field-relation-lane2-result/v1", "study_id": STUDY,
@@ -2481,22 +2556,17 @@ mod tests {
 
     #[test]
     fn cone_replay_certifies_misses_and_falls_back_on_sat() {
-        let fixture = f17_fixtures().remove(1);
+        let fixture = thin_cone_fixture();
         let (reference, _, _) = direct_reference(&fixture, 2);
         let (summary, rows) = run_gag_arm(&fixture, 2, 0, &fixture.curve.points, &reference, true);
-        if summary.cone_status != "learned-two-point" {
+        if summary.replay_false_negatives != 0 {
             println!("summary: {summary:?}");
-            for row in rows.iter().filter(|row| {
-                row.missing_witnesses > 0
-                    || row.unexpected_witnesses > 0
-                    || row.invalid_fibers > 0
-                    || row.false_negatives > 0
-            }) {
-                println!("bad row: {row:?}");
+            for row in rows.iter().filter(|row| row.false_negatives > 0) {
+                println!("false-negative row: {row:?}");
             }
         }
         assert_eq!(summary.cone_status, "learned-two-point");
-        assert_eq!(summary.false_negatives, 0);
+        assert_eq!(summary.replay_false_negatives, 0);
         assert_eq!(summary.missing_witnesses, 0);
         assert_eq!(summary.unexpected_witnesses, 0);
         assert!(summary.replay_certified_unsat > 0);
@@ -2505,6 +2575,22 @@ mod tests {
         assert!(rows
             .iter()
             .all(|row| row.missing_witnesses == 0 && row.unexpected_witnesses == 0));
+    }
+
+    #[test]
+    fn nongraph_control_without_generic_trace_uses_exact_fallback() {
+        let fixture = f17_fixtures().remove(1);
+        let (reference, _, _) = direct_reference(&fixture, 2);
+        let (summary, rows) = run_gag_arm(&fixture, 2, 0, &fixture.curve.points, &reference, true);
+        assert_eq!(summary.cone_status, "no-generic-refutation-trace");
+        assert!(summary
+            .cone_failure_counts
+            .contains_key("NonGenericTrainingTarget"));
+        assert_eq!(summary.false_negatives, 0);
+        assert_eq!(summary.missing_witnesses, 0);
+        assert_eq!(summary.unexpected_witnesses, 0);
+        assert_eq!(summary.recovered_witnesses, summary.expected_witnesses);
+        assert!(rows.iter().all(|row| row.missing_witnesses == 0));
     }
 
     #[test]
