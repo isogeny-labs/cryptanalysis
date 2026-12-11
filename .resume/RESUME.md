@@ -1,68 +1,34 @@
-# Resume: cryptanalysis @ claude/ic-prime-mitm-setup-perf-20261209
+# Resume: cryptanalysis @ research/prime-field-relation-lane-6-20261210
 
 ## Goal
-Pure-speed (wall-time) tuning of the prime-field MITM index-calculus pipeline
-(`ca-icx run <curve> --oracle mitm`, prime-abscissa factor base). No
-mathematical/algorithmic change. Branch
-`claude/ic-prime-mitm-setup-perf-20261209`. Draft PR #2560.
-Owner success criterion: every verified, measured improvement over the
-index-calculus baseline is a success; relabelling/accounting are not
-improvements; report gap to matched rho as distance remaining, not pass/fail;
-null/negative results reported faithfully.
+
+Run lane 6's bounded selected generalized-Jacobian degree-three torsion-section falsifier on the exact F5 controls and every frozen S59 development/holdout/replay class sample. Compare selected, uniform-fiber, independently randomized, and A/A sections; recover signed split support, verify sums, measure targeted and support-incidence rank, and charge setup, evaluation, rejected divisors, witness recovery, matrix construction, and linear algebra. Deliver lane-local notes, source-linked REPORT.md, editable SVG, combined PDF, raw evidence, and a local commit. No PR, branch push, PCC claim, paid cloud, or docs/ACTIVE.md edit (parent owns tracking).
 
 ## Lead / hypothesis
-The dominant wall cost of a prime MITM run is the pair-table build
-`decomposition/setup/wall_ns` (~2.5 ms at size=256, ~96% of `wall_seconds`;
-the counted GAE cost `decomposition/setup/gae` = 65792 = n(n+1)/2 folded, is a
-DETERMINISTIC cost MODEL, not wall time). The build is
-`PairTable::build_prime_batched` -> `flush_pairs` in
-`suite/src/cryptanalysis/ic_boundary/prime_batch.rs`, which computes x(P±Q) for
-all abscissa pairs via Montgomery batch inversion. HYPOTHESIS: the batched
-build has wall-time slack (batch-inversion scratch allocation, per-pair field
-op scheduling, map insertion) that can be reduced WITHOUT changing any integer
-count.
 
-## Invariant (correctness gate)
-Every integer cost count must stay byte-identical across the A/B:
-`total_gae`, `decomposition.setup.gae` + `group_ops.adds`, `relations`,
-`rows`, `rank`, factor-base counts, and `all_verified == true`. Only wall
-fields (`*_wall_ns`, `*_seconds`, `setup_ns`) may change. This mirrors the
-`scaling.py` integer-count fingerprint parity check. Any change that moves an
-integer count is OUT OF SCOPE (it would be a math/accounting change).
+The public inversion-invariant torsion section might select smoother divisors than the full-fiber reference, but the preregistered expectation is no joint held-out split/rank advantage and strictly higher Miller-evaluation cost. Exact negation makes counts even only on populations closed under negation; bounded S59 cohorts need not be closed. Fresh target columns can make relation rank equal split count, so support-incidence rank is retained as an anti-tautology diagnostic. Full predictions are in `research/prime_field_relation_execution_20261210/lanes/lane6/PREDICTIONS.md`.
 
 ## Spec
-Reproducible instance (CLI evolved: old `bench` subcommand -> `run`):
-`ca-icx run secp256k1 --bits 20 --factor-base prime-abscissa:size=256
---oracle mitm --repeats N --rho-runs 0 --json`. `--bits 20` = 20-bit prime
-analogue (max analogue size). Baseline binary built at
-`suite/target/release/ca-icx`. Metric: median/min of `setup_ns` and
-`wall_seconds` over many repeats (wall is noisy at ms scale; take many
-replicates, report median + min, pin CPU if possible). A/B = baseline binary
-vs tuned binary on identical `--seed`.
+
+Frozen protocol: `research/prime_field_relation_execution_20261210/lanes/lane6/PROTOCOL.md`. Pre-outcome repair/accounting amendment: `AMENDMENT-20261210.md` in the same directory. Seed law: `inputs/lane6-seed-manifest.json`; exact filtered inputs: `inputs/selected-seeds.json` (771 stream rows: 192 development cases across replicates 1/2/3, 64 holdout cases across 101/102, one replay case). Original parent seed SHA-256 `f9626d936b73b851cae98121f0f33b04594498dd75324df6a1826b1cdc5020b5`; filtered seed SHA-256 `53e751fee5c610793579dd5c5d5291a09efbb5618ab737909785a8712ab74c25`. Rust crate: `research/prime_field_relation_execution_20261210/lanes/lane6/Cargo.toml`, using crypto checkout `157d2bce8d61b18648c6dcf04930090ede4d3d28` for `RadicalRootCtx` and square roots. Build target is `/tmp/opencode/lane6-target`.
 
 ## State
-Done: identified target + cost model, confirmed CLI, built baseline binary
-(clean), captured a baseline JSON (`/tmp/.../base.json`): setup gae 65792
-deterministic, setup_ns ~2.5ms, total_gae ~68644. Scaffolding: branch + ACTIVE
-line + draft PR #2560 + this checkpoint.
-Blocker: no AWS creds -> S3 upload + S3 checkpoint transport unavailable; using
-git checkpoint transport; bench-record raw data committed locally, flagged for
-later S3 upload.
-Not yet: profile the setup hot path (perf/callgrind on a long `--repeats` run),
-implement one wall-time optimization in `prime_batch.rs`, prove fingerprint
-identical + faster, unit test + clippy, bench.record/v1, progress report, mark
-PR ready.
+
+Research-kb was queried (revision d47bbc4827ae4884b5df841f6110b2f2, stale for December); current primary crypto census/symmetry files and the existing Rust Miller-jet implementation were read. Worktree/branch created from parent `0ec8a6ce0578426ecbdac91cdeababeeb54aaec1`. Lane-local Rust instrumentation and protocol/predictions/seed manifest are written; `cargo check` passed and strict lane clippy passed (dependency `hashed-ecdl-tensor` has two pre-existing dead-code warnings). No lane-6 small-control or S59 experiment outcome has run. Release build/test compilation is in flight as listed below. Conductor T-173 attachment was attempted with only the corrected lane scopes. `conductor_check_conflicts` returns `allow` for `research/prime_field_relation_execution_20261210/lanes/lane6` and `research_notes/prime_field_relation_execution_20261210/lane6.md`; `coord_start_work` still returns block/internal errors, so no valid lease is claimed. Work continues lane-local under the explicit allow result. Initial durable Git checkpoint was pushed as `git+https://github.com/isogeny-labs/cryptanalysis#refs/heads/checkpoints/cryptanalysis/research__prime-field-relation-lane-6-20261210:snapshots/20261211T062915Z-0ec8a6ce0578/`; it contains the pre-outcome protocol and untracked lane sources. Artifact-store upload failed with `NoCredentials`, so the identical seed rows are committed as a 131,603-byte JSON array and large raw outputs will use later Git checkpoints with hash manifests.
 
 ## Next steps
-1. Build a stable A/B measurement harness: many repeats, capture full JSON,
-   extract the integer-count fingerprint + wall stats; script in scratch.
-2. Profile `build_prime_batched`/`flush_pairs` (perf record or callgrind) on a
-   high-`--repeats` run to locate the wall hot spot.
-3. Implement one targeted wall-time optimization that leaves every integer
-   count identical; rebuild.
-4. Verify: fingerprint byte-identical + all_verified true + wall faster
-   (median & min over >=50 replicates).
-5. benchrec init/run/metric/close (status measured); regenerate progress
-   report; commit.
-6. Iterate for further wins; keep this checkpoint current; then mark PR ready
-   and track to merge.
+
+1. Finish release compilation, pin source/Cargo.lock/binary hashes and commit the frozen protocol/code/JSON input locally. Artifact-store large raw outputs when credentials exist; otherwise retain them in the Git checkpoint with a committed hash manifest.
+2. Push this checkpoint with `CHECKPOINT_TRANSPORT=git scripts/checkpoint.sh push` (S3 first if available), then require `scripts/checkpoint.sh gate` to pass before any experiment command.
+3. From `research/prime_field_relation_execution_20261210/lanes/lane6`, run `CARGO_TARGET_DIR=/tmp/opencode/lane6-target cargo test --release` for exact F5 controls and write `evidence/small.json` with `/tmp/opencode/lane6-target/release/prime-field-relation-lane6 evidence/small.json`.
+4. Run the full S59 panel twice: `/tmp/opencode/lane6-target/release/prime-field-relation-lane6 --s59 inputs/selected-seeds.json evidence/s59.json` and the same command to `evidence/s59-replay.json`; use `timeout 1800` and `/usr/bin/time -v` receipts. Do not truncate or replace the cohort.
+5. Validate guards, exact mathematical replay, counts, Wilson intervals, rank/tautology diagnostics, phase costs, and failures. Artifact-store large raw outputs, generate compact summary, `REPORT.md`, editable SVG, combined PDF, and `research_notes/prime_field_relation_execution_20261210/lane6.md` with exactly the three assigned key-question sections.
+6. Commit all lane-local source/manifests/reports locally, update/push the checkpoint again, and return the commit SHA, evidence pointers, limitations, and next discriminating action to the parent.
+
+## Runs in flight
+
+Release build/test compile only (not an experiment): command `cargo fmt && CARGO_TARGET_DIR=/tmp/opencode/lane6-target cargo clippy --no-default-features -- -D warnings && CARGO_TARGET_DIR=/tmp/opencode/lane6-target cargo build --release --no-default-features && CARGO_TARGET_DIR=/tmp/opencode/lane6-target cargo test --release --no-default-features --no-run`; working directory `research/prime_field_relation_execution_20261210/lanes/lane6`; local PID 843282, shell ID `sh_263d2d14d001zBnY9P5xdVVB0Z`; log `/home/adamburan/.local/share/opencode/shell/18a00438aaf659413eeda9fdab0717fcd1e7af6f/sh_263d2d14d001zBnY9P5xdVVB0Z.out`. The earlier build (PID 690373) was terminated after the required artifact-root move made its working path/source stale; its orphaned cargo/rustc children (690418/707425) were also terminated after they held the target lock. The replacement default-feature build (780073/780525) was stopped to switch the crypto dependency to `default-features=false`; the two root modules are unconditional and no experiment arithmetic changed. No small-control or S59 measurement process is running. No cloud instance or paid job exists.
+
+## Stop and success conditions
+
+Stop after every frozen case and replay completes with guards checked, all negative/inconclusive findings and cost gaps reported, required notes/SVG/PDF/artifact manifests committed locally, and a final checkpoint pushed. A guard or exact-census failure makes the affected result inconclusive/invalid, not a negative frequency result. Root-finder internal operations remain an explicit complete-total obstruction, never zero. Stop without a full-panel claim if the 1,800-second/4-GiB envelope is exceeded, preserving the timeout and all partial evidence; do not silently reduce the sample. No operational targets, paid cloud, PR/branch push, or PCC claim are authorized.

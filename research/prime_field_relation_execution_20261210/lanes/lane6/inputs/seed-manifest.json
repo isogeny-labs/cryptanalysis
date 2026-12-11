@@ -1,0 +1,63 @@
+{
+  "schema": "isogeny-labs/experiment-seeds/v1",
+  "study_id": "crypto-prime-field-new-leads-execution-20261210",
+  "protocol": "research/prime_field_new_leads_execution_20261210/PROTOCOL.md",
+  "protocol_version": "v1",
+  "status": "frozen-before-outcomes",
+  "master_seed": "05f5cb1c267f5c7280e6d05a496b1ca0473e5b135e870a573fa0f737fb25600f",
+  "master_seed_definition": "SHA-256 of UTF-8 'isogeny-labs/crypto/prime-field-new-leads-execution/2026-12-10/v1'",
+  "hash": "SHA-256",
+  "encoding": "UTF-8 domain, NUL separator, 32 raw master bytes, fixed-width big-endian identifiers; derived u64 is the first eight digest bytes interpreted big-endian",
+  "prng": "none at the protocol layer; any solver PRNG is separately pinned by backend/version/seed; deterministic schedules use the derived u64 values",
+  "derivation": "SHA-256(domain || 0x00 || master32 || lane u8 || split u8 || replicate u16 || case u32 || stream u16)",
+  "lane_ids": {"split_graph": 1, "gag": 2, "transport": 3, "pkm": 4, "selected_section": 5, "surface_lift": 6, "schedule": 255},
+  "split_ids": {"development": 0, "holdout": 1, "replay": 2},
+  "stream_ids": {"fixture": 1, "target": 2, "factor_base": 3, "solver": 4, "schedule": 5, "analysis": 6},
+  "panels": {
+    "split_graph": {
+      "historical_inputs": "F17 and saved F83/F101/F127 degree 3/4/5 cells; no new seeds assigned to immutable historical inputs",
+      "development_replicates": [1, 2, 3],
+      "holdout_replicates": [101, 102],
+      "replay_replicates": [201],
+      "case_rule": "graph degree and target ordinal encoded in case; target stream shared across arms; solver and schedule streams are arm-specific"
+    },
+    "gag": {
+      "primes": [8191, 131071, 524287],
+      "development_replicates": [1, 2, 3],
+      "holdout_replicates": [101, 102],
+      "replay_replicates": [201],
+      "case_rule": "prime ordinal, curve ordinal and target ordinal encoded in case; fixture/target shared across presentation arms; solver streams arm-specific"
+    },
+    "transport": {
+      "development_replicates": [1, 2, 3],
+      "holdout_replicates": [101, 102],
+      "replay_replicates": [201],
+      "case_rule": "certified map ID and target ordinal; all four arms share the scalar fixture and target"
+    },
+    "pkm": {
+      "development_replicates": [1, 2, 3],
+      "holdout_replicates": [101, 102],
+      "replay_replicates": [201],
+      "case_rule": "special curve ID and target ordinal; all presentation arms share the target"
+    },
+    "selected_section": {
+      "small_curve_rule": "exhaust every eligible class; no sampling seed",
+      "s59_development_cases": 64,
+      "s59_holdout_cases": 32,
+      "replay_case": 201,
+      "case_rule": "fixture ID and class-sample ordinal; selected, uniform, randomized-section and A/A arms share each underlying class"
+    },
+    "surface_lift": {
+      "case_rule": "explicit curve/section-construction ordinal; scalar sidecar remains evaluator-only; no randomized experiment before the construction gate"
+    },
+    "schedule": {
+      "replicates": [1, 2, 3, 4, 5],
+      "rule": "counterbalanced/interleaved arm order from schedule stream; arm labels do not change shared inputs"
+    }
+  },
+  "sidecar_custody": "Known scalars are generated only for evaluator-side correctness checks and are excluded from candidate input and solver processes.",
+  "duplicate_policy": "Intentional reuse across paired arms is declared above; duplicate derived seeds across distinct logical stream IDs are an error.",
+  "resume": "Persist logical case/stream IDs, input/output hashes and deterministic counters. Scheduling order and worker identity never affect inputs.",
+  "derived_seed_file": "derived-seeds.jsonl",
+  "derived_seed_status": "frozen; emitted by the native manifest-only path before any experiment outcome"
+}
