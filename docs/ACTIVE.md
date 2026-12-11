@@ -1,7 +1,7 @@
 # Active research tasks
 
 ## Active items
-- [ ] Prove exact curve and twist lift moments and check all 15 F127 torus configurations (Codex, started 2026-12-11, branch codex/torus-twist-moments).
+- [x] Prove exact curve and twist lift moments and check all 15 F127 torus configurations (Codex, 2026-12-11, branch codex/torus-twist-moments, PR #2601 stacked on #2595). Lean checked the moment identities. Rust covered all 125 smooth shifts per configuration and the empty set.
 - [ ] Compare cold recovery with horizontal torus seed rows and fixed public anchors on synthetic toy curves (Codex, started 2026-12-11, branch codex/auxiliary-torus-horizontal-anchors, PR #2595). The Lean shift count and F127 twist checks cover fixture eligibility. Cold comparison pending.
 - [x] Assess prime-field ECDLP point-decomposition relation-finding leads and rank the next discriminating experiments (OpenCode, started 2026-12-10, branch research/prime-field-pdp-relations-20261210, PR #2590): source-linked report, lead map and combined PDF in `research/prime_field_pdp_relations_20261210/`; split-graph extraction is the next executable falsifier, while `Report_T`, six-term locators and Wronskian decoding remain the highest-upside missing primitives [pcc:unverified]
 - [x] Sync identity-phase retry for the NAS DP endpoint (OpenCode, started 2026-12-11, branch feat/ecc2k130-sync-identity-retry-20261211, PR #2591): follow-up to the merged endpoint task; established identity retries register/adopt while the endpoint binds, exposed by the systemd migration.
