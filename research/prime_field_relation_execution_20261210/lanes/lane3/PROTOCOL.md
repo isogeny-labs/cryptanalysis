@@ -27,7 +27,7 @@ The three questions are:
 A positive cost result requires a proof and operation receipt covering list
 reads, additions/negations, all successful and failed predicates, index and
 intersection work, output, and replay. No wall-time or ECDLP speedup claim is
-in scope.
+in scope. `[pcc:unverified]`
 
 ## 2. Frozen inputs and randomness
 
@@ -44,7 +44,7 @@ in scope.
   enumerated in the recorded order.
 - The existing compressed census is used only as a frozen expected-row
   reference. Before the Rust run, `gzip -dc` produces a temporary JSON file;
-  the runner verifies its decompressed SHA-256 and row count. No new relation
+  the runner verifies its decompressed SHA-256 and row count. `[pcc:unverified]` No new relation
   or supply census is run.
 
 ## 3. Exact explicit reporter and translated replay control
@@ -105,7 +105,7 @@ with `t+a-a* notin T`; choose nonzero `b` with `a*+b notin T` and
 `2K+1`, respectively, so the assumed group size suffices. Set
 `A_i*=a*`, every other `A_i=a`, `B_j*=t-a*`, and every other `B_j=b` for the
 one-hit instance. Replace only `B_j*` by `b` for the zero-hit instance. The
-three nonmembership conditions prove every other cell negative.
+three nonmembership conditions prove every other cell negative. `[pcc:unverified]`
 
 Consequently an exact APB(w) reporter must cover all `n^2` cells on the
 zero-hit transcript, requiring at least `ceil(n^2/w)` operations. For

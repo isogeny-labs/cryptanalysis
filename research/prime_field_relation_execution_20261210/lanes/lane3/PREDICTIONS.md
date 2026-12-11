@@ -6,7 +6,7 @@ All outcomes remain `[pcc:unverified]`.
 1. **Near-linear primitive:** the explicit reporter will be exact but will
    charge `n_A*n_B` predicate cells. It will not satisfy the required
    `Otilde(n+h)` cost bound. No structured-kernel speedup is predicted from
-   fast scalar addition alone.
+   fast scalar addition alone. `[pcc:unverified]`
 2. **First signed-pair rectangle:** the frozen public lists will produce 50
    Dickson hits from 576 evaluated cells. A different count is a correctness
    failure, not a new supply estimate.
