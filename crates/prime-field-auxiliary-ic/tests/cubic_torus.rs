@@ -111,7 +111,22 @@ fn horizontal_lifts_and_twists_cover_every_smooth_shift() {
             assert_eq!(original.len() + opposite.len(), traces.len() + zeros);
             shared_zeros += zeros;
             if order == 6 {
-                if original.iter().any(|point| point.x() == 1) {
+                // Independent geometric check of same_horizontal_support.
+                // For a horizontal tangent at P, its third intersection
+                // -2P has the same ordinate and a distinct abscissa.
+                let mut tangent_support = BTreeSet::new();
+                for point in (0..P).filter_map(|x| curve.lift_x(x).unwrap()) {
+                    let Some(double) = curve.add(Some(point), Some(point)).unwrap() else {
+                        continue;
+                    };
+                    let third = curve.negate(double).unwrap();
+                    if point.y() == third.y() && point.x() != third.x() {
+                        tangent_support.extend([point.x(), third.x()]);
+                    }
+                }
+                let columns: BTreeSet<_> = original.iter().map(|point| point.x()).collect();
+                assert_eq!(tangent_support, columns, "b={b}");
+                if columns.contains(&1) {
                     with_anchor += 1;
                 }
                 widths[original.len()] += 1;

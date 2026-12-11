@@ -94,7 +94,81 @@ theorem both_levels_lift (ho : ringChar F ≠ 2) (hsign : quadraticChar F (-1) =
   change 4 * (↑(univ.filter (fun b : F => χ (b + u) = 1 ∧ χ (b + v) = 1)).card : ℤ) = _
   linarith
 
+section Tangents
+
+variable {K : Type*} [Field K]
+
+/-- Over a smooth curve y² = x³ - 3x + b, a horizontal line through
+the tangent abscissa x meets the cubic again at a distinct abscissa w.
+The equal-height and zero-derivative conditions eliminate b and y. -/
+def tangentPair (x w : K) : Prop :=
+  x ≠ w ∧ 3 * x ^ 2 - 3 = 0 ∧ w ^ 3 - 3 * w = x ^ 3 - 3 * x
+
+theorem classify_tangent_pair (h₃ : (3 : K) ≠ 0) {x w : K} :
+    tangentPair x w ↔ (x = 1 ∧ w = -2) ∨ (x = -1 ∧ w = 2) := by
+  constructor
+  · rintro ⟨hne, hd, he⟩
+    have hs : x ^ 2 = 1 := by
+      apply mul_left_cancel₀ h₃
+      linear_combination hd
+    have hf : (w - x) ^ 2 * (w + 2 * x) = 0 := by
+      linear_combination he - 3 * (w - x) * hs
+    have hw := (mul_eq_zero.mp hf).resolve_left (pow_ne_zero 2 (sub_ne_zero.mpr hne.symm))
+    rcases sq_eq_one_iff.mp hs with hx | hx
+    · exact Or.inl ⟨hx, by rw [hx] at hw; linear_combination hw⟩
+    · exact Or.inr ⟨hx, by rw [hx] at hw; linear_combination hw⟩
+  · rintro (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩)
+    · exact ⟨fun h => h₃ (by linear_combination h), by ring, by ring⟩
+    · exact ⟨fun h => h₃ (by linear_combination -h), by ring, by ring⟩
+
+private theorem sextic_roots (t : K) :
+    (t ^ 3 - 3 * t) ^ 2 = 4 ↔ t = 1 ∨ t = -2 ∨ t = -1 ∨ t = 2 := by
+  have hf : (t ^ 3 - 3 * t) ^ 2 - 4 =
+      (t - 1) ^ 2 * (t + 2) * (t + 1) ^ 2 * (t - 2) := by ring
+  rw [← sub_eq_zero, hf, ← sub_neg_eq_add t (2 : K), ← sub_neg_eq_add t (1 : K)]
+  simp only [mul_eq_zero, pow_eq_zero_iff (by decide : 2 ≠ 0), sub_eq_zero]
+  tauto
+
+/-- The field must contain a primitive cube root for the split order-six
+trace construction in the Rust test. -/
+theorem split_sextic_traces (ω : K) (hω : ω ^ 2 + ω + 1 = 0) (t : K) :
+    (∃ a b : K, a * b = 1 ∧ a ^ 6 = 1 ∧ t = a + b) ↔ (t ^ 3 - 3 * t) ^ 2 = 4 := by
+  constructor
+  · rintro ⟨a, b, hab, ha, rfl⟩
+    have hb : b ^ 6 = 1 := by
+      have hp := congrArg (fun x : K => x ^ 6) hab
+      simpa only [mul_pow, ha, one_mul, one_pow] using hp
+    have hp : a ^ 3 * b ^ 3 = 1 := by rw [← mul_pow, hab, one_pow]
+    have ht : (a + b) ^ 3 - 3 * (a + b) = a ^ 3 + b ^ 3 := by
+      linear_combination 3 * (a + b) * hab
+    rw [ht]
+    linear_combination ha + hb + 2 * hp
+  · intro ht
+    have hc : ω ^ 3 = 1 := by linear_combination (ω - 1) * hω
+    have hs : ω ^ 6 = 1 := by rw [show ω ^ 6 = (ω ^ 3) ^ 2 by ring, hc, one_pow]
+    rcases (sextic_roots t).mp ht with rfl | rfl | rfl | rfl
+    · exact ⟨-ω, -(ω ^ 2), by linear_combination hc, by linear_combination hs,
+        by linear_combination hω⟩
+    · exact ⟨-1, -1, by ring, by ring, by ring⟩
+    · exact ⟨ω, ω ^ 2, by linear_combination hc, hs, by linear_combination -hω⟩
+    · exact ⟨1, 1, by ring, by ring, by ring⟩
+
+/-- Matching both distinct horizontal tangencies fixes the entire support,
+independently of the method used to find them. -/
+theorem same_horizontal_support (h₃ : (3 : K) ≠ 0) (ω : K) (hω : ω ^ 2 + ω + 1 = 0)
+    {x w y z : K} (h₁ : tangentPair x w) (h₂ : tangentPair y z) (hxy : x ≠ y) (t : K) :
+    (t = x ∨ t = w ∨ t = y ∨ t = z) ↔
+      ∃ a b : K, a * b = 1 ∧ a ^ 6 = 1 ∧ t = a + b := by
+  rw [split_sextic_traces ω hω, sextic_roots]
+  rcases (classify_tangent_pair h₃).mp h₁ with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+    rcases (classify_tangent_pair h₃).mp h₂ with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> tauto
+
+end Tangents
+
 end HorizontalAnchors
 
 #print axioms HorizontalAnchors.lift_shift_correlation
 #print axioms HorizontalAnchors.both_levels_lift
+#print axioms HorizontalAnchors.classify_tangent_pair
+#print axioms HorizontalAnchors.split_sextic_traces
+#print axioms HorizontalAnchors.same_horizontal_support
