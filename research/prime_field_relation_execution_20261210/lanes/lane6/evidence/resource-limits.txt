@@ -1,0 +1,13 @@
+Resource diagnosis on 2026-12-11 after resume:
+
+1. Thin-LTO release crypto compile: SIGKILL (evidence/build-release-sigkill.txt).
+2. Default non-LTO release crypto compile: SIGKILL (evidence/build-release-nonlto-sigkill.txt).
+3. Debug crypto compile with debuginfo=2 and incremental compilation: SIGKILL (evidence/build-debug-sigkill.txt).
+4. Retry with debuginfo=0, incremental=0, opt-level=0, one job: tokio archive failed with `Disk quota exceeded (os error 122)` before the crypto crate.
+
+Observed filesystem state:
+- `/tmp` is a 46G tmpfs with 37G used and 9.4G available; 510973/1048576 inodes used.
+- `/home/adamburan/work` is on `/dev/nvme0n1p2`, 3.6T total with 1.8T available.
+- The lane-generated `/tmp/opencode/lane6-target` directory alone consumed 9.7G after repeated profiles.
+
+Focused remedy: remove only that lane-generated Cargo directory; use `/home/adamburan/.cache/prime-field-lane6-target` on the root filesystem, with `CARGO_BUILD_JOBS=1`, `CARGO_INCREMENTAL=0`, `CARGO_PROFILE_DEV_DEBUG=0`, and `CARGO_PROFILE_DEV_OPT_LEVEL=0`. This changes no source arithmetic, input, cohort, or acceptance criterion. All arms use the same resulting binary; wall time remains diagnostic only.
