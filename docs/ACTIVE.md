@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [ ] Compare cold recovery with horizontal torus seed rows and fixed public anchors on synthetic toy curves (Codex, started 2026-12-11, branch codex/auxiliary-torus-horizontal-anchors).
 - [x] Assess prime-field ECDLP point-decomposition relation-finding leads and rank the next discriminating experiments (OpenCode, started 2026-12-10, branch research/prime-field-pdp-relations-20261210, PR #2590): source-linked report, lead map and combined PDF in `research/prime_field_pdp_relations_20261210/`; split-graph extraction is the next executable falsifier, while `Report_T`, six-term locators and Wronskian decoding remain the highest-upside missing primitives [pcc:unverified]
 - [x] Sync identity-phase retry for the NAS DP endpoint (OpenCode, started 2026-12-11, branch feat/ecc2k130-sync-identity-retry-20261211, PR #2591): follow-up to the merged endpoint task; established identity retries register/adopt while the endpoint binds, exposed by the systemd migration.
 - [x] Local NAS-backed DP endpoint for ECC2K-130 with ecc-challenges relay (OpenCode, started 2026-12-10, branch feat/ecc2k130-nas-dp-endpoint-20261210, PR #2586): runner/local/ adds a file-backed seed registry and write-once NAS batch archive for the existing public gateway (server.py reused unchanged), a sync supervisor that mirrors a running walker's corpus to the endpoint, and a journalled relay to the ecc-challenges.com v1 API; checked by runner/local/test_local.py unit tests and a live end-to-end upload of the local run-40130 corpus to /mnt/nas-data.
