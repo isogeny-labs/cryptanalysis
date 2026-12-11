@@ -165,6 +165,51 @@ theorem same_horizontal_support (h₃ : (3 : K) ≠ 0) (ω : K) (hω : ω ^ 2 + 
 
 end Tangents
 
+section CubicFibers
+
+variable {K : Type*} [Field K]
+
+/-- Factoring the whole cubic keeps repeated intersections at exceptional
+levels. The set of roots is exhaustive because all three factors are linear. -/
+theorem cubic_level_factorization (ω : K) (hω : ω ^ 2 + ω + 1 = 0)
+    (a b : K) (hab : a * b = 1) (x : K) :
+    x ^ 3 - 3 * x - (a ^ 3 + b ^ 3) =
+      (x - (a + b)) * (x - (ω * a + ω ^ 2 * b)) * (x - (ω ^ 2 * a + ω * b)) := by
+  have hc : ω ^ 3 = 1 := by linear_combination (ω - 1) * hω
+  have hp : (ω * a + ω ^ 2 * b) * (ω ^ 2 * a + ω * b) = (a + b) ^ 2 - 3 := by
+    linear_combination (a ^ 2 + b ^ 2 + ω * a * b) * hc + a * b * hω - 3 * hab
+  have hs : (ω * a + ω ^ 2 * b) + (ω ^ 2 * a + ω * b) = -(a + b) := by
+    linear_combination (a + b) * hω
+  linear_combination 3 * (a + b) * hab -
+    (x - (a + b)) * hp + x * (x - (a + b)) * hs
+
+/-- For orders divisible by three, the trace set is a union of complete
+cubic fibers. The levels are traces of cubes in the original subgroup. -/
+theorem trace_iff_complete_cubic_fiber (ω : K) (hω : ω ^ 2 + ω + 1 = 0)
+    (n : ℕ) (hn : 3 ∣ n) (x : K) :
+    (∃ a b : K, a * b = 1 ∧ a ^ n = 1 ∧ x = a + b) ↔
+      ∃ a b : K, a * b = 1 ∧ a ^ n = 1 ∧ x ^ 3 - 3 * x = a ^ 3 + b ^ 3 := by
+  constructor
+  · rintro ⟨a, b, hab, ha, rfl⟩
+    exact ⟨a, b, hab, ha, by linear_combination 3 * (a + b) * hab⟩
+  · rintro ⟨a, b, hab, ha, hlevel⟩
+    have hc : ω ^ 3 = 1 := by linear_combination (ω - 1) * hω
+    have hnω : ω ^ n = 1 := by
+      obtain ⟨k, hk⟩ := hn
+      rw [hk, pow_mul, hc, one_pow]
+    have hr := (cubic_level_factorization ω hω a b hab x).symm.trans (sub_eq_zero.mpr hlevel)
+    simp only [mul_eq_zero, sub_eq_zero] at hr
+    rcases hr with (h | h) | h
+    · exact ⟨a, b, hab, ha, h⟩
+    · refine ⟨ω * a, ω ^ 2 * b, ?_, ?_, h⟩
+      · rw [show ω * a * (ω ^ 2 * b) = ω ^ 3 * (a * b) by ring, hc, hab, one_mul]
+      · rw [mul_pow, hnω, ha, one_mul]
+    · refine ⟨ω ^ 2 * a, ω * b, ?_, ?_, h⟩
+      · rw [show ω ^ 2 * a * (ω * b) = ω ^ 3 * (a * b) by ring, hc, hab, one_mul]
+      · rw [mul_pow, ← pow_mul, mul_comm 2 n, pow_mul, hnω, ha, one_pow, one_mul]
+
+end CubicFibers
+
 end HorizontalAnchors
 
 #print axioms HorizontalAnchors.lift_shift_correlation
@@ -172,3 +217,5 @@ end HorizontalAnchors
 #print axioms HorizontalAnchors.classify_tangent_pair
 #print axioms HorizontalAnchors.split_sextic_traces
 #print axioms HorizontalAnchors.same_horizontal_support
+#print axioms HorizontalAnchors.cubic_level_factorization
+#print axioms HorizontalAnchors.trace_iff_complete_cubic_fiber

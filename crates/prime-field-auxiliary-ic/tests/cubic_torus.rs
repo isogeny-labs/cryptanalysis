@@ -2,7 +2,7 @@ use prime_field_auxiliary_ic::{
     verify_multi_certificate, Config, CubicTorusBase, Curve, Error, FactorBase, MultiSolveOutcome,
     PairIndex, PreparedSolver,
 };
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn pow(mut base: u64, mut exp: u32, modulus: u64) -> u64 {
     let mut value = 1;
@@ -56,6 +56,71 @@ fn cubic_orbits_lift_the_complete_trace_set_and_partition_the_rows() {
     assert!(CubicTorusBase::build(curve, 12, true).is_err());
     let wrong = Curve::<13>::new(2, 3).unwrap();
     assert!(CubicTorusBase::build(wrong, 42, true).is_err());
+}
+
+#[test]
+fn cubic_rows_contain_the_complete_horizontal_intersection() {
+    const P: u64 = 127;
+    let squares: BTreeSet<_> = (0..P).map(|y| y * y % P).collect();
+    let value = |x: u64| (x * x * x + (P - 3) * x) % P;
+    let mut fibers = BTreeMap::new();
+    for x in 0..P {
+        let roots = fibers.entry(value(x)).or_insert_with(Vec::new);
+        roots.push(x);
+        // A zero derivative means that the intersection counts twice.
+        if x * x % P == 1 {
+            roots.push(x);
+        }
+    }
+    // Every supported split order over F127, including the odd orders
+    // for which negation need not preserve the trace set.
+    for order in [3, 6, 9, 18, 21, 42, 63, 126] {
+        let mut levels = BTreeSet::new();
+        for z in (1..P).filter(|&z| pow(z, order, P) == 1) {
+            let cube = pow(z, 3, P);
+            levels.insert((cube + pow(cube, (P - 2) as u32, P)) % P);
+        }
+        let expected_count = (0..P).filter(|&x| levels.contains(&value(x))).count();
+        assert_eq!(expected_count, (order / 2 + 1) as usize);
+
+        for b in (0..P).filter(|&b| b != 2 && b != P - 2) {
+            let curve = Curve::<7>::new(P - 3, b).unwrap();
+            let lifted: BTreeSet<_> = levels
+                .iter()
+                .copied()
+                .filter(|level| squares.contains(&((level + b) % P)))
+                .collect();
+            let base = match CubicTorusBase::build(curve, order, true) {
+                Ok(base) => base,
+                Err(Error::Invalid("factor base contains no rational target points"))
+                    if lifted.is_empty() =>
+                {
+                    continue
+                }
+                Err(error) => panic!("order={order}, b={b}: {error:?}"),
+            };
+            let mut seen = BTreeSet::new();
+            for row in base.seed_rows {
+                let mut actual: Vec<_> = row
+                    .decomposition
+                    .summands()
+                    .iter()
+                    .map(|term| {
+                        assert!(!term.negative);
+                        base.base.representatives()[term.index].x()
+                    })
+                    .collect();
+                actual.sort_unstable();
+                let level = value(actual[0]);
+                assert!(seen.insert(level));
+                assert_eq!(
+                    actual, fibers[&level],
+                    "order={order}, b={b}, level={level}"
+                );
+            }
+            assert_eq!(seen, lifted, "order={order}, b={b}");
+        }
+    }
 }
 
 #[test]
