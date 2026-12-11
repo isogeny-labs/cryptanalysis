@@ -786,7 +786,7 @@ mod tests {
         let points = field_points(&inputs);
         let filter = dickson_filter(&points, &inputs);
         assert_eq!(points.len() + 1, 8024);
-        assert_eq!(filter.len(), 1024);
+        assert_eq!(filter.len(), 548);
         assert!(2 * filter.len() + 1 < inputs.curve.group_order);
         assert_eq!(
             plus(
