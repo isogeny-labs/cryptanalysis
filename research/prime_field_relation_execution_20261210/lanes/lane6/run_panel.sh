@@ -29,4 +29,5 @@ if [ "$STATUS" -ne 0 ]; then
   exit "$STATUS"
 fi
 python3 analyze.py --small evidence/small.json --s59 evidence/s59.json --replay evidence/s59-replay.json --outdir .
-sha256sum Cargo.toml Cargo.lock src/main.rs inputs/* evidence/hardware.json evidence/input-validation.json evidence/cargo-test.txt evidence/small.json evidence/small.time.txt evidence/small.stdout.txt evidence/s59.json evidence/s59-replay.json evidence/s59-run1.time.txt evidence/s59-run1.stdout.txt evidence/s59-replay.time.txt evidence/s59-replay.stdout.txt evidence/run-status.txt summary.json analysis.md lane6.svg > evidence/SHA256SUMS.txt
+python3 validate_structure.py
+sha256sum Cargo.toml Cargo.lock src/main.rs inputs/* evidence/hardware.json evidence/input-validation.json evidence/cargo-test.txt evidence/small.json evidence/small.time.txt evidence/small.stdout.txt evidence/s59.json evidence/s59-replay.json evidence/s59-run1.time.txt evidence/s59-run1.stdout.txt evidence/s59-replay.time.txt evidence/s59-replay.stdout.txt evidence/run-status.txt evidence/validation.json evidence/analysis-correction.txt validate_structure.py summary.json analysis.md lane6.svg > evidence/SHA256SUMS.txt

@@ -154,7 +154,11 @@ def analyze(small, s59, replay):
                         and uniform["rank_per_split"] is not None
                         and selected["rank_per_split"] > uniform["rank_per_split"]
                     )
-                    or selected["support_rank_per_attempt"] > uniform["support_rank_per_attempt"]
+                    or (
+                        selected["support_rank_per_split"] is not None
+                        and uniform["support_rank_per_split"] is not None
+                        and selected["support_rank_per_split"] > uniform["support_rank_per_split"]
+                    )
                 )
             )
             cheaper = cost_cheaper(selected["costs"], uniform["costs"])
@@ -281,7 +285,7 @@ def svg(summary):
         x, y, w, h = panel_spec
         px, py, pw, ph = x + 55, y + 48, w - 75, h - 105
         for i in range(6):
-            val = ymax * i / 5
+            val = math.expm1(math.log1p(ymax) * i / 5) if log else ymax * i / 5
             yy = py + ph - ph * i / 5
             out.append(f'<line class="grid" x1="{px}" y1="{yy}" x2="{px+pw}" y2="{yy}"/>')
             label = f"{val:.2f}" if ymax <= 2 else f"{val:.0f}"

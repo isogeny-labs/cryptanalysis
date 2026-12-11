@@ -9,7 +9,8 @@ This directory contains the bounded public/toy selected-section falsifier for pa
 - `src/main.rs`: existing Rust Miller-jet evaluator with lane-local phase/rank accounting.
 - `run_panel.sh`: frozen checkpoint-gated small-control, full-panel, replay, and analysis runner.
 - `analyze.py`: non-arithmetic tabulation, Wilson intervals, and editable SVG generation.
-- `evidence/`: environment, input validation, commands, timing receipts, and raw outputs.
+- `validate_structure.py`: structural, count, cost-conservation, and replay checks without reimplementing arithmetic.
+- `evidence/`: environment, input validation, commands, timing receipts, raw-output manifest, and validation records.
 - `REPORT.md`, `analysis.md`, `summary.json`, `lane6.svg`, `lane6.pdf`: final source-linked report and combined visual (created after the run).
 - `PROOF_MAP.md`: no-new-theorem statement and links to the existing partial Lean coefficient proof.
 
