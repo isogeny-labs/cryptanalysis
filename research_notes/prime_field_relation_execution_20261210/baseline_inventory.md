@@ -79,7 +79,7 @@ The related \(L(4O)\) Newton-parabola engine in `/home/adamburan/cryptanalysis/r
 - Balanced root-slope splitting lowers solving degree by one on selected cells:
   - \((4,2):6\to5\)
   - \((3,3):6\to5\)
-  - \((4,3):7\to6\).
+  - \((4,3):7\to6\). `[pcc:unverified]`
 - The \((4,3)\) cell reports an **18.8×** wall reduction and lower memory.
 - Twenty-four paired cold solves report **3.39–3.99×** wall improvement over the raw chain at \((4,2)\).
 - Cone replay reports **2.22–3.22×** per-query wall gains on real P-256 field arithmetic and a **2.52×** geometric-mean cold gain over 36 paired toy solves.
@@ -160,7 +160,7 @@ Thus the stable conclusion is **“narrowing without demonstrated reach gain,”
 
 **Reported measurements** `[pcc:unverified]`
 
-- Four-summand decomposition speedups: **18.86–19.08×** on the matched panel.
+- Four-summand decomposition speedups: **18.86–19.08×** on the matched panel. `[pcc:unverified]`
 - Three-summand cells report **18.00–19.40×**, but produce zero relations and therefore measure failed-query cost, not useful relation throughput.
 - Complete Q0 recovery:
   - baseline 56.453 s;
@@ -170,12 +170,12 @@ Thus the stable conclusion is **“narrowing without demonstrated reach gain,”
 
 **Assessment**
 
-This is one of the clearest engineering improvements: reuse target-independent signed pair roots instead of reconstructing them for every query. It is not yet a qualified baseline improvement because it lacks:
+This is one of the clearest engineering improvements: reuse target-independent signed pair roots instead of reconstructing them for every query. It is not yet a qualified baseline improvement because it lacks: `[pcc:unverified]`
 
 - an admitted isolation tier;
 - a fresh-target panel;
 - a matched optimized rho;
-- signed independent replay.
+- signed independent replay. `[pcc:unverified]`
 
 **Priority:** worth a proper fresh-target qualification panel before adding more factor-base variants.
 
@@ -204,11 +204,11 @@ After separately pricing negation folding and native setup:
 - Lead \(S/\rho\) at its own optimum:
   - 6.3 at 24 bits;
   - 12.6 at 28 bits;
-  - 20.5 at 32 bits.
+  - 20.5 at 32 bits. `[pcc:unverified]`
 
 **Assessment**
 
-This is a legitimate **engineering improvement over an IC baseline**, but much of the original headline was folding and pricing rather than batching. The growing rho gap is consistent with the pair-table family law.
+This is a legitimate **engineering improvement over an IC baseline**, but much of the original headline was folding and pricing rather than batching. The growing rho gap is consistent with the pair-table family law. `[pcc:unverified]`
 
 The separate batch-ECDLP study also found no crossover:
 
@@ -235,7 +235,7 @@ The separate batch-ECDLP study also found no crossover:
 
 - Cubic seed rows improve cold toy IC:
   - **1.20–1.39×** against the identical unseeded base;
-  - **1.30–1.44×** against an equally wide random base.
+  - **1.30–1.44×** against an equally wide random base. `[pcc:unverified]`
 - In the primary cell, seeded IC took 248 µs, versus 73 µs for rho and 27 µs for BSGS.
 - Cubic residual batching beats ordinary signed addition but is neutral against the stronger paired-\(x\) routine: cold ratios **0.97, 0.99, 1.02, 0.98**.
 - Orbit folding is faster than the plain route, but matched folded random IC is just as fast and orbit BSGS is faster.
@@ -476,7 +476,7 @@ This is an implementation and proof gap, not a measured relation-generation lead
 
 ### A. Yield entropy
 
-For fixed base size \(B\), arity \(m\), and group order \(r\), the total number of possible decompositions is fixed. Factor-base shape, isogeny transport, and kernel dithering do not change that total. A useful proposal must therefore improve at least one of:
+For fixed base size \(B\), arity \(m\), and group order \(r\), the total number of possible decompositions is fixed. Factor-base shape, isogeny transport, and kernel dithering do not change that total. A useful proposal must therefore improve at least one of: `[pcc:unverified]`
 
 - cost per tested candidate;
 - cost per independent relation;
@@ -510,9 +510,9 @@ The 2-LP engine’s tiny final LA does not imply low total cost; relation collec
 
 ### E. Evidence qualification
 
-The strongest recent reports remain toy/producer-side. A stage ratio is not an end-to-end improvement, and an end-to-end IC improvement is not a rho improvement. The recent Lean receipts mostly certify arithmetic identities or model thresholds, not the missing decomposition oracle or empirical scaling claims. For example:
+The strongest recent reports remain toy/producer-side. A stage ratio is not an end-to-end improvement, and an end-to-end IC improvement is not a rho improvement. The recent Lean receipts mostly certify arithmetic identities or model thresholds, not the missing decomposition oracle or empirical scaling claims. For example: `[pcc:unverified]`
 
-- `/home/adamburan/cryptanalysis/research/prime_field_ic_threshold_lean_20261209/lean4_verification.json` explicitly leaves the relation-count, rank, substitution, and oracle-cost machinery as consumer obligations.
+- `/home/adamburan/cryptanalysis/research/prime_field_ic_threshold_lean_20261209/lean4_verification.json` explicitly leaves the relation-count, rank, substitution, and oracle-cost machinery as consumer obligations. `[pcc:unverified]`
 
 ---
 
@@ -564,7 +564,7 @@ Report both online single-target time and supplementary cold time. Preserve ever
 
 - If correctness and the approximately \(0.75\) slope survive, tune \(B,L_1,L\) under a new paired protocol.
 - If not, record the regression and do not tune the unreplicated schedule.
-- Even if confirmed, describe it as a 2-LP IC improvement with a measured slope near \(3/4\), not cube-root ECDLP.
+- Even if confirmed, describe it as a 2-LP IC improvement with a measured slope near \(3/4\), not cube-root ECDLP. `[pcc:unverified]`
 
 ### 3. Run one qualified engineering panel for pair roots, balanced PKM/cone, and torus seeds
 
