@@ -1,5 +1,5 @@
 use prime_field_auxiliary_ic::{
-    verify_multi_certificate, Config, CubicTorusBase, Curve, FactorBase, MultiSolveOutcome,
+    verify_multi_certificate, Config, CubicTorusBase, Curve, Error, FactorBase, MultiSolveOutcome,
     PairIndex, PreparedSolver,
 };
 use std::collections::BTreeSet;
@@ -56,6 +56,77 @@ fn cubic_orbits_lift_the_complete_trace_set_and_partition_the_rows() {
     assert!(CubicTorusBase::build(curve, 12, true).is_err());
     let wrong = Curve::<13>::new(2, 3).unwrap();
     assert!(CubicTorusBase::build(wrong, 42, true).is_err());
+}
+
+#[test]
+fn horizontal_lifts_and_twists_cover_every_smooth_shift() {
+    const P: u64 = 127;
+    // Order six has two tangent fibers. Order eighteen also has ordinary
+    // triples, including smooth shifts with zero right-hand side.
+    for order in [6, 18] {
+        let traces: BTreeSet<_> = (1..P)
+            .filter(|&z| pow(z, order, P) == 1)
+            .map(|z| (z + pow(z, order - 1, P)) % P)
+            .collect();
+        let mut widths = [0; 5];
+        let mut with_anchor = 0;
+        let mut shared_zeros = 0;
+        for b in 0..P {
+            if b == 2 || b == P - 2 {
+                assert!(Curve::<7>::new(P - 3, b).is_err());
+                continue;
+            }
+            let curve = Curve::<7>::new(P - 3, b).unwrap();
+            let twist = curve.quadratic_twist(P - 1).unwrap();
+            assert_eq!(twist.coefficients(), (P - 3, (P - b) % P));
+            let lifts = |model: Curve<7>| {
+                let expected: Vec<_> = traces
+                    .iter()
+                    .filter_map(|&x| (0..=P / 2).find_map(|y| model.point(x, y).ok()))
+                    .collect();
+                match CubicTorusBase::build(model, order, true) {
+                    Ok(base) => {
+                        let levels: BTreeSet<_> = expected.iter().map(|point| point.y()).collect();
+                        assert_eq!(base.seed_rows.len(), levels.len());
+                        assert_eq!(
+                            base.base.representatives(),
+                            expected,
+                            "order={order}, b={b}"
+                        );
+                        assert!(base
+                            .seed_rows
+                            .iter()
+                            .all(|row| base.base.check_multi_relation(None, row.decomposition)));
+                    }
+                    Err(Error::Invalid("factor base contains no rational target points")) => {
+                        assert!(expected.is_empty(), "order={order}, b={b}");
+                    }
+                    Err(error) => panic!("order={order}, b={b}: {error:?}"),
+                }
+                expected
+            };
+            let original = lifts(curve);
+            let opposite = lifts(twist);
+            let zeros = original.iter().filter(|point| point.y() == 0).count();
+            assert_eq!(original.len() + opposite.len(), traces.len() + zeros);
+            shared_zeros += zeros;
+            if order == 6 {
+                if original.iter().any(|point| point.x() == 1) {
+                    with_anchor += 1;
+                }
+                widths[original.len()] += 1;
+            }
+        }
+        if order == 6 {
+            // ShiftCount.lean gives (127-3)/4 full bases. Negation exchanges
+            // full and empty bases. The remaining shifts lift just one pair.
+            assert_eq!(widths, [31, 0, 63, 0, 31]);
+            assert_eq!(with_anchor, 63);
+            assert_eq!(shared_zeros, 0);
+        } else {
+            assert_eq!(shared_zeros, 6);
+        }
+    }
 }
 
 #[test]
