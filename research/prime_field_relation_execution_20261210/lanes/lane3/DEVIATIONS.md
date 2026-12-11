@@ -14,3 +14,16 @@ this note. The correction records the observed exact regression value 548 and
 keeps the independently computed x-root count and group-size inequality. No
 full translated-target run had occurred, and no target, mask, hit set, or cost
 threshold was changed.
+
+## 2026-12-10: wrong-index mutation strengthened during artifact review
+
+Artifact review found that the first wrong-index assertion called
+`merge_rows_checked(&wrong_index, &wrong_index)` as one disjunct. That call is
+necessarily an overlap error for any nonempty row and made the disjunction
+vacuous. The mathematical reporter and target outputs were unaffected, but the
+mutation control did not establish its advertised wrong-index rejection. The
+assertion was replaced by a direct requirement that the mutated eight-label sum
+differ from the residual target. The complete source-frozen panel and bitwise
+replay were rerun after this correction; the final evidence uses the corrected
+source hash. This is a test-control defect fix, not a changed input, target,
+prediction, or acceptance threshold.

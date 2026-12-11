@@ -673,14 +673,7 @@ fn run(inputs: &Inputs, census_bytes: &[u8]) -> Value {
     assert_ne!(sum_row(&base, &wrong_sign, inputs), Some(residual));
     let mut wrong_index = targets[0].rows.iter().next().unwrap().clone();
     wrong_index[0].0 = (wrong_index[0].0 + 1) % 18;
-    assert!(
-        merge_rows_checked(&wrong_index, &wrong_index).is_err()
-            || {
-                let mut seen = BTreeSet::new();
-                wrong_index.iter().any(|(column, _)| !seen.insert(*column))
-            }
-            || sum_row(&base, &wrong_index, inputs) != Some(residual)
-    );
+    assert_ne!(sum_row(&base, &wrong_index, inputs), Some(residual));
     assert!(merge_rows_checked(&[(0, 1)], &[(0, -1)]).is_err());
     let dropped = targets[0]
         .rows

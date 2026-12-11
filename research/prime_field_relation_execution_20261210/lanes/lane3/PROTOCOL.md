@@ -145,7 +145,7 @@ supply census.
 Planned artifacts in this lane: Rust source and lockfile, compact JSON
 receipt, Lean source/build receipt, `REPORT.md`, editable `lane3.svg`, and a
 combined `REPORT.pdf` containing the report and visual. Research notes go to
-`research_notes/Prime field relation search/lane3.md`. No benchmark,
+`research_notes/prime_field_relation_execution_20261210/lane3.md`. No benchmark,
 performance tier, PCC claim, paid cloud job, `docs/ACTIVE.md` edit, PR, or
 branch push is authorized. The required checkpoint transport is separate
 from branch publication.
