@@ -1,0 +1,3 @@
+# F1 build termination for artifact-root correction
+
+The first F1 `lake build` was terminated with SIGTERM (exit 143) after the mandatory correction replaced the old search artifact root with `research/prime_field_relation_execution_20261210/lanes/lane8/`. Continuing the original shell would have recreated the prohibited old raw-output path. The cache retrieval had already exited 0. The partial build log is retained unchanged. F1B resumes the same upstream checkout incrementally with all new logs under the corrected execution root; this is not a rerun to obtain a different mathematical outcome.
