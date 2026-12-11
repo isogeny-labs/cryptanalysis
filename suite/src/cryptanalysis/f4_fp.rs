@@ -393,6 +393,9 @@ pub struct F4Report {
     pub steps: usize,
     pub max_rows: usize,
     pub max_cols: usize,
+    /// `(pair degree, matrix columns)` for every processed F4 level.
+    /// The historical global `max_cols` remains the maximum of these values.
+    pub level_max_cols: Vec<(u32, usize)>,
     pub ms: f64,
     pub timed_out: bool,
     /// Pairs dropped because their lcm degree exceeded the bound: `> 0`
@@ -553,6 +556,7 @@ pub fn f4(input: &[Poly], n_vars: usize, p: u64, opts: &F4Options) -> F4Report {
     let mut alive: Vec<bool> = Vec::new();
     let mut pairs: Vec<Pair> = Vec::new();
     let mut pairs_above_bound = 0usize;
+    let mut level_max_cols = Vec::new();
     // `learned` is (solving_degree_max, max_cols_to_solution, steps_to_solution).
     let report = |basis: &[Poly],
                   alive: &[bool],
@@ -564,7 +568,8 @@ pub fn f4(input: &[Poly], n_vars: usize, p: u64, opts: &F4Options) -> F4Report {
                   mc,
                   to,
                   pab,
-                  learned: (u32, usize, usize)| {
+                  learned: (u32, usize, usize),
+                  levels: &[(u32, usize)]| {
         let b: Vec<Poly> = if inconsistent {
             vec![vec![(vec![0; n_vars], 1)]]
         } else {
@@ -586,6 +591,7 @@ pub fn f4(input: &[Poly], n_vars: usize, p: u64, opts: &F4Options) -> F4Report {
             steps,
             max_rows: mr,
             max_cols: mc,
+            level_max_cols: levels.to_vec(),
             ms: t0.elapsed().as_secs_f64() * 1e3,
             timed_out: to,
             pairs_above_bound: pab,
@@ -644,7 +650,7 @@ pub fn f4(input: &[Poly], n_vars: usize, p: u64, opts: &F4Options) -> F4Report {
             continue;
         }
         if total_degree(&f[0].0) == 0 {
-            return report(&basis, &alive, true, 0, 0, 0, 0, 0, false, 0, (0, 0, 0));
+            return report(&basis, &alive, true, 0, 0, 0, 0, 0, false, 0, (0, 0, 0), &level_max_cols);
         }
         add(
             f,
@@ -683,6 +689,7 @@ pub fn f4(input: &[Poly], n_vars: usize, p: u64, opts: &F4Options) -> F4Report {
                     true,
                     pairs_above_bound,
                     learned,
+                    &level_max_cols,
                 );
             }
         }
@@ -784,6 +791,7 @@ pub fn f4(input: &[Poly], n_vars: usize, p: u64, opts: &F4Options) -> F4Report {
         }
         max_rows = max_rows.max(sparse.len());
         max_cols = max_cols.max(n_cols);
+        level_max_cols.push((d, n_cols));
         steps += 1;
         // The reducer rows of symbolic preprocessing have distinct leading
         // columns, none of them an lcm: they are already an echelon form.
@@ -868,6 +876,7 @@ pub fn f4(input: &[Poly], n_vars: usize, p: u64, opts: &F4Options) -> F4Report {
                 true,
                 pairs_above_bound,
                 learned,
+                &level_max_cols,
             );
         };
         // new polynomials: rows whose pivot column is not an input leading monomial
@@ -895,6 +904,7 @@ pub fn f4(input: &[Poly], n_vars: usize, p: u64, opts: &F4Options) -> F4Report {
                     false,
                     pairs_above_bound,
                     (learned.0.max(d), max_cols, steps),
+                    &level_max_cols,
                 );
             }
             new_polys.push(poly);
@@ -946,6 +956,7 @@ pub fn f4(input: &[Poly], n_vars: usize, p: u64, opts: &F4Options) -> F4Report {
         steps,
         max_rows,
         max_cols,
+        level_max_cols,
         ms: t0.elapsed().as_secs_f64() * 1e3,
         timed_out: false,
         pairs_above_bound,
@@ -1434,6 +1445,8 @@ mod tests {
         assert_eq!(r.solving_degree_max, 8);
         assert!(r.max_cols_to_solution <= r.max_cols);
         assert!(r.steps_to_solution <= r.steps);
+        assert_eq!(r.max_cols, r.level_max_cols.iter().map(|(_, cols)| *cols).max().unwrap_or(0));
+        assert!(r.level_max_cols.iter().all(|(degree, _)| *degree > 0));
     }
 
     #[test]

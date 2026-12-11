@@ -225,6 +225,7 @@ pub mod nonanom_formal_log;
 pub mod orbit_homology;
 pub mod p256_attacks;
 pub mod p256_cuberoot_refutation_cone_ic;
+pub mod prime_field_relation_lane2;
 pub mod p256_isogeny_cover;
 pub mod p256_structural;
 pub mod pc_degree_avg;

@@ -2391,7 +2391,7 @@ impl Outcome {
             pairs_above_bound: r.report.pairs_above_bound,
             staircase_at_stop: r.report.staircase_at_stop,
             planted_ok: r.planted_ok,
-            extra: json!({"engine": "f4_fp"}),
+            extra: json!({"engine": "f4_fp", "level_max_cols": r.report.level_max_cols}),
         }
     }
 }
