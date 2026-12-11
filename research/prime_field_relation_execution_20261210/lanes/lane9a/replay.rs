@@ -293,12 +293,15 @@ fn select_primes(
             let x = biguint_mod(&point.coordinates[0], p)?;
             let y = biguint_mod(&point.coordinates[1], p)?;
             let z = biguint_mod(&point.coordinates[2], p)?;
-            if z != BigUint::one() {
+            if z == BigUint::zero() {
                 points_valid = false;
                 invalid_point_indices.push(point_index);
                 break;
             }
-            let affine = AffinePoint::Affine(x, y);
+            let modulus = BigUint::from(p);
+            let z_inverse = z.modpow(&BigUint::from(p - 2), &modulus);
+            let affine =
+                AffinePoint::Affine((x * &z_inverse) % &modulus, (y * &z_inverse) % &modulus);
             if !ec.is_on_curve(&affine) {
                 points_valid = false;
                 invalid_point_indices.push(point_index);
