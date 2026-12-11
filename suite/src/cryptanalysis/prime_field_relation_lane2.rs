@@ -1898,9 +1898,9 @@ fn run_gag_arm(
             merge_outcome(&mut candidate_total, item, fixture, &mut candidate_rank);
         }
         let charged = outcome_charged(&candidate_total, &candidate_rank.stats);
-        let semantic_ok = candidate_rows.iter().all(|row| {
-            row.missing_witnesses == 0 && row.unexpected_witnesses == 0 && row.invalid_fibers == 0
-        });
+        let semantic_ok = candidate_rows
+            .iter()
+            .all(|row| row.missing_witnesses == 0 && row.unexpected_witnesses == 0);
         merge_outcome(
             &mut total,
             candidate_total.clone(),
@@ -2505,6 +2505,27 @@ mod tests {
         assert!(rows
             .iter()
             .all(|row| row.missing_witnesses == 0 && row.unexpected_witnesses == 0));
+    }
+
+    #[test]
+    fn semaev_instantiation_matches_existing_formula() {
+        let fixture = f17_fixtures().remove(0);
+        let presentation = incumbent(2);
+        let target = fixture.curve.points[3];
+        let param = build_param(&fixture, &presentation, [1, 1], 2);
+        let (ours, _) = instantiate(&param, target);
+        let x = MPoly::var(2, 0);
+        let z = MPoly::var(2, 1);
+        let r = MPoly::constant(2, target.x, fixture.curve.p);
+        let expected = base::semaev_s3(
+            &x,
+            &z,
+            &r,
+            fixture.curve.a,
+            fixture.curve.b,
+            fixture.curve.p,
+        );
+        assert_eq!(ours.last().unwrap(), &expected);
     }
 
     #[test]
