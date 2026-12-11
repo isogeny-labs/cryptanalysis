@@ -27,7 +27,7 @@ use clap::{Args, Parser, Subcommand};
 use serde_json::{json, Value};
 
 use crate::cryptanalysis::curve_catalog::{self, CatalogCurve, Family};
-use crate::cryptanalysis::{ic_engine, xedni, xedni_lift, xedni_solver};
+use crate::cryptanalysis::{ic_engine, prime_split_graph, xedni, xedni_lift, xedni_solver};
 
 #[derive(Parser)]
 #[command(
@@ -74,6 +74,8 @@ enum Action {
     XedniRankControl(XedniRankControlArgs),
     /// Run the index-calculus pipeline on the curve (or a same-family analogue).
     Run(RunArgs),
+    /// Run the frozen two-summand split-graph shared-elimination discriminator.
+    SplitGraph(SplitGraphArgs),
     /// Solve a quadratic Boolean system with the FES kernel (CPU or GPU worker).
     Fes(FesArgs),
     /// Install `ca-icx` with `cargo install` from this source checkout.
@@ -115,6 +117,22 @@ struct UpdateArgs {
     /// Print the commands without running them.
     #[arg(long)]
     dry_run: bool,
+}
+
+#[derive(Args)]
+struct SplitGraphArgs {
+    /// Hydrated historical run directory (run-20261031T201044Z).
+    #[arg(long)]
+    run_root: PathBuf,
+    /// Frozen lane-1 protocol JSON.
+    #[arg(long)]
+    protocol: PathBuf,
+    /// Frozen seed/stream manifest JSON.
+    #[arg(long)]
+    seed_manifest: PathBuf,
+    /// Fresh raw JSON output; existing files are never overwritten.
+    #[arg(long)]
+    output: PathBuf,
 }
 
 #[derive(Args)]
@@ -998,6 +1016,12 @@ fn execute(cli: &Cli) -> Result<Value, String> {
         Some(Action::XedniRelations(a)) => xedni_relations_cmd(a),
         Some(Action::XedniRankControl(a)) => xedni_rank_control_cmd(a),
         Some(Action::Run(a)) => run_cmd(a, cli.json),
+        Some(Action::SplitGraph(a)) => prime_split_graph::run_from_paths(
+            a.run_root.clone(),
+            a.protocol.clone(),
+            a.seed_manifest.clone(),
+            a.output.clone(),
+        ),
         Some(Action::Fes(a)) => fes_cmd(a),
         Some(Action::Install(a)) => install_cmd(a),
         Some(Action::Update(a)) => update_cmd(a),

@@ -412,3 +412,15 @@ fn run_with_gray_code_fes_solver() {
     ]);
     assert_eq!(v["verified"], true, "FES-solved analogue did not verify");
 }
+
+#[test]
+fn split_graph_cli_exposes_frozen_input_contract() {
+    let help = icx().args(["split-graph", "--help"]).output().unwrap();
+    assert!(help.status.success());
+    let text = String::from_utf8_lossy(&help.stdout);
+    for flag in ["--run-root", "--protocol", "--seed-manifest", "--output"] {
+        assert!(text.contains(flag), "split-graph help lacks {flag}");
+    }
+    let missing = icx().arg("split-graph").output().unwrap();
+    assert!(!missing.status.success());
+}
