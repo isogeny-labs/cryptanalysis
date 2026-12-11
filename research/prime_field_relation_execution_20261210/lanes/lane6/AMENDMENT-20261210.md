@@ -28,4 +28,4 @@ The original manifest pins SHA-256 child-stream derivation. The copied arm code 
 
 ## Build-only feature reduction
 
-The crypto dependency is used with `default-features=false` to avoid unrelated AWS/Redis/native default components. `prime_radical_root` and `residual_walk` are unconditional modules in the pinned checkout. This changes neither the selected-section arithmetic nor the frozen inputs; dependency and binary hashes are retained in the run receipt.
+The crypto dependency is used with `default-features=false` to avoid unrelated AWS/Redis/native default components. `prime_radical_root` and `residual_walk` are unconditional modules in the pinned checkout. The first release attempt with thin LTO and one codegen unit was killed by SIGKILL after the development check passed; its log is retained in `evidence/build-release-sigkill.txt`. The release profile now uses Cargo's default parallel codegen without LTO and builds with `CARGO_BUILD_JOBS=1` to reduce peak memory. These build-only changes alter neither the selected-section arithmetic nor the frozen inputs; dependency and binary hashes are retained in the run receipt.
