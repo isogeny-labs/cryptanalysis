@@ -4,9 +4,10 @@ use cryptanalysis_suite::cryptanalysis::weak_curves::arith::{AffinePoint, Ec};
 use cryptanalysis_suite::cryptanalysis::xedni_lift::{PlaneCubicGroup, PlaneCubicPoint};
 use cryptanalysis_suite::cryptanalysis::xedni_solver::find_relations_modular_kernel_lll;
 use num_bigint::{BigInt, BigUint};
+use num_integer::Integer;
 use num_traits::{One, Zero};
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::json;
 use std::collections::HashSet;
 use std::error::Error;
 use std::fs;
@@ -405,7 +406,8 @@ fn run(input_path: &str, output_path: &str) -> Result<(), Box<dyn Error>> {
         "relations": relation_rows,
         "scope": "Supplied dependent global points; post-extraction public toy scalar certificates only. No arbitrary-target selector, natural-yield estimate, PCC claim, or speedup.",
     });
-    let bytes = serde_json::to_vec_pretty(&report)? + b"\n";
+    let mut bytes = serde_json::to_vec_pretty(&report)?;
+    bytes.push(b'\n');
     fs::write(output_path, bytes)?;
     if !valid {
         return Err("a frozen replay or negative control failed; inspect output".into());
