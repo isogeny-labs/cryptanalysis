@@ -7,10 +7,10 @@ cd "$LANE"
 "$ROOT/scripts/checkpoint.sh" gate
 export CARGO_TARGET_DIR=/tmp/opencode/lane6-target
 export CARGO_BUILD_JOBS=1
-BIN="$CARGO_TARGET_DIR/release/prime-field-relation-lane6"
+BIN="$CARGO_TARGET_DIR/debug/prime-field-relation-lane6"
 mkdir -p evidence
 python3 hardware_manifest.py
-cargo test --release --no-default-features 2>&1 | tee evidence/cargo-test.txt
+cargo test --no-default-features 2>&1 | tee evidence/cargo-test.txt
 /usr/bin/time -v -o evidence/small.time.txt "$BIN" evidence/small.json 2>&1 | tee evidence/small.stdout.txt
 set +e
 timeout 1700 bash -c '
