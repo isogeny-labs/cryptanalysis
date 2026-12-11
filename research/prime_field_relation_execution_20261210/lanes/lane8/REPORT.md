@@ -31,7 +31,7 @@ Source manifests are under `evidence/freeze/`; checkpoint snapshots are indexed 
 
 The original locked build failed before compilation because the checked-in lockfile disagreed with the manifests. The failure is preserved as R1. The frozen amendment regenerated only the disposable copy's lockfile offline; the original crates were not edited. This is an infrastructure repair, not an algorithm change.
 
-All artifacts were moved to the corrected execution root at local commit `a1a816548`; old search paths are not used or edited. The first F1 Lean build was terminated with exit 143 only to prevent its shell from recreating the old raw-output path. Its partial log is retained, and F1B resumes the same upstream checkout incrementally with logs under this corrected root. One checkpoint publication after `e18ff6442` failed on a GitHub HTTPS connection error; the local commit succeeded and the failure is recorded in `evidence/custody/checkpoints.json` pending the final retry.
+All artifacts were moved to the corrected execution root at local commit `a1a816548`; old search paths are not used or edited. The first F1 Lean build was terminated with exit 143 only to prevent its shell from recreating the old raw-output path. Its partial log is retained, and F1B resumes the same upstream checkout incrementally with logs under this corrected root. One checkpoint publication after `e18ff6442` failed on a GitHub HTTPS connection error; the local commit succeeded. After connectivity returned, the retry succeeded at `snapshots/20261211T193525Z-93d1380d884d/`; both failure and remedy are recorded in `evidence/custody/checkpoints.json`.
 
 ## 2. Formal proof map
 
