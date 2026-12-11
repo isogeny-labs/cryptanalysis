@@ -8,7 +8,7 @@
 
 There are two separate questions that should not be conflated.
 
-1. **A uniform coordinate-to-section construction exists.** For any short Weierstrass curve and two points with distinct abscissas, elementary coefficient interpolation produces one surface with two sections and exact specialization to the input curve and points. The construction is proved in `Construction.lean`.
+1. **A uniform coordinate-to-section construction exists.** For any short Weierstrass curve and two points with distinct abscissas, elementary coefficient interpolation produces one surface with two sections and exact specialization to the input curve and points. The construction is proved in `Construction.lean`. `[pcc:unverified]`
 2. **No scalar-recovery interface was established.** Bounded heights of those two input sections and a bounded ambient Mordell–Weil rank do not bound the coefficient vector of a target-bearing specialization kernel. The precise missing object is a coordinate-only, bounded-cost relation whose target column is outside the auxiliary column space. Both directions of that linear selector are proved in `Interface.lean`.
 
 Thus the lane closes with a **positive specialization construction but a negative/inconclusive scalar-readout outcome**, not with an algorithm or an impossibility theorem. The best internal candidate remains the Ulmer marked trace: it represents a target from coordinates, but its generic section identities do not read out the scalar. The next proof obligation is stated exactly in §7.
@@ -38,7 +38,7 @@ No randomized experiment, timing benchmark, paid cloud job, Sage job, or new num
 | Akshima et al., [ePrint 2026/3187](https://eprint.iacr.org/2026/3187), approved 9 Dec 2026 | Hashed factor bases and Boolean tensor networks; estimated crossover far beyond deployed curves | No elliptic-surface, generalized-Jacobian, or canonical-lift interface |
 | Galbraith–Smith, [math/0610073](https://arxiv.org/html/math/0610073v1), 2006, used as the extension-DLP reference | Prime-order extension DLP reduction and the generalized-Jacobian/Tate-pairing identification | Older than the review window; used to prevent a false novelty claim |
 
-No July–December 2026 primary source was found that supplies all five required items: coordinate-only sections, exact order-$r$ specialization, an independent target coefficient, bounded candidate lifts, and verified scalar recovery. This is a bounded literature result, not evidence of universal absence.
+No July–December 2026 primary source was found that supplies all five required items: coordinate-only sections, exact order-$r$ specialization, an independent target coefficient, bounded candidate lifts, and verified scalar recovery. This is a bounded literature result, not evidence of universal absence. `[pcc:unverified]`
 
 ## 3. Explicit coordinate-to-section family with exact specialization
 
@@ -82,7 +82,7 @@ On $E/\mathbb F_{43}:y^2=x^3+7$, take $G=(2,12)$ and $Q=(34,40)$. Then $c=4$ and
 
 These are the same transfer-family sections archived in the internal [NOTE](https://github.com/isogeny-labs/crypto/blob/d33e4fdc5a65ef81f94fcd8dca4a8664931109c6/research/elliptic_surface_relations_20261208/NOTE.md). Its exhaustive diagnostic reports seven $(u,n)$ hits for $1\le n\le8$ over six non-target fibres and no hit on the target fibre. The archived grading scalar $14$ remains evaluator-only and is not an input to the construction.
 
-The Lean checks prove the two general section identities, specialization at zero, and the three $\mathbb F_{43}$ coordinate/inverse checks. See `Construction.lean` and `construction-build.txt`.
+The Lean checks prove the two general section identities, specialization at zero, and the three $\mathbb F_{43}$ coordinate/inverse checks. See `Construction.lean` and `construction-build.txt`. `[pcc:unverified]`
 
 ### 3.3 Height, dimension and candidate-lift bounds
 
@@ -125,7 +125,7 @@ Here $L$ contains the auxiliary columns and $b$ is the target column. The scalar
 - If $Lx_0+k_0b=c$ and $Lx_1+k_1b=c$, subtraction gives $L(x_1-x_0)=(k_0-k_1)b$. If $k_0\ne k_1$, scaling by $(k_0-k_1)^{-1}$ puts $b$ in the range of $L$, a contradiction.
 - Conversely, if $b=Lv$, then $x_1=x_0-v$ and $k_1=k_0+1$ give a second solution, since $Lx_1+(k_0+1)b=Lx_0+k_0b=c$.
 
-`Interface.lean` proves both directions and the resulting iff statement:
+`Interface.lean` proves both directions and the resulting iff statement: `[pcc:unverified]`
 
 - `target_scalar_unique_of_not_mem_range`;
 - `target_scalar_add_one_solution_of_mem_range`;
@@ -157,7 +157,7 @@ The recent internal censuses are careful about populations:
 - degree three gives exact whole-fiber counts and leaves the selected section's split frequency open ([RESULTS](https://github.com/isogeny-labs/crypto/blob/048e72d1029e9e72df1a440a9fe8d907343ccc64/research/generalized_jacobian_degree_three_census_20261209/RESULTS.md));
 - the negation-invariant selected section has parity constraints, not a scalar selector ([SECTION_SYMMETRY](https://github.com/isogeny-labs/crypto/blob/048e72d1029e9e72df1a440a9fe8d907343ccc64/research/generalized_jacobian_degree_three_census_20261209/SECTION_SYMMETRY.md)).
 
-Galbraith–Smith prove the structural DLP reduction. For an explicit extension $0\to B\to C\to A\to0$, a prime-order subgroup either lies in $B$, reducing to the kernel DLP, or projects faithfully to $A$, reducing to the quotient DLP. Their Remark 3.4 identifies the generalized-Jacobian group law with Tate-pairing arithmetic and MOV/Frey–Rück ([Proposition 2.1 and Remark 3.4](https://arxiv.org/html/math/0610073v1)).
+Galbraith–Smith prove the structural DLP reduction. For an explicit extension $0\to B\to C\to A\to0$, a prime-order subgroup either lies in $B$, reducing to the kernel DLP, or projects faithfully to $A$, reducing to the quotient DLP. Their Remark 3.4 identifies the generalized-Jacobian group law with Tate-pairing arithmetic and MOV/Frey–Rück ([Proposition 2.1 and Remark 3.4](https://arxiv.org/html/math/0610073v1)). `[pcc:unverified]`
 
 **Assessment:** the censuses count smoothness; they do not select an independent relation. A multiplicative-kernel readout is a pairing/finite-field route, not a new scalar interface.
 
@@ -215,7 +215,7 @@ For the $p$-adic branch, the analogous obligation is a target-dependent non-tors
 
 ## 8. Negative and inconclusive results
 
-- No scalar-recovery algorithm was established for the explicit interpolation family; only its sections and specialization are proved.
+- No scalar-recovery algorithm was established for the explicit interpolation family; only its sections and specialization are proved. `[pcc:unverified]`
 - No bound on target-kernel coefficients or candidate relation count was obtained.
 - No new relation selector was found in certified NS/MW, generalized-Jacobian, or canonical-lift work.
 - Ulmer's coordinate-driven target representation remains without a generic scalar readout.
@@ -295,6 +295,6 @@ SHA-256 pins for the eight internal surface/Jacobian input files are recorded in
 
 ### Visuals and administrative record
 
-`mapping.svg` is the editable source diagram; `REPORT.pdf` combines this report and the diagram. No canonical graph source required correction: no verified finding or correction to an existing graph was produced, so prior graphs remain current. The new diagram distinguishes proved interpolation, cited results, and the open target-link obligation.
+`mapping.svg` is the editable source diagram; `REPORT.pdf` combines this report and the diagram. No canonical graph source required correction: no verified finding or correction to an existing graph was produced, so prior graphs remain current. The new diagram distinguishes proved interpolation, cited results, and the open target-link obligation. `[pcc:unverified]`
 
 The coordinator redirected this lane from stale T-171 scopes to T-173 and the execution-only artifact paths in this report. The new conflict check returned `allow`; two `coord_start_work(attach_to="T-173")` attempts failed with internal error 500, so no valid lease is claimed. No `docs/ACTIVE.md` edit, PR, ordinary branch push, or PCC claim was made.
