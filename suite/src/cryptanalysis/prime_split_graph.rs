@@ -15,6 +15,7 @@ use super::f4_fp::{
     addmod, eval, f4, invmod, mulmod, normalise, powmod, with_field_op_counting, F4Options,
     FieldOpCounts, Ordering, Poly,
 };
+use super::groebner_f4::cmp_monomial;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -306,6 +307,7 @@ fn rational_roots(coefficients: &[u64], p: u64) -> Result<Vec<u64>, String> {
 #[derive(Clone, Debug, Default, Serialize, PartialEq, Eq)]
 struct ExtractionStats {
     f4_runs: u64,
+    linear_eliminations: u64,
     univariate_splits: u64,
     max_rows: usize,
     max_cols: usize,
@@ -329,6 +331,69 @@ fn specialise(f: &Poly, variable: usize, value: u64, p: u64) -> Vec<(Vec<u32>, u
                 reduced,
                 mulmod(*coefficient, powmod(value, exponent as u64, p), p),
             )
+        })
+        .collect()
+}
+
+/// Find `x_i = Q(other variables)` in a basis, with a nonzero constant
+/// coefficient on the single linear `x_i` term and no other occurrence of `x_i`.
+/// This is exact triangular elimination, not a field-value assignment search.
+fn linear_elimination(basis: &[Poly], n_vars: usize, p: u64) -> Option<(usize, Poly)> {
+    for variable in 0..n_vars {
+        for polynomial in basis {
+            let mut coefficient = 0u64;
+            let mut rest = Vec::new();
+            let mut valid = true;
+            for (exponents, c) in polynomial {
+                if exponents[variable] == 0 {
+                    let mut reduced = exponents.clone();
+                    reduced.remove(variable);
+                    rest.push((reduced, *c));
+                } else if exponents[variable] == 1
+                    && exponents
+                        .iter()
+                        .enumerate()
+                        .all(|(j, exponent)| j == variable || *exponent == 0)
+                    && coefficient == 0
+                {
+                    coefficient = *c;
+                } else {
+                    valid = false;
+                    break;
+                }
+            }
+            if valid && coefficient != 0 {
+                let inverse = invmod(coefficient, p);
+                let quotient: Vec<(Vec<u32>, u64)> = rest
+                    .into_iter()
+                    .map(|(exponents, c)| (exponents, mulmod((p - c) % p, inverse, p)))
+                    .collect();
+                return Some((variable, canonical_unscaled(&quotient, p)));
+            }
+        }
+    }
+    None
+}
+
+fn substitute_linear(basis: &[Poly], variable: usize, quotient: &Poly, p: u64) -> Vec<Poly> {
+    basis
+        .iter()
+        .filter_map(|polynomial| {
+            let mut terms = Vec::new();
+            for (exponents, coefficient) in polynomial {
+                let power = exponents[variable];
+                let mut reduced = exponents.clone();
+                reduced.remove(variable);
+                // Keep the original coefficient: normalise is monic and would
+                // silently turn a standalone term into coefficient one.
+                let mut term = vec![(reduced, *coefficient)];
+                for _ in 0..power {
+                    term = multiply_poly_preserving_scale(&term, quotient, p);
+                }
+                terms.extend(term);
+            }
+            let reduced = normalise(&terms, p, Ordering::Grevlex);
+            (!reduced.is_empty()).then_some(reduced)
         })
         .collect()
 }
@@ -403,6 +468,24 @@ fn extract_recursive(
         computed = report.basis;
         &computed
     };
+
+    if let Some((variable, quotient)) = linear_elimination(basis, n_vars, p) {
+        stats.linear_eliminations += 1;
+        let reduced = substitute_linear(basis, variable, &quotient, p);
+        return match extract_recursive(&reduced, n_vars - 1, p, None, stats)? {
+            Extraction::Inconsistent => Ok(Extraction::Inconsistent),
+            Extraction::Undetermined(reason) => Ok(Extraction::Undetermined(reason)),
+            Extraction::Complete(children) => {
+                let mut solutions = BTreeSet::new();
+                for mut child in children {
+                    let value = eval(&quotient, &child, p);
+                    child.insert(variable, value);
+                    solutions.insert(child);
+                }
+                Ok(Extraction::Complete(solutions))
+            }
+        };
+    }
 
     let mut best: Option<(usize, Vec<u64>)> = None;
     for polynomial in basis {
@@ -652,6 +735,32 @@ fn multiply_poly(a: &Poly, b: &Poly, p: u64) -> Poly {
         }
     }
     normalise(&terms, p, Ordering::Grevlex)
+}
+
+fn canonical_unscaled(terms: &[(Vec<u32>, u64)], p: u64) -> Poly {
+    let mut map = BTreeMap::new();
+    for (exponents, coefficient) in terms {
+        let entry = map.entry(exponents.clone()).or_insert(0);
+        *entry = addmod(*entry, *coefficient, p);
+    }
+    let mut out: Poly = map.into_iter().filter(|(_, c)| *c != 0).collect();
+    out.sort_by(|(a, _), (b, _)| cmp_monomial(b, a, Ordering::Grevlex));
+    out
+}
+
+/// Multiplication for triangular substitution must preserve each term's scale.
+/// `multiply_poly` is intentionally monic for ideal generators; applying it
+/// directly to individual terms would destroy their relative coefficients.
+fn multiply_poly_preserving_scale(a: &Poly, b: &Poly, p: u64) -> Poly {
+    if a.is_empty() || b.is_empty() {
+        return vec![];
+    }
+    let scale = mulmod(a[0].1, b[0].1, p);
+    let mut out = multiply_poly(a, b, p);
+    for (_, coefficient) in &mut out {
+        *coefficient = mulmod(*coefficient, scale, p);
+    }
+    out
 }
 
 fn parse_saved_polynomials(system: &System) -> Result<Vec<Poly>, String> {
@@ -1043,6 +1152,7 @@ fn run_original(group: &TargetGroup) -> TargetArmRun {
         solve_ops.add_assign(&run.solve_ops);
         witness_ops.add_assign(&run.witness_ops);
         stats.f4_runs += run.extraction.f4_runs;
+        stats.linear_eliminations += run.extraction.linear_eliminations;
         stats.univariate_splits += run.extraction.univariate_splits;
         stats.max_rows = stats.max_rows.max(run.extraction.max_rows);
         stats.max_cols = stats.max_cols.max(run.extraction.max_cols);
@@ -1212,18 +1322,19 @@ fn rank_and_recover(
     let consistent = rows
         .iter()
         .all(|row| row[..columns].iter().any(|coefficient| *coefficient != 0) || row[columns] == 0);
-    let recovered_logs = (consistent && rank == columns).then(|| {
+    let recovered_logs: Option<BTreeMap<usize, u64>> = (consistent && rank == columns).then(|| {
         (0..columns)
             .map(|column| (column, rows[column][columns]))
             .collect()
     });
-    if consistent {
+    // A rank-deficient system has no recovered logarithm vector to check.
+    // Its witnesses were already group-replayed; never substitute unit
+    // coefficients as if they were recovered logarithms.
+    if let Some(logs) = &recovered_logs {
         for relation in relations {
             let mut lhs = 0;
             for (column, sign) in relation.terms {
-                let coefficient = recovered_logs
-                    .as_ref()
-                    .map_or(1, |logs: &BTreeMap<usize, u64>| logs[&column]);
+                let coefficient = logs[&column];
                 if sign == 1 {
                     lhs = field.add(lhs, coefficient);
                 } else {
@@ -1231,7 +1342,10 @@ fn rank_and_recover(
                 }
             }
             if lhs != target_logs[&relation.target] {
-                return Err("RREF recovery relation consistency failed".into());
+                return Err(format!(
+                    "RREF recovery relation consistency failed: relation {relation:?}, lhs {lhs}, rhs {}, rank {rank}, logs {recovered_logs:?}",
+                    target_logs[&relation.target]
+                ));
             }
         }
     }
@@ -2298,11 +2412,91 @@ mod tests {
                 (),
             )
         });
+        let (variable, quotient) = linear_elimination(&basis, 2, 17).unwrap();
+        assert_eq!(variable, 0);
+        assert_eq!(quotient, normalise(&[(vec![1], 1)], 17, Ordering::Grevlex));
+        let reduced = substitute_linear(&basis, variable, &quotient, 17);
+        assert_eq!(
+            reduced,
+            vec![normalise(
+                &[(vec![2], 1), (vec![0], 16)],
+                17,
+                Ordering::Grevlex,
+            )]
+        );
         let (extraction, _, _) = extract_saved_basis(&basis, 2, 17);
         assert_eq!(
             extraction,
             Extraction::Complete(BTreeSet::from([vec![1, 1], vec![16, 16]]))
         );
+    }
+
+    #[test]
+    fn linear_elimination_recovers_a_saved_drl_triangle_without_assignment_search() {
+        let p = 127;
+        let basis = vec![
+            normalise(
+                &[
+                    (vec![1, 0, 0], 1),
+                    (vec![0, 1, 0], 65),
+                    (vec![0, 0, 1], 107),
+                    (vec![0, 0, 0], 65),
+                ],
+                p,
+                Ordering::Grevlex,
+            ),
+            normalise(
+                &[
+                    (vec![0, 0, 2], 1),
+                    (vec![0, 1, 0], 64),
+                    (vec![0, 0, 1], 107),
+                    (vec![0, 0, 0], 125),
+                ],
+                p,
+                Ordering::Grevlex,
+            ),
+            normalise(
+                &[
+                    (vec![0, 1, 1], 1),
+                    (vec![0, 1, 0], 114),
+                    (vec![0, 0, 1], 76),
+                    (vec![0, 0, 0], 19),
+                ],
+                p,
+                Ordering::Grevlex,
+            ),
+            normalise(
+                &[
+                    (vec![0, 2, 0], 1),
+                    (vec![0, 1, 0], 17),
+                    (vec![0, 0, 1], 18),
+                    (vec![0, 0, 0], 89),
+                ],
+                p,
+                Ordering::Grevlex,
+            ),
+        ];
+        let mut expected = BTreeSet::new();
+        for z in 0..p {
+            for m in 0..p {
+                let x = (p - ((65 * z + 107 * m + 65) % p)) % p;
+                if basis.iter().all(|f| eval(f, &[x, z, m], p) == 0) {
+                    expected.insert(vec![x, z, m]);
+                }
+            }
+        }
+        let (variable, quotient) = linear_elimination(&basis, 3, p).unwrap();
+        assert_eq!(variable, 0);
+        let reduced = substitute_linear(&basis, variable, &quotient, p);
+        for root in &expected {
+            assert!(
+                reduced.iter().all(|f| eval(f, &root[1..], p) == 0),
+                "substitution lost root {root:?}; quotient {quotient:?}; reduced {reduced:?}"
+            );
+        }
+        let (extraction, stats, _) = extract_saved_basis(&basis, 3, p);
+        assert_eq!(extraction, Extraction::Complete(expected));
+        assert!(stats.linear_eliminations >= 1);
     }
 
     #[test]
@@ -2443,6 +2637,85 @@ mod tests {
             Some([10, 6])
         );
         assert_eq!(rhs(&mut field, 2, 2, 5), 1);
+    }
+
+    #[test]
+    fn rank_recovery_matches_public_generator_logs() {
+        let curve = CurveRecord {
+            p: 17,
+            a: 2,
+            b: 2,
+            group_order: Some(19),
+            generator: Some([5, 1]),
+        };
+        let base_points = vec![
+            [5, 1],
+            [5, 16],
+            [6, 3],
+            [6, 14],
+            [10, 6],
+            [10, 11],
+            [16, 4],
+            [16, 13],
+        ];
+        let mut relations = BTreeSet::new();
+        let mut targets = BTreeSet::new();
+        let mut field = CounterField::new(17);
+        for p in &base_points {
+            for q in &base_points {
+                if let Some(target) = point_add(&mut field, &curve, Some(*p), Some(*q)) {
+                    targets.insert(target);
+                    let system = System {
+                        id: "rank-fixture".into(),
+                        p: 17,
+                        variables: vec!["x".into(), "z".into(), "m".into()],
+                        polynomials: vec![],
+                        curve: curve.clone(),
+                        target,
+                        base_x: vec![5, 6, 10, 16],
+                        base_points: base_points.clone(),
+                        arm: "candidate-secant".into(),
+                        control_name: None,
+                        signs: Some([1, 1]),
+                        expected_roots: None,
+                        h_low_to_high: Some(vec![9, 9, 4]),
+                        target_index: Some(0),
+                    };
+                    let (numerator, denominator) = if p[0] == q[0] {
+                        let xx = field.mul(p[0], p[0]);
+                        let triple = field.mul(3, xx);
+                        (field.add(triple, 2), field.mul(2, p[1]))
+                    } else {
+                        (field.sub(q[1], p[1]), field.sub(q[0], p[0]))
+                    };
+                    let inverse = field.inv(denominator);
+                    let slope = field.mul(numerator, inverse);
+                    let relation = relation_from_secant_root(
+                        &mut field,
+                        &system,
+                        &[p[0], q[0], slope],
+                        Some([1, 1]),
+                    )
+                    .unwrap();
+                    relations.insert(relation);
+                }
+            }
+        }
+        let (target_logs, _) = evaluator_target_logs(&curve, &targets).unwrap();
+        let rank = rank_and_recover(&relations, 4, 19, &target_logs).unwrap();
+        assert_eq!(rank.rank, 4);
+        assert_eq!(
+            rank.recovered_logs,
+            Some(BTreeMap::from([(0, 1), (1, 2), (2, 3), (3, 13)]))
+        );
+        for target in targets {
+            let subset: BTreeSet<Relation> = relations
+                .iter()
+                .filter(|relation| relation.target == target)
+                .cloned()
+                .collect();
+            rank_and_recover(&subset, 4, 19, &target_logs).unwrap();
+        }
     }
 
     #[test]
