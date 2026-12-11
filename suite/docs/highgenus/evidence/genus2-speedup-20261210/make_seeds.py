@@ -23,7 +23,7 @@ def derive(stream: str, nbits: int, replicate: str) -> int:
 def main() -> None:
     cells = []
     seen = {}
-    for nbits in (18, 21, 24, 27):
+    for nbits in (16, 20, 24, 28):
         for ri in range(3):
             replicate = f"r{ri}"
             curve = derive("curve", nbits, replicate)
@@ -49,7 +49,7 @@ def main() -> None:
         "streams": ["curve", "run"],
         "stream_sharing": "curve and run seeds are shared by fold and no-fold; five timing repetitions intentionally reuse them",
         "prng": "Rust StdRng from the repository lockfile; Python hashlib SHA-256 for derivation only",
-        "requested_nbits": [18, 21, 24, 27],
+        "requested_nbits": [16, 20, 24, 28],
         "replicates": ["r0", "r1", "r2"],
         "timing_repetitions": 5,
         "cells": cells,
