@@ -35,6 +35,10 @@ def styles():
         pdfmetrics.registerFont(TTFont("LaneSans", regular))
         pdfmetrics.registerFont(TTFont("LaneSans-Bold", bold))
         pdfmetrics.registerFont(TTFont("LaneMono", mono))
+        pdfmetrics.registerFontFamily(
+            "LaneSans", normal="LaneSans", bold="LaneSans-Bold",
+            italic="LaneSans", boldItalic="LaneSans-Bold",
+        )
         base, heading, monospace = "LaneSans", "LaneSans-Bold", "LaneMono"
     else:
         base, heading, monospace = "Helvetica", "Helvetica-Bold", "Courier"
@@ -70,7 +74,7 @@ def styles():
 def inline(text):
     text = html.escape(text.strip())
     text = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", text)
-    text = re.sub(r"`([^`]+)`", r"<font name=\"LaneMono\">\1</font>", text)
+    text = re.sub(r"`([^`]+)`", r'<font name="LaneMono">\1</font>', text)
     return text
 
 
