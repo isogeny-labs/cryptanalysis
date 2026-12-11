@@ -1,0 +1,49 @@
+{
+  "schema": "pfrs-lane5-seed-manifest/v1",
+  "study_id": "PFRS-L5-PQND-v1",
+  "frozen_before_outcomes": true,
+  "master_seed_hex": "5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed",
+  "seed_width_bits": 256,
+  "seed_encoding": "32 bytes, hexadecimal shown big-endian as text; KDF consumes the raw bytes in displayed order",
+  "prng": {
+    "algorithm": "BLAKE3 XOF counter stream with rejection sampling",
+    "library": "Rust blake3 crate",
+    "version": "1.8.7",
+    "cargo_lock_sha256": "recorded in FREEZE.json before decoding",
+    "counter_encoding": "unsigned 64-bit little-endian, starting at zero",
+    "block_encoding": "ASCII domain PFRS-L5-PQND-v1/prng followed by NUL, 32-byte derived seed, then counter",
+    "integer_encoding": "each accepted 8-byte block is one unsigned 64-bit little-endian integer",
+    "uniform_below": "for n>0 reject x >= 2^64-(2^64 mod n), otherwise return x mod n; no modulo-biased draws",
+    "without_replacement": "Fisher-Yates from the same logical stream; physical worker count and scheduling never affect draws"
+  },
+  "child_kdf": {
+    "algorithm": "BLAKE3-256",
+    "encoding": "ASCII PFRS-L5-PQND-v1 followed by NUL, raw 32-byte master seed, then UTF-8 stream_id",
+    "stream_id_grammar": "cell=<cell_id>/replicate=<rNN>/target=<tNN>/arm=<jet|random>/phase=<base|support|fixture|random-base|decoder>/attempt=<decimal>",
+    "derived_seed_receipt": "derived_seeds.json; generated and hashed before any measured decode"
+  },
+  "pairing": {
+    "shared": ["cell_id", "replicate", "target", "p", "m", "k", "B", "planted_support", "normalized_planted_coefficients"],
+    "independent": ["jet base stream for r01-r07", "random-base stream", "decoder affine-permutation stream per arm"],
+    "repeatability": "r00 is the canonical ordered jet base; r00-r07 are distinct replicate stream IDs, not repeated-seed replicates"
+  },
+  "cells": [
+    {"cell_id":"k2B12","k":2,"m":3,"B":12},
+    {"cell_id":"k2B18","k":2,"m":3,"B":18},
+    {"cell_id":"k2B24","k":2,"m":3,"B":24},
+    {"cell_id":"k3B12","k":3,"m":4,"B":12},
+    {"cell_id":"k3B18","k":3,"m":4,"B":18},
+    {"cell_id":"k3B24","k":3,"m":4,"B":24},
+    {"cell_id":"k4B10","k":4,"m":5,"B":10},
+    {"cell_id":"k4B14","k":4,"m":5,"B":14},
+    {"cell_id":"k4B18","k":4,"m":5,"B":18}
+  ],
+  "replicate_ids": ["r00","r01","r02","r03","r04","r05","r06","r07"],
+  "target_ids": ["t00","t01","t02","t03"],
+  "arms": ["jet","random"],
+  "decoders": ["exhaustive","pqnd"],
+  "fixture_attempt_limit": 512,
+  "analysis_randomness": "none; summaries are exact per-case ratios, minimum, median and maximum",
+  "replay": "semantic and exact-count replay for one representative case per (k,arm,decoder), using the same derived seeds and frozen public fixtures",
+  "custody": "all data are public toy/synthetic; private fixture witnesses are evaluator-only inputs and are never passed to either decoder"
+}
