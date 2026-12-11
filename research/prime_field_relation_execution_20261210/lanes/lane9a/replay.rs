@@ -183,6 +183,7 @@ where
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn alias_system(
     ec: &Ec,
     geometric_points: &[AffinePoint],
