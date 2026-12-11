@@ -4,7 +4,7 @@
 
 ## Question and frozen scope
 
-The implementation in [prime_split_graph.rs](../../../../suite/src/cryptanalysis/prime_split_graph.rs) forms `(h-L)(-h-L) = -(h^2-L^2)` for each ordinate coordinate, solves one sign-blind system, and recovers signed witnesses from the secant line. It uses exact linear back-substitution, deterministic Cantor–Zassenhaus splitting, and an FGLM-style quotient multiplication projection when no univariate generator is present. There is no coordinate-cube or pair-table recovery path. Two summands only; higher arity and Boolean-offset successors remain out of scope.
+The implementation in [prime_split_graph.rs](../../../../suite/src/cryptanalysis/prime_split_graph.rs) forms `(h-L)(-h-L) = -(h^2-L^2)` for each ordinate coordinate, solves one sign-blind system, and recovers signed witnesses from the secant line. It uses exact linear back-substitution, deterministic Cantor–Zassenhaus splitting, and an FGLM-style quotient multiplication projection when no univariate generator is present. There is no coordinate-cube or pair-table recovery path. Two summands only; higher arity and Boolean-offset successors remain out of scope. `[pcc:unverified]`
 
 The [protocol](PROTOCOL.json), [seed manifest](SEEDS.json), [exact input pins](inputs.json), [pre-rerun amendment](AMENDMENT-20261211.md), [source lock](source-lock.json), and [hardware manifest](hardware.json) were committed before the accepted r3 run. The run used one CPU worker, no GPU, no paid cloud, and is **L0 non-isolated exact-count evidence**, not a timing result.
 
@@ -59,7 +59,7 @@ Graph construction and rejected proposals are included. Candidate graph attempts
 - **F101/d4:** shared is 8,017 operations above dense (1.002511×). The shared solve stage is 18,881 above dense; lower witness work offsets only part of it.
 - **F127/d5:** shared is 887,802 operations below dense (0.900998×), a scoped positive cell, but not enough for the frozen all-three rule.
 - The original four-branch candidate is cheaper than shared on every candidate cell, falsifying the prediction that one shared elimination would automatically cost less than four branches.
-- Nongraph shared arms beat their original four-branch controls on the three ladder cells, but none beats its same-base dense arm. The fixed toy nongraph control is also slightly worse than original (1.006993×).
+- Nongraph shared arms beat their original four-branch controls on the three ladder cells, but none beats its same-base dense arm. The fixed toy nongraph control is also slightly worse than original (1.006993×). `[pcc:unverified]`
 
 The scoped obstruction is the **degree- and quotient-expansion cost of sign-blind elimination**. Forming `h^2-L^2` doubles the ordinate-equivalent degree; the resulting F4/FGLM work and quotient projections grow enough to lose at F83 and F101. Candidate shared maximum matrix columns versus dense are 183 versus 55 at F83, 281 versus 95 at F101, and 810 versus 146 at F127. F127 shows that larger-degree amortization can reverse the sign, but these four finite toy cells do not establish a scaling law. Higher arity is not evaluated.
 
@@ -85,6 +85,6 @@ Primary files read: [SECANT_GRAPH.md](https://github.com/isogeny-labs/crypto/blo
 
 ## Exact next action
 
-Do **not** promote the shared arm to higher arity. Implement a two-summand control that shares only the common `g1,g2` normal forms and secant-line work across the four original sign branches **without forming the degree-doubling `h^2-L^2` products**, then rerun these same frozen cells under a new protocol/output/record. The discriminator is whether that degree-preserving sharing can stay below dense at F83 and F101 while retaining the F127 shared-arm gain. If no such sharing rule reduces the charged total, retain the quotient-expansion obstruction rather than claiming a general improvement.
+Do **not** promote the shared arm to higher arity. Implement a two-summand control that shares only the common `g1,g2` normal forms and secant-line work across the four original sign branches **without forming the degree-doubling `h^2-L^2` products**, then rerun these same frozen cells under a new protocol/output/record. The discriminator is whether that degree-preserving sharing can stay below dense at F83 and F101 while retaining the F127 shared-arm gain. If no such sharing rule reduces the charged total, retain the quotient-expansion obstruction rather than claiming a general improvement. `[pcc:unverified]`
 
 The editable [lane1.svg](lane1.svg) and combined [REPORT.pdf](REPORT.pdf) contain the same comparison and negative result. Canonical scoreboards, attack graphs and the lead atlas were not modified by this local lane commit.
