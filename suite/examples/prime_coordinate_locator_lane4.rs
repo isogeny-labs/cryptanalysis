@@ -810,11 +810,16 @@ fn file_sha256(path: &str) -> String {
 }
 
 fn arm_json(result: &ArmResult, curve: &Curve, q: &Pt, base_size: usize) -> Value {
+    let mut stream_hash = Sha256::new();
+    for digest in &result.digests {
+        stream_hash.update((digest.len() as u64).to_le_bytes());
+        stream_hash.update(digest.as_bytes());
+    }
     json!({
         "stats": result.stats,
         "found": result.found,
         "witness_counts": result.witness_counts,
-        "witness_digests": result.digests,
+        "witness_stream_sha256": hex::encode(stream_hash.finalize()),
         "analysis": analyze_batches(curve, q, base_size, &result.batches)
     })
 }
@@ -1131,7 +1136,7 @@ fn run_natural_cell(
 
 fn main() {
     let args: Vec<String> = env::args().collect();
-    let lane = "research/prime_field_relation_search_20261210/lanes/lane4";
+    let lane = "research/prime_field_relation_execution_20261210/lanes/lane4";
     let protocol = format!("{lane}/PROTOCOL.md");
     let inputs = format!("{lane}/INPUTS.json");
     let seeds = format!("{lane}/SEED_MANIFEST.json");
@@ -1218,8 +1223,8 @@ mod tests {
     #[test]
     fn s3_roots_match_both_group_signs() {
         let curve = public_curve();
-        let p = curve.lift_x(3).unwrap();
-        let q = curve.lift_x(5).unwrap();
+        let base = FactorBase::build(&curve, 2).points;
+        let (p, q) = (base[0], base[1]);
         let roots = s3_roots(&curve, p.x, q.x);
         assert!(roots.contains(&curve.add(&p, &q).x));
         assert!(roots.contains(&curve.sub(&p, &q).x));

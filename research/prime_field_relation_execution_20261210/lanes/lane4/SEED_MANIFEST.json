@@ -3,7 +3,7 @@
   "study_id": "prime-field-relation-lane-4-20261210",
   "master_seed_hex": "000000000000000000000000000000000000000000000000202612100004",
   "master_seed_bytes": 32,
-  "byte_order": "big-endian display; only the final eight bytes are nonzero and are interpreted as little-endian u64 0x202612100004 for stream derivation",
+  "byte_order": "big-endian display; only the final six bytes are nonzero and the final eight bytes are interpreted as u64 0x0000202612100004 for stream derivation",
   "prngs": {
     "curve_and_target": {
       "library": "rand 0.8.8 / rand_chacha 0.3.1 / rand_core 0.6.4 (suite Cargo.lock)",
@@ -21,8 +21,8 @@
     }
   },
   "child_stream_derivation": {
-    "function": "derived_seed = splitmix64_finalize(master_low64 XOR domain_tag XOR curve_seed XOR ((base_size as u64) << 32) XOR residual_count)",
-    "master_low64": "0x202612100004",
+    "function": "derived_seed = SplitMix64_next(state = master_low64 XOR domain_tag XOR curve_seed XOR ((base_size as u64) << 32) XOR residual_count), where SplitMix64_next first adds the gamma constant as defined below",
+    "master_low64": "0x0000202612100004",
     "domain_tags": {
       "natural_residual": "0x4c04000100000000",
       "special_collision": "0x4c04000200000000"

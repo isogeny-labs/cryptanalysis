@@ -1,0 +1,20 @@
+Command: cargo test --release --manifest-path suite/Cargo.toml --example prime_coordinate_locator_lane4
+Initial source commit: 698c619816d2afda0e8b37ac82084b389aa90cf4
+Result: 3 passed, 1 failed; clippy did not start because the test command exited 101.
+
+running 4 tests
+test tests::special_collision_formula_uses_coordinates_only_for_verification ... ok
+test tests::s3_roots_match_both_group_signs ... FAILED
+test tests::target_analysis_rejects_a_free_target_coordinate ... ok
+test tests::splitmix_vector ... ok
+
+failures:
+
+---- tests::s3_roots_match_both_group_signs stdout ----
+thread 'tests::s3_roots_match_both_group_signs' panicked at examples/prime_coordinate_locator_lane4.rs:1222:33:
+called `Option::unwrap()` on a `None` value
+
+Diagnosis: the test hard-coded x=5, which is not liftable on this public curve.
+Pre-experiment repair: select the first two points from the existing FactorBase::build
+instead of hard-coding coordinates. This was a test-fixture defect, not an
+algorithmic negative result. The failed record is retained deliberately.
