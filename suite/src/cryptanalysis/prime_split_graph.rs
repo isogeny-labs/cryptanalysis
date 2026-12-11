@@ -12,7 +12,7 @@
 //! is not suitable for wall-time benchmarks.
 
 use super::f4_fp::{
-    addmod, eval, f4, invmod, mulmod, normalise, powmod, with_field_op_counting, F4Options,
+    addmod, eval, f4, invmod, mulmod, normalise, powmod, reduce, with_field_op_counting, F4Options,
     FieldOpCounts, Ordering, Poly,
 };
 use super::groebner_f4::cmp_monomial;
@@ -309,6 +309,8 @@ struct ExtractionStats {
     f4_runs: u64,
     linear_eliminations: u64,
     univariate_splits: u64,
+    fglm_projections: u64,
+    max_quotient_dimension: usize,
     max_rows: usize,
     max_cols: usize,
     max_degree_reached: u32,
@@ -425,6 +427,159 @@ fn univariate_in(f: &Poly, n_vars: usize) -> Option<(usize, Vec<u64>)> {
     Some((variable, trim(coefficients)))
 }
 
+fn monomial_divides(a: &[u32], b: &[u32]) -> bool {
+    a.iter().zip(b).all(|(x, y)| x <= y)
+}
+
+/// Standard monomials of a zero-dimensional leading ideal, bounded to keep a
+/// malformed or positive-dimensional input from becoming an unbounded search.
+fn quotient_staircase(
+    basis: &[Poly],
+    n_vars: usize,
+    bound: usize,
+) -> Result<Vec<Vec<u32>>, String> {
+    let leading: Vec<&[u32]> = basis.iter().map(|f| f[0].0.as_slice()).collect();
+    let mut caps = vec![0u32; n_vars];
+    for (variable, cap) in caps.iter_mut().enumerate() {
+        *cap = leading
+            .iter()
+            .filter(|mono| {
+                mono.iter()
+                    .enumerate()
+                    .all(|(j, exponent)| j == variable || *exponent == 0)
+            })
+            .map(|mono| mono[variable])
+            .min()
+            .ok_or_else(|| {
+                "leading ideal has no pure power; quotient is not certified zero-dimensional"
+                    .to_string()
+            })?;
+    }
+    fn walk(
+        variable: usize,
+        monomial: &mut Vec<u32>,
+        caps: &[u32],
+        leading: &[&[u32]],
+        bound: usize,
+        out: &mut Vec<Vec<u32>>,
+    ) -> Result<(), String> {
+        if leading.iter().any(|lm| monomial_divides(lm, monomial)) {
+            return Ok(());
+        }
+        if variable == caps.len() {
+            out.push(monomial.clone());
+            if out.len() > bound {
+                return Err("FGLM quotient-dimension cap".into());
+            }
+            return Ok(());
+        }
+        for exponent in 0..caps[variable] {
+            monomial[variable] = exponent;
+            walk(variable + 1, monomial, caps, leading, bound, out)?;
+        }
+        monomial[variable] = 0;
+        Ok(())
+    }
+    let mut out = Vec::new();
+    walk(0, &mut vec![0; n_vars], &caps, &leading, bound, &mut out)?;
+    out.sort_by(|a, b| cmp_monomial(a, b, Ordering::Grevlex));
+    Ok(out)
+}
+
+fn multiplication_matrix(
+    basis: &[Poly],
+    standard: &[Vec<u32>],
+    variable: usize,
+    p: u64,
+) -> Result<Vec<Vec<u64>>, String> {
+    let columns: BTreeMap<Vec<u32>, usize> = standard
+        .iter()
+        .cloned()
+        .enumerate()
+        .map(|(i, monomial)| (monomial, i))
+        .collect();
+    let mut matrix = Vec::new();
+    for monomial in standard {
+        let mut product = monomial.clone();
+        product[variable] += 1;
+        let reduced = reduce(&vec![(product, 1)], basis, p, Ordering::Grevlex);
+        let mut row = vec![0; standard.len()];
+        for (exponents, coefficient) in reduced {
+            let column = columns.get(&exponents).ok_or_else(|| {
+                "multiplication reduction left a nonstandard monomial".to_string()
+            })?;
+            row[*column] = coefficient;
+        }
+        matrix.push(row);
+    }
+    Ok(matrix)
+}
+
+fn matrix_mul(a: &[Vec<u64>], b: &[Vec<u64>], p: u64) -> Vec<Vec<u64>> {
+    let n = a.len();
+    let mut out = vec![vec![0; n]; n];
+    for (i, row) in out.iter_mut().enumerate() {
+        for (k, aik) in a[i].iter().enumerate() {
+            if *aik == 0 {
+                continue;
+            }
+            for (j, bkj) in b[k].iter().enumerate() {
+                if *bkj != 0 {
+                    let product = mulmod(*aik, *bkj, p);
+                    row[j] = addmod(row[j], product, p);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Characteristic polynomial of multiplication by one coordinate on the
+/// quotient. Its rational roots are exactly the rational coordinate values;
+/// repeated projections do not require a separating linear form.
+fn fglm_projection_roots(
+    basis: &[Poly],
+    n_vars: usize,
+    p: u64,
+) -> Result<(Vec<u64>, usize), String> {
+    let standard = quotient_staircase(basis, n_vars, 256)?;
+    let dimension = standard.len();
+    if dimension == 0 {
+        return Ok((vec![], 0));
+    }
+    if dimension >= p as usize {
+        return Err("Faddeev-LeVerrier requires quotient dimension below the odd prime".into());
+    }
+    let multiplication = multiplication_matrix(basis, &standard, 0, p)?;
+    let mut a = vec![vec![0; dimension]; dimension];
+    let mut coefficients = vec![1u64]; // c_0 in descending-degree order
+    for k in 1..=dimension {
+        let mut next = matrix_mul(&multiplication, &a, p);
+        for i in 0..dimension {
+            next[i][i] = addmod(next[i][i], coefficients[k - 1], p);
+        }
+        a = next;
+        let product = matrix_mul(&multiplication, &a, p);
+        let mut trace = 0u64;
+        for i in 0..dimension {
+            trace = addmod(trace, product[i][i], p);
+        }
+        let inverse = invmod(k as u64, p);
+        coefficients.push(mulmod((p - trace) % p, inverse, p));
+    }
+    // Cayley-Hamilton is checked explicitly, so a recurrence implementation
+    // error cannot silently become a root-discovery claim.
+    let mut residual = matrix_mul(&multiplication, &a, p);
+    for i in 0..dimension {
+        residual[i][i] = addmod(residual[i][i], coefficients[dimension], p);
+    }
+    if residual.iter().flatten().any(|entry| *entry != 0) {
+        return Err("FGLM characteristic-polynomial annihilation check failed".into());
+    }
+    coefficients.reverse(); // ascending coefficients for rational_roots
+    Ok((rational_roots(&coefficients, p)?, dimension))
+}
+
 fn extract_recursive(
     input: &[Poly],
     n_vars: usize,
@@ -500,9 +655,24 @@ fn extract_recursive(
             }
         }
     }
+    let best = match best {
+        Some(best) => Some(best),
+        None => match fglm_projection_roots(basis, n_vars, p) {
+            Ok((values, dimension)) => {
+                stats.fglm_projections += 1;
+                stats.max_quotient_dimension = stats.max_quotient_dimension.max(dimension);
+                Some((0, values))
+            }
+            Err(error) => {
+                return Ok(Extraction::Undetermined(format!(
+                    "no univariate element and exact FGLM projection failed: {error}"
+                )))
+            }
+        },
+    };
     let Some((variable, values)) = best else {
         return Ok(Extraction::Undetermined(
-            "complete basis has no univariate element; coordinate fallback is forbidden".into(),
+            "no exact triangular or FGLM projection".into(),
         ));
     };
     if values.is_empty() {
@@ -1019,8 +1189,13 @@ fn relations_for_roots(
                 return Err("dense root has no secant slope square root".into());
             };
             let mut found = Vec::new();
-            for m in [slope, (system.p - slope) % system.p] {
-                let candidate = [x, z, m];
+            let slopes: &[u64] = if slope == 0 {
+                &[slope]
+            } else {
+                &[slope, (system.p - slope) % system.p]
+            };
+            for m in slopes {
+                let candidate = [x, z, *m];
                 if let Ok(relation) =
                     relation_from_secant_root(&mut field, system, &candidate, branch)
                 {
@@ -1154,6 +1329,10 @@ fn run_original(group: &TargetGroup) -> TargetArmRun {
         stats.f4_runs += run.extraction.f4_runs;
         stats.linear_eliminations += run.extraction.linear_eliminations;
         stats.univariate_splits += run.extraction.univariate_splits;
+        stats.fglm_projections += run.extraction.fglm_projections;
+        stats.max_quotient_dimension = stats
+            .max_quotient_dimension
+            .max(run.extraction.max_quotient_dimension);
         stats.max_rows = stats.max_rows.max(run.extraction.max_rows);
         stats.max_cols = stats.max_cols.max(run.extraction.max_cols);
         stats.max_degree_reached = stats
@@ -1723,7 +1902,7 @@ fn group_targets(systems: Vec<ExpectedSystem>) -> Result<Vec<TargetGroup>, Strin
     }
     let mut out = Vec::new();
     for ((geometry, target), group) in groups {
-        let dense = group
+        let mut dense = group
             .dense
             .ok_or_else(|| "target group lacks dense arm".to_string())?;
         let branches: [ExpectedSystem; 4] = SIGN_BRANCHES
@@ -1738,6 +1917,9 @@ fn group_targets(systems: Vec<ExpectedSystem>) -> Result<Vec<TargetGroup>, Strin
             .collect::<Result<Vec<_>, _>>()?
             .try_into()
             .map_err(|_| "internal four-branch conversion failed".to_string())?;
+        if dense.system.h_low_to_high.is_none() {
+            dense.system.h_low_to_high = branches[0].system.h_low_to_high.clone();
+        }
         let target_index = if dense.system.target_index.is_some() {
             group.target_index
         } else {
@@ -2497,6 +2679,17 @@ mod tests {
         let (extraction, stats, _) = extract_saved_basis(&basis, 3, p);
         assert_eq!(extraction, Extraction::Complete(expected));
         assert!(stats.linear_eliminations >= 1);
+    }
+
+    #[test]
+    fn fglm_projection_handles_repeated_coordinate_values() {
+        let basis = vec![
+            normalise(&[(vec![2, 0], 1), (vec![0, 0], 16)], 17, Ordering::Grevlex),
+            normalise(&[(vec![0, 2], 1), (vec![0, 0], 16)], 17, Ordering::Grevlex),
+        ];
+        let (roots, dimension) = fglm_projection_roots(&basis, 2, 17).unwrap();
+        assert_eq!(dimension, 4);
+        assert_eq!(roots, vec![1, 16]);
     }
 
     #[test]

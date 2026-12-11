@@ -75,7 +75,8 @@
     "solver": "existing suite degree-bounded F4 over F_p, DRL order x,z[,m], with no early staircase stop",
     "maximum_pair_degree": 32,
     "root_extraction": "recursive triangular specialization; every univariate polynomial is split by gcd with X^p-X and deterministic Cantor-Zassenhaus gcd splitting, never by scanning field elements or coordinate tuples",
-    "missing_univariate": "undetermined, never a coordinate-enumeration fallback",
+    "missing_univariate": "use exact quotient-staircase FGLM projection; if its certified prerequisites fail, return undetermined and never use a coordinate-enumeration fallback",
+    "fglm_projection": "standard-monomial cap 256; multiplication by x on the quotient; Faddeev-LeVerrier characteristic polynomial with explicit annihilation check; repeated coordinate projections are allowed and each rational root is specialized triangularly",
     "cantor_zassenhaus_shifts": "integers 1 through 4096 in that order; exhaustion is undetermined rather than a nonexistence proof",
     "root_verification": "evaluate every original generator at every returned root and require equality with the saved historical root set or the union of saved branch sets",
     "witness_recovery": "for secant roots use y=m(x-r)-s; for dense roots try only the at-most-two square roots of x+z+r and accept line signs belonging to the supplied base; no pair table or quadratic assignment search",
@@ -142,10 +143,10 @@
     "outer_timeout_seconds": 3600,
     "memory_limit_bytes": 4294967296,
     "benchmark_record": "one bench.record/v1 with raw output, hardware manifest, exact command, source revision, and L0/non-isolated diagnostic label",
-    "output": "research/prime_field_relation_execution_20261210/lanes/lane1/lane1-results-r2.json",
+    "output": "research/prime_field_relation_execution_20261210/lanes/lane1/lane1-results-r3.json",
     "failure_retention": "any undetermined, mismatch, timeout, or unattempted case is retained in raw output and the report"
   },
-  "planned_command": "python3 tools/benchrec.py run <RECORD> -- timeout --signal=TERM --kill-after=5s 3600s bash -c 'ulimit -v 4194304; exec env RAYON_NUM_THREADS=1 OMP_NUM_THREADS=1 suite/target/release/ca-icx split-graph --run-root /tmp/opencode/prime-field-lane1/runs/run-20261031T201044Z --protocol research/prime_field_relation_execution_20261210/lanes/lane1/PROTOCOL.json --seed-manifest research/prime_field_relation_execution_20261210/lanes/lane1/SEEDS.json --output research/prime_field_relation_execution_20261210/lanes/lane1/lane1-results-r2.json'",
+  "planned_command": "python3 tools/benchrec.py run <RECORD> -- timeout --signal=TERM --kill-after=5s 3600s bash -c 'ulimit -v 4194304; exec env RAYON_NUM_THREADS=1 OMP_NUM_THREADS=1 suite/target/release/ca-icx split-graph --run-root /tmp/opencode/prime-field-lane1/runs/run-20261031T201044Z --protocol research/prime_field_relation_execution_20261210/lanes/lane1/PROTOCOL.json --seed-manifest research/prime_field_relation_execution_20261210/lanes/lane1/SEEDS.json --output research/prime_field_relation_execution_20261210/lanes/lane1/lane1-results-r3.json'",
   "amendments": [
     "research/prime_field_relation_execution_20261210/lanes/lane1/AMENDMENT-20261211.md"
   ],

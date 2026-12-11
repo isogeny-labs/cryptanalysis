@@ -46,7 +46,7 @@ def main() -> None:
     source = Path(sys.argv[1]).resolve()
     summary_path = Path(sys.argv[2]).resolve()
     lane = summary_path.parent
-    directory = lane / "evidence"
+    directory = lane / f"{summary_path.stem}-evidence"
     directory.mkdir(exist_ok=True)
     source_bytes = source.read_bytes()
     data = json.loads(source_bytes)
@@ -99,6 +99,16 @@ def main() -> None:
         "historical_extraction_caps": data["historical_extraction_caps"],
     }
     shards.append(write_shard(directory, "historical-caps", cap_value, {"historical_cap_count": 26}))
+    aggregate_value = {
+        "schema": "lane1.split-graph-aggregate-shard/v1",
+        "source_receipt_sha256": sha(source_bytes),
+        "cells": [
+            {key: value for key, value in cell.items() if key != "target_runs"}
+            for cell in data["cells"]
+        ],
+        "historical_cap_statuses": data["historical_extraction_caps"],
+    }
+    shards.append(write_shard(directory, "aggregate-arms", aggregate_value, {"kind": "aggregate_arms_and_cap_details"}))
     summary = {
         "schema": "lane1.split-graph-evidence-index/v1",
         "source_receipt_sha256": sha(source_bytes),
@@ -112,11 +122,15 @@ def main() -> None:
         "pair_table_recovery": data["pair_table_recovery"],
         "summary": data["summary"],
         "cells": [
-            {key: value for key, value in cell.items() if key != "target_runs"}
+            {
+                key: value
+                for key, value in cell.items()
+                if key in {"cell", "role", "target_count", "setup_evidence", "comparisons"}
+            }
             for cell in data["cells"]
         ],
         "historical_cap_statuses": [
-            {key: cap[key] for key in ["cell", "id", "arm", "control_name", "historical_status", "lane1_status", "error"]}
+            {key: cap[key] for key in ["cell", "id", "lane1_status"]}
             for cap in data["historical_extraction_caps"]
         ],
         "shards": shards,
