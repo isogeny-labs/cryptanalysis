@@ -81,8 +81,7 @@ asymptotic separation. `[pcc:unverified]`
 ### Negative and inconclusive rows
 
 Three of the 576 individual targets have PQND/exhaustive `A >= 1`; 573 are below
-1. They are retained in `results.json` and shown here rather than hidden by the
-favorable pooled gate. `[pcc:unverified]`
+1. They are retained in the producer-commit raw results and `ARTIFACTS.json`, and shown here rather than hidden by the favorable pooled gate. `[pcc:unverified]`
 
 | Case / target | Arm | Exhaustive A | PQND A | Ratio | PQND information sets |
 |---|---|---:|---:|---:|---:|
@@ -131,8 +130,8 @@ coefficient rows are reduced modulo `p`. `[pcc:unverified]`
 - All 144 four-target relation sets have rank four, exactly matching both the
   planted and exhaustive-recovered rank. No rank loss or rank gain occurred.
 - All 12 representative replays (one per `k`, arm, and decoder) reproduce the
-  exact mathematical output and operation counts. A second full run produced a
-  byte-identical `results.json`; this is repeatability, not an independent
+  exact mathematical output and operation counts. A second full run produced
+  byte-identical raw results; this is repeatability, not an independent
   replicate or independent verification.
 
 The witness and rank predictions P1/P4 therefore hold on the complete frozen
@@ -186,7 +185,7 @@ decoding is generically solved or generically impossible. `[pcc:unverified]`
 |---|---|---|
 | Quotient dependency lifts to `span{w}` with target coefficient `(sum c_i v_i j)/(w j)`; requires `w j != 0` and keeps the pivot case explicit | `Lane5PQND.quotient_dependency_lifts` in `lean/PQND.lean` | Built with `lake env lean`; axioms `[propext, Classical.choice, Quot.sound]`; see `lean/RECEIPT.txt` |
 | Affine schedule coverage, higher-nullity completeness, and the full minimum-weight decoder theorem | Not formalized | Rust unit controls and frozen panel only; no full-completeness theorem claimed |
-| Operation ratios, group decomposition witnesses, and relation ranks | Not mathematical theorems in this lane | Raw `results.json` and evaluator checks only |
+| Operation ratios, group decomposition witnesses, and relation ranks | Not mathematical theorems in this lane | Producer-commit raw results and evaluator checks only |
 
 The readable lift argument is: for every nonpivot coordinate `l`, the projected
 null equation gives `sum c_i v_i l = (w_l/w_j) sum c_i v_i j`. At `l=j`, the same
@@ -255,6 +254,10 @@ remaining exact-gate errors are pre-existing and out of scope.
 From the worktree, with the frozen files unchanged:
 
 ```sh
+# Restore the large raw inputs from the producer commit; they are not in the final tree.
+git show 59f8631b602e532eb79caf5d1dc645e6986c677b:research/prime_field_relation_execution_20261210/lanes/lane5/fixtures_private.json > research/prime_field_relation_execution_20261210/lanes/lane5/fixtures_private.json
+git show 59f8631b602e532eb79caf5d1dc645e6986c677b:research/prime_field_relation_execution_20261210/lanes/lane5/results.json > research/prime_field_relation_execution_20261210/lanes/lane5/results.json
+
 cd suite
 cargo test --release --lib frobenius_stickelberger_decoder
 cargo run --release --bin lane5_fs_decoder -- run \
@@ -276,7 +279,7 @@ PY
 python3 research/prime_field_relation_execution_20261210/lanes/lane5/make_visuals.py
 ```
 
-The replay output is deliberately separate from the frozen `results.json`.
+The replay output is deliberately separate from the producer-commit `results.json` restored above.
 The source-content hash gate allows the final packaging commit while refusing
 any actual source or input change. Only the `source_commit` metadata field is
 excluded from the post-packaging comparison; every case, cost, rank, summary,

@@ -3,7 +3,7 @@
 Frozen before fixture generation or decoder outcomes: 2026-12-10.
 Study ID: `PFRS-L5-PQND-v1`. Parent commit: `0ec8a6ce0578426ecbdac91cdeababeeb54aaec1`.
 All inputs are public toy/synthetic instances. No PCC claim, benchmark-record claim,
-wall-time speedup, or production target is in scope.
+wall-time speedup, or production target is in scope. `[pcc:unverified]`
 
 ## Question and decoder construction
 
@@ -110,7 +110,7 @@ and the source revision are frozen before the measured decoding command.
 - **Exhaustive reference:** for every target, scan every support of weights
   `1,...,k`; at weight `k`, scan the full set even after finding a witness.
   Return the unique admitted witness. This charges the complete prescribed-
-  element search, not a lucky early stop.
+  element search, not a lucky early stop. `[pcc:unverified]`
 - **PQND:** identical lower-weight scans, followed by the affine information-set
   permutation and any degenerate-set resolution. Include final witness checks.
 - Primary cost is exact field work `A = additions + multiplications +
@@ -202,7 +202,7 @@ in the report.
   earlier desk work predicted enumeration-level cost for elliptic-code ISD but
   had no costed test. PQND is a distinct target-contracted `(k+1)`-set
   construction; a constant-factor gain would refine, not contradict, that
-  enumeration-level prediction and is not an asymptotic improvement.
+  enumeration-level prediction and is not an asymptotic improvement. `[pcc:unverified]`
 - research-kb catalog revision `d47bbc4827ae4884b5df841f6110b2f2` was queried
   with positive and negative forms. It predates the December lab files and gave
   no existing pinned quotient decoder; absence from the index is not evidence of

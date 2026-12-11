@@ -149,9 +149,13 @@ def build_pdf(data: dict) -> None:
         story.append(Preformatted("\n".join(code_lines), styles["LaneCode"]))
 
     png = Path("/tmp/opencode/lane5-visual.png")
+    jpg = Path("/tmp/opencode/lane5-visual.jpg")
     png.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["rsvg-convert", "-w", "1400", "-h", "1240", "-o", str(png), str(SVG)], check=True)
-    story.extend([PageBreak(), Paragraph("Lane 5 mechanism and counted-cost visual", styles["LaneTitle"]), Image(str(png), width=7.5 * inch, height=6.64 * inch)])
+    subprocess.run(["rsvg-convert", "-w", "800", "-h", "708", "-o", str(png), str(SVG)], check=True)
+    from PIL import Image as PILImage
+    with PILImage.open(png) as source:
+        source.convert("RGB").save(jpg, format="JPEG", quality=35, optimize=True, progressive=False)
+    story.extend([PageBreak(), Paragraph("Lane 5 mechanism and counted-cost visual", styles["LaneTitle"]), Image(str(jpg), width=7.5 * inch, height=6.64 * inch)])
     story.append(Spacer(1, 10))
     story.append(Paragraph(f"Jet/random summaries: {len(data['summaries'])}; cases: {len(data['cases'])}; exact-count replays: {len(data['replays'])}. Producer-run evidence [pcc:unverified].", styles["LaneBody"]))
 
