@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="920" viewBox="0 0 1400 920" role="img" aria-labelledby="title desc">
+  <title id="title">Lane 9b coordinate-to-section construction and missing scalar interface</title>
+  <desc id="desc">Proved interpolation and specialization lead to two sections. Certified lattices, generalized Jacobians, and p-adic lifts do not supply the required independent target column. The next obligation is a bounded target-link relation.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#334155"/></marker>
+    <marker id="arrowAmber" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#b45309"/></marker>
+    <style>
+      .title { font: 700 26px sans-serif; fill: #0f172a; }
+      .subtitle { font: 15px sans-serif; fill: #475569; }
+      .head { font: 700 17px sans-serif; fill: #0f172a; }
+      .body { font: 14px sans-serif; fill: #1e293b; }
+      .small { font: 12px sans-serif; fill: #334155; }
+      .tiny { font: 11px sans-serif; fill: #475569; }
+      .box { rx: 14; ry: 14; stroke-width: 2; }
+      .proved { fill: #dcfce7; stroke: #15803d; }
+      .cited { fill: #dbeafe; stroke: #1d4ed8; }
+      .open { fill: #fef3c7; stroke: #b45309; }
+      .negative { fill: #fee2e2; stroke: #b91c1c; }
+      .neutral { fill: #f1f5f9; stroke: #64748b; }
+      .arrow { fill: none; stroke: #334155; stroke-width: 2; marker-end: url(#arrow); }
+      .openArrow { fill: none; stroke: #b45309; stroke-width: 2.5; stroke-dasharray: 8 5; marker-end: url(#arrowAmber); }
+    </style>
+  </defs>
+
+  <text x="700" y="42" text-anchor="middle" class="title">Lane 9b: sections are explicit; the scalar target link is still missing</text>
+  <text x="700" y="70" text-anchor="middle" class="subtitle">Green = proved here · Blue = cited external/internal result · Amber = open obligation · Red = negative/inconclusive outcome</text>
+
+  <!-- Main proved chain -->
+  <rect x="35" y="110" width="270" height="150" class="box neutral"/>
+  <text x="170" y="140" text-anchor="middle" class="head">Public coordinates only</text>
+  <text x="55" y="170" class="body">E: y² = x³ + ax + b</text>
+  <text x="55" y="195" class="body">G = (x₁,y₁), Q = (x₂,y₂)</text>
+  <text x="55" y="220" class="body">order-r subgroup; x₁ ≠ x₂</text>
+  <text x="55" y="245" class="small">No scalar or endomorphism input</text>
+
+  <rect x="365" y="110" width="310" height="150" class="box proved"/>
+  <text x="520" y="140" text-anchor="middle" class="head">Interpolation — proved</text>
+  <text x="385" y="170" class="body">c = (x₁−x₂)⁻¹, f = u(u+2y₁)</text>
+  <text x="385" y="195" class="body">A(u) = a + cf</text>
+  <text x="385" y="220" class="body">B(u) = b − x₂cf</text>
+  <text x="385" y="245" class="small">Construction.lean: exact ring identities</text>
+
+  <rect x="735" y="110" width="300" height="150" class="box proved"/>
+  <text x="885" y="140" text-anchor="middle" class="head">Two sections — proved</text>
+  <text x="755" y="170" class="body">S(u) = (x₁, y₁+u)</text>
+  <text x="755" y="195" class="body">T(u) = (x₂, y₂)</text>
+  <text x="755" y="220" class="body">u=0 ↦ (E,G,Q) exactly</text>
+  <text x="755" y="245" class="small">One pair; integral sections</text>
+
+  <rect x="1095" y="110" width="270" height="150" class="box open"/>
+  <text x="1230" y="140" text-anchor="middle" class="head">Target link — open</text>
+  <text x="1115" y="170" class="body">[m]S + [n]T = O</text>
+  <text x="1115" y="195" class="body">with n ≢ 0 (mod r)</text>
+  <text x="1115" y="220" class="body">bounded m,n and cost</text>
+  <text x="1115" y="245" class="small">Not supplied by interpolation</text>
+
+  <path d="M305 185 H365" class="arrow"/>
+  <path d="M675 185 H735" class="arrow"/>
+  <path d="M1035 185 H1095" class="openArrow"/>
+
+  <!-- Bounds -->
+  <rect x="365" y="305" width="310" height="110" class="box cited"/>
+  <text x="520" y="335" text-anchor="middle" class="head">Ambient bounds are not enough</text>
+  <text x="385" y="363" class="body">Shioda height(S), height(T) ≤ 2</text>
+  <text x="385" y="388" class="body">rational-surface MW rank ≤ 8</text>
+  <text x="385" y="408" class="small">Kernel coefficients remain unbounded</text>
+  <path d="M885 260 V320 H675" class="arrow"/>
+
+  <!-- Scalar criterion -->
+  <rect x="735" y="305" width="300" height="110" class="box proved"/>
+  <text x="885" y="335" text-anchor="middle" class="head">Exact selector — proved</text>
+  <text x="755" y="363" class="body">Lx + kb = c is consistent</text>
+  <text x="755" y="388" class="body">k unique ⇔ b ∉ range(L)</text>
+  <text x="755" y="408" class="small">Interface.lean: both directions</text>
+  <path d="M1230 260 V360 H1035" class="openArrow"/>
+
+  <rect x="1095" y="305" width="270" height="110" class="box negative"/>
+  <text x="1230" y="335" text-anchor="middle" class="head">Scalar outcome</text>
+  <text x="1115" y="363" class="body">No algorithmic recovery</text>
+  <text x="1115" y="388" class="body">No impossibility theorem</text>
+  <text x="1115" y="408" class="small">Target-link certificate required</text>
+
+  <!-- Candidate interfaces -->
+  <rect x="35" y="475" width="300" height="170" class="box cited"/>
+  <text x="185" y="505" text-anchor="middle" class="head">Certified NS / MW lattices</text>
+  <text x="55" y="535" class="body">DJPT: NS = V⊥ ∩ H²</text>
+  <text x="55" y="560" class="body">Elkies: explicit rank-17 K3</text>
+  <text x="55" y="585" class="body">Bao: special-family generators</text>
+  <text x="55" y="615" class="small">Certify ambient L, not target b</text>
+  <text x="55" y="635" class="tiny">arXiv:2611.41585 · 2608.25406 · 2609.16349</text>
+
+  <rect x="385" y="475" width="300" height="170" class="box cited"/>
+  <text x="535" y="505" text-anchor="middle" class="head">Generalized Jacobians</text>
+  <text x="405" y="535" class="body">Degree 2/3: splitting counts</text>
+  <text x="405" y="560" class="body">Prime-order DLP:</text>
+  <text x="405" y="585" class="body">quotient E or linear kernel</text>
+  <text x="405" y="615" class="small">Torus ⇒ MOV/Frey–Rück + FF DLP</text>
+  <text x="405" y="635" class="tiny">Galbraith–Smith Prop 2.1, Rem 3.4</text>
+
+  <rect x="735" y="475" width="300" height="170" class="box cited"/>
+  <text x="885" y="505" text-anchor="middle" class="head">Ulmer marked trace</text>
+  <text x="755" y="535" class="body">Coordinate target representation</text>
+  <text x="755" y="560" class="body">Generic section identities:</text>
+  <text x="755" y="585" class="body">no scalar readout</text>
+  <text x="755" y="615" class="small">r | p²+1 ⇒ embedding degree 4</text>
+  <text x="755" y="635" class="tiny">Reference: μ_r ⊂ F_{p⁴}× DLP</text>
+
+  <rect x="1095" y="475" width="270" height="170" class="box cited"/>
+  <text x="1230" y="505" text-anchor="middle" class="head">Canonical / p-adic lift</text>
+  <text x="1115" y="535" class="body">Curve lifts canonically</text>
+  <text x="1115" y="560" class="body">Arbitrary point: no</text>
+  <text x="1115" y="585" class="body">Torsion lift: height zero</text>
+  <text x="1115" y="615" class="small">Need compact defect decoder</text>
+  <text x="1115" y="635" class="tiny">canonical_lift.rs · atlas proposal</text>
+
+  <path d="M335 560 H385" class="arrow"/>
+  <path d="M685 560 H735" class="arrow"/>
+  <path d="M1035 560 H1095" class="arrow"/>
+
+  <!-- Next obligation -->
+  <rect x="180" y="705" width="1040" height="145" class="box open"/>
+  <text x="700" y="738" text-anchor="middle" class="head">Next discriminating proof obligation / experiment</text>
+  <text x="210" y="770" class="body">Compute a certified low-height MW basis for the interpolated family; quotient by target-independent rows;</text>
+  <text x="210" y="797" class="body">test b ∉ range(L) with explicit height and candidate-count bounds; recover and verify an arbitrary coordinate target.</text>
+  <text x="210" y="824" class="body">A rank count, planted relation, or b ∈ range(L) is not success. Bounded failure is not impossibility.</text>
+
+  <text x="700" y="890" text-anchor="middle" class="small">Lane 9b · 2026-12-10 · Standing of local synthesis: [pcc:unverified] · Full citations and Lean proof map in REPORT.md</text>
+</svg>

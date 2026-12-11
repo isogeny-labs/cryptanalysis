@@ -100,9 +100,12 @@ miss is not evidence of absence.
 
 ## Administrative note
 
-`conductor_check_conflicts` was called before edits. It reported only the
-already-running parent T-171's broad scopes. Repeated `coord_start_work`
-attachments to T-171 (by ref, UUID, and with `force`) returned the same
-parent-self conflict. This subagent proceeds under the parent task as directed
-by the repository's subagent rule, with writes restricted to the two lane9b
-scopes and `.resume/RESUME.md`; no `docs/ACTIVE.md`, PR, or ordinary push.
+`conductor_check_conflicts` was called before edits. Initial attachment attempts
+to T-171 reported the parent's own broad scopes. The coordinator then redirected
+this lane to T-173 and to the execution-only paths
+`research/prime_field_relation_execution_20261210/lanes/lane9b/` and
+`research_notes/prime_field_relation_execution_20261210/lane9b.md`; the old
+search paths are no longer used. The new conflict check returned `allow`.
+`coord_start_work(attach_to="T-173")` was attempted twice but returned internal
+error 500, so no valid lease is claimed. Writes remain restricted to those two
+lane9b scopes and `.resume/RESUME.md`; no `docs/ACTIVE.md`, PR, or ordinary push.
