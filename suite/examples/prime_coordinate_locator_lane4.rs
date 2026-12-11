@@ -740,6 +740,11 @@ fn analyze_batches(curve: &Curve, q: &Pt, base_size: usize, batches: &[Batch]) -
         "special_collision": special.map(|(i,j,d,a,b)| json!({
             "batch_i": i,
             "batch_j": j,
+            "alpha_i": batches[i].alpha,
+            "beta_i": batches[i].beta,
+            "alpha_j": batches[j].alpha,
+            "beta_j": batches[j].beta,
+            "residual": [batches[i].residual.x, batches[i].residual.y],
             "recovered": d,
             "verified_u64": a,
             "verified_biguint": b
