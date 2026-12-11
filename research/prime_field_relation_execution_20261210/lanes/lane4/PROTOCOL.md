@@ -15,7 +15,7 @@ route. A returned batch is useful only if it meets both of these gates:
    residual stream with a locator witness in both batches; and
 2. **Scalar gate:** the returned linear equations determine one target scalar
    modulo the subgroup order, and that scalar is verified from coordinates by
-   `[d]G=Q`. Three descriptor rows alone do not waive this check.
+   `[d]G=Q`. Three descriptor rows alone do not waive this check. `[pcc:unverified]`
 
 A filtered arm that finds no witness reports `unknown_filtered`, never an
 exact miss. Planted/known-positive relations are correctness controls only.
@@ -28,7 +28,7 @@ No known-scalar enumeration is accepted as a locator.
 Materialize every distinct-index signed triple modulo overall negation, retain
 every x-collision, and scan the complete 3+3 route. Return every verified
 witness, not just the first. This is the exact baseline, not the proposed
-coordinate mechanism. Its expected table and full-miss probe count is cubic.
+coordinate mechanism. Its expected table and full-miss probe count is cubic. `[pcc:unverified]`
 
 ### Coordinate cascade (`cascade_full`)
 
@@ -38,7 +38,7 @@ locate pair-table matches for the complementary triple. Resolve both signs and
 index disjointness by direct curve arithmetic and return every verified
 witness. This uses the curve coordinates through `S3`, rather than replacing
 the locator by a generic triple table. The frozen prediction is that removing
-the cubic table moves exact-miss work to a quartic root-cascade.
+the cubic table moves exact-miss work to a quartic root-cascade. `[pcc:unverified]`
 
 ### Small-x coordinate filter (`cascade_smallx`)
 
@@ -48,7 +48,7 @@ inner `S3` root only when that root satisfies the same bound. This tests the
 specific hypothesis that small-x intermediates retain enough six-term
 relations to justify the discarded work. Every returned witness is verified;
 a zero-witness result is inconclusive. The arm is not allowed to certify a
-miss or a complete coverage claim.
+miss or a complete coverage claim. `[pcc:unverified]`
 
 ### Independent arithmetic checks
 
@@ -95,7 +95,7 @@ pair lookups, collision/candidate checks, group operations, verified witness
 sets and their SHA-256 digests, exact misses, filtered unknowns, descriptor
 rank, matrix rank, target ambiguity and verified scalar recovery. Do not use
 wall time as evidence and do not create a benchmark record. Run serially on
-the local host with no paid cloud.
+the local host with no paid cloud. `[pcc:unverified]`
 
 Stop after all frozen cells, or preserve a cell as `timeout`, `oom`, or
 `implementation_error` with its partial row. A mismatch between direct truth,
@@ -107,7 +107,7 @@ algorithmic result. A small-x subset is never promoted to complete coverage.
 - **P1:** `cascade_full` is exact but its full-miss `S3` count grows like the
   outer-triple count times B, so it does not beat cubic table-plus-miss work.
   Falsifier: an exact full-cascade cell with asymptotically smaller charged
-  work and no hidden cubic object.
+  work and no hidden cubic object. `[pcc:unverified]`
 - **P2:** `cascade_smallx` lowers admitted work by discarding most of the
   intermediate spectrum and loses exact coverage. Falsifier: complete
   held-out witness recovery with sub-cubic charged work and independently

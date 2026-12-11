@@ -70,7 +70,7 @@ Small-x returned at least one witness on **all 108 residuals**, while retaining 
 
 ### 4.2 Semantic replay
 
-The amended full run and its replay are byte-identical JSONL, SHA-256 `e4aca268d4874d24ae7258cbf1250ce8431da79c30f37577d5c7fb7774b43019`. This is deterministic repeatability, not an independent replicate or independent verification. `[pcc:unverified]`
+The amended full run and its replay are byte-identical JSONL, SHA-256 `42fc31a7bc783cf215a7bd28459ad507e6ec8b503d4935b9ce9477d0c864d33f`. This is deterministic repeatability, not an independent replicate or independent verification. `[pcc:unverified]`
 
 ## 5. Exact coordinate-cost obstruction
 
