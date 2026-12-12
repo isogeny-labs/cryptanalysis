@@ -116,7 +116,7 @@ def main() -> None:
     story = markdown_story(markdown, styles, width)
     story.extend([PageBreak(), Paragraph("Editable comparison visual", styles["h1"])])
     drawing = svg2rlg(str(svg))
-    scale = min(width / drawing.width, (page[1] - 40 * mm) / drawing.height)
+    scale = min(width / drawing.width, (page[1] - 65 * mm) / drawing.height)
     drawing.width *= scale
     drawing.height *= scale
     drawing.scale(scale, scale)
