@@ -7,7 +7,7 @@
 1. **Two useful formal bridges are now independently replayed.** The exact committed Lean sources for the Semaev/dilation and factor-base-variance interfaces compile against current fast-ecdlp `d1deb5abe…`; every printed declaration uses only `propext`, `Classical.choice` and `Quot.sound` `[pcc:unverified]`.
 2. **The discharge is deliberately partial.** Root counting plus a two-to-one inverse-square fibre proves `DilationNondeg` *from a supplied nonzero bounded-degree polynomial witness*. Factor-base deviation is *proved equal* to a quadratic-character sum, and `FactorBaseVar` is equivalent to its second-moment bound. Neither replay constructs Semaev polynomials, proves the dilation witnesses, or supplies the ordinary-pair Weil estimate `[pcc:unverified]`.
 3. **Schoof/factorization and sparse-LA remain separate.** The v2 relation/CRT modules prove algebraic recovery implications, not curve-order construction, factorization complexity, sparse-solver existence/success or a priced sparse-LA theorem. Native factorization and metered dense row elimination are executable controls, not those missing theorems `[pcc:unverified]`.
-4. **BTN uses the permitted forced alternative, but the first cell is censored.** No genuinely reachable new public `root_u>0` regime was found. The frozen cell forces one actual active packet/mode root with small alternative parameters and exact direct children, explicitly **non-source-admitted**. The first run exceeded its wall envelope and was terminated without a certificate or native meter snapshot; its native total is unknown. Native-width is not executed or substituted `[pcc:unverified]`.
+4. **BTN uses the permitted forced alternative, but the first cell is censored.** No genuinely reachable new public `root_u>0` regime was found. The frozen cell forces one actual active packet/mode root with small alternative parameters and exact direct children, explicitly **non-source-admitted**. The first run exceeded its wall envelope and was terminated without a certificate or native meter snapshot; its native total is unknown. The coordinates-only rho-only follow-up also failed its frozen cap, and the five-seed panel was censored without rows. No matched cost ratio or complete cell is claimed. Native-width is not executed or substituted `[pcc:unverified]`.
 
 ## 1. Frozen protocol, revisions and custody
 
@@ -91,7 +91,7 @@ The executed binary was recovered before process exit as `/home/adamburan/work/f
 
 - **Rho-only, coordinates-only adapter:** the exact rho.negation_v2 policy reached its frozen 1,000,000-step cap with `recovered=null` and `verified=false`. It used 1,857,679 native-meter/v1 steps: 1,857,164 `curve addition`, 512 `small exact primality`, and 3 `integer root`. The phase totals are 520 setup plus 1,857,159 rho, exactly the total. This is a failed reference solve, not a verified rho cost or a matched ratio `[pcc:unverified]`.
 - **Forced-progress diagnostic:** the externally capped 1,800-second retry exited 124. Its log contains zero completed-count lines and no `native-diagnostic.json` was written. Thus no forced count completed during this diagnostic; cumulative native work and full-cell correctness remain unknown `[pcc:unverified]`.
-- A fixed five-seed rho panel was then frozen to diagnose whether the reference failure is seed-specific. Its outcome is reported in `evidence/rho-panel.json`; no seed is used for a selective speed claim.
+- A fixed five-seed rho panel was then frozen to diagnose whether the reference failure was seed-specific. It was terminated after 31,296.254 seconds (child exit `-15`) without writing `rho-panel.json`; because rows were written only at the end, no per-seed panel result is available. This is a censored diagnostic, not evidence that every seed fails `[pcc:unverified]`.
 
 ## 5. Negative and inconclusive results
 
@@ -107,6 +107,7 @@ The executed binary was recovered before process exit as `/home/adamburan/work/f
 - `native-meter/v1` is not a complete bit-level arithmetic price: native inversions, comparisons, pivot normalization, allocations and rho's explicitly `_uncharged` canonicalization/table counters demonstrate remaining work outside the meter. No complete-pricing claim is made.
 - The first coordinates-only rho-only run failed to recover the target within 1,000,000 steps. Its 1,857,679-step meter ledger is complete for that failed run, but it is not a verified reference solve `[pcc:unverified]`.
 - The 1,800-second forced-progress retry exited 124 with zero completed forced counts. This strengthens the concrete resource obstruction for this exact configuration but does not prove impossibility or supply a native total.
+- The five-seed rho panel was censored after 31,296.254 seconds with no output rows. It supplies no seed-comparison result; the single completed rho-only failure remains the only reference outcome `[pcc:unverified]`.
 - The first targeted test build failed before running a test because the new forced flag was module-private while an existing reduction test used struct-update syntax. `AMENDMENT-20261212-TEST-VISIBILITY.md` records the crate-local visibility repair. A subsequent package test build also compiled unrelated integration tests and failed on pre-existing `factor_base_lsh` API mismatches; the focused `--lib` controls avoid that unrelated target and both pass: forced small packet recursion matches direct contraction, and complete factorization handles its prime/power/identity fixtures `[pcc:unverified]`.
 - Clippy on the repaired runner passed with `--no-deps -D warnings` `[pcc:unverified]`.
 
@@ -119,17 +120,17 @@ The executed binary was recovered before process exit as `/home/adamburan/work/f
 | Audit Schoof/factorization bridge | **Audited, not discharged** | Exact paper/README/native boundary named; no order/factorization complexity theorem |
 | Audit priced sparse-LA bridge | **Audited, not discharged** | L114 algebra distinguished from solver price; native dense meter labels retained |
 | Prove a genuinely reachable new BTN root_u>0 regime, or run the permitted forced cell | **Attempted, censored** | Forced native-source run executed but exceeded its envelope; no source-admitted claim or completed cell |
-| Complete pricing and same-target rho-neg-v2 | **Blocked in the original cell** | Native total unknown; reference-only follow-up is frozen separately and cannot complete the pair |
+| Complete pricing and same-target rho-neg-v2 | **Not achieved** | Native total unknown; rho-only failed its cap; panel censored; native-meter/v1 is not complete bit-level pricing |
 | Keep native-width separate | **Complete** | Not executed, not substituted |
 | No fallback-only cells or practical-algorithm overclaim | **Complete** | Only the forced active-root path was attempted; no fallback or practical-algorithm claim |
-| Notes, REPORT.md, SVG and PDF | **In progress** | This report and successor notes; rendered outputs pending final native outcome |
+| Notes, REPORT.md, SVG and PDF | **Complete** | Successor notes, this report, editable `REPORT.svg` and combined `REPORT.pdf` |
 | Freeze protocol/predictions/seeds and checkpoint before experiments | **Complete** | `b58d5db2f…`, `FREEZE.sha256`, checkpoint `20261212T022107Z…` |
-| Rust first and benchrec | **Complete in design; record open** | Rust overlay/runner; record `20261212T0231Z-fixed-m-forced-native-source` |
-| Local commit, no ACTIVE/PR/research push | **In progress** | Local freeze commits exist; no ACTIVE edit, PR or research-branch push |
+| Rust first and benchrec | **Complete** | Rust overlay/runner, final build and 221/221 library tests; five distinct records closed; `benchrec gate` passes |
+| Local commit, no ACTIVE/PR/research push | **Complete after final local commit** | No ACTIVE edit, PR or research-branch push; checkpoint refs only |
 
 ## 7. Next discriminating action
 
-The reference-only follow-up is complete as a failed solve with an exact meter ledger; the fixed seed panel diagnoses whether that failure is seed-specific. For the forced backend, the progress-instrumented diagnostic has already shown zero completed counts in 1,800 seconds. A further unchanged full retry is not justified. The next useful BTN step is a compact constructor or a proved new parameter/representation regime with charged construction and space cost; any new execution needs a fresh resource amendment and must retain both censored rows `[pcc:unverified]`.
+The reference-only follow-up is complete as a failed solve with an exact meter ledger; the fixed seed panel was censored without rows and does not resolve seed dependence. For the forced backend, the progress-instrumented diagnostic showed zero completed counts in 1,800 seconds. Further unchanged retries are not justified. The next useful BTN step is a compact constructor or a proved new parameter/representation regime with charged construction and space cost; any new execution needs a fresh resource amendment and must retain all censored rows `[pcc:unverified]`. A future reference cell also needs a terminating toy subgroup/workload or a source-faithful tiny-group termination fix, not an unbounded repeat of this order-seven panel.
 
 For the fixed-m engine, the next proof obligations are now narrower than “formalize everything”: construct the actual Semaev/dilation polynomial witnesses; instantiate the ordinary-pair Weil estimate and numerical budget; then supply a sparse solver with explicit success and operation bounds. Schoof/factorization must be bound as priced algorithms, not inferred from native finite checks. None of these obligations is closed by this report.
 

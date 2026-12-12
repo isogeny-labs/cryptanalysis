@@ -130,6 +130,14 @@ def main() -> None:
                 all(r["scalar_matches_evaluator"] == (r["verified"] and r["recovered"] == 3) for r in rows),
                 sum(1 for r in rows if r["verified"]),
             )
+        else:
+            panel_record = json.loads((REPO / "benchmarks" / "records" / "20261212T0649Z-fixed-m-rho-seed-panel.json").read_text())
+            check(
+                "rho_panel.censored_without_fabricated_rows",
+                panel_record["commands"][0]["exit"] == -15
+                and panel_record["commands"][0]["wall_s"] == 31296.254,
+                panel_record["commands"][0],
+            )
 
     import subprocess
 

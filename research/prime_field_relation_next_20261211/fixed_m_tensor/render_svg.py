@@ -46,7 +46,7 @@ def main() -> None:
         verified = sum(1 for row in panel["rows"] if row["verified"])
         panel_text = f"rho seed panel: {verified}/5 verified; every row retained"
     else:
-        panel_text = "rho seed panel: not yet available"
+        panel_text = "rho seed panel: censored after 31296.254 s; no output rows"
     svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900">
   <title>Fixed-m tensor successor proof and execution boundaries</title>
   <desc>Conditional Lean bridges, open analytic and sparse-cost inputs, and an explicitly non-source-admitted forced native-source toy cell paired with rho.negation_v2. All results are pcc unverified.</desc>
@@ -110,7 +110,7 @@ def main() -> None:
   <text x="130" y="675" class="text" fill="{status_color}">{esc(status)}</text>
   <text x="130" y="710" class="text">native-meter/v1: native={esc(native_steps)} · rho.negation_v2={esc(rho_steps)} · rho/native={esc(ratio_text)}</text>
   <text x="130" y="742" class="text">recursive calls={esc(native['recursive_calls'])} · contractions={esc(native['contractions'])} · functional assignments={esc(native['functional_assignments'])}</text>
-  <text x="130" y="774" class="small">Complete only within the frozen abstract meter model; not bitop/v1, calibrated GAE, scaling or wall-time evidence.</text>
+  <text x="130" y="774" class="small">Instrumented calls only; not complete bit-level pricing, calibrated GAE, scaling or wall-time evidence.</text>
   <text x="130" y="798" class="small">Same target and coordinates-only native Curve arithmetic; {esc(panel_text)}.</text>
 
   <text x="40" y="860" class="small">Sources: fast-ecdlp d1deb5abe… · crypto 81782b7101… · lane 8 integrated 4243f4d40… · protocol and raw evidence in this directory</text>
