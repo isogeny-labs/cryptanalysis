@@ -1,0 +1,168 @@
+//! Joint histograms by traversal and tuple enumeration. Helpers follow matching_extrema.rs.
+const EDGES: [(usize, usize); 6] = [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)];
+type Vector = [usize; 6];
+
+fn mul(q: usize, x: usize, y: usize) -> usize {
+    match q {
+        4 | 9 => {
+            let p = if q == 4 { 2 } else { 3 };
+            let (a, b, c, d) = (x % p, x / p, y % p, y / p);
+            // i² = i + 1 in F4 and i² = -1 in F9.
+            let constant = (a * c + (p - 1) * b * d) % p;
+            let linear = (a * d + b * c + if p == 2 { b * d } else { 0 }) % p;
+            constant + p * linear
+        }
+        2 | 3 | 5 | 7 => x * y % q,
+        _ => unreachable!(),
+    }
+}
+
+fn digits<const N: usize>(mut code: usize, q: usize) -> [usize; N] {
+    std::array::from_fn(|_| {
+        let a = code % q;
+        code /= q;
+        a
+    })
+}
+
+fn encode(v: Vector, q: usize) -> usize {
+    v.into_iter().rev().fold(0, |n, x| n * q + x)
+}
+
+fn permute(s: [usize; 4]) -> Vector {
+    EDGES.map(|(i, j)| {
+        let (a, b) = (s[i], s[j]);
+        EDGES
+            .iter()
+            .position(|&e| e == (a.min(b), a.max(b)))
+            .unwrap()
+    })
+}
+
+type Perm = [usize; 4];
+
+// Flood-fill using the given relabellings and one scale at a time.
+fn direct(q: usize, generators: &[Vector]) -> (Vec<usize>, Vec<Vector>) {
+    let mut owner = vec![usize::MAX; q.pow(6)];
+    let mut reps = Vec::new();
+    for id in 0..owner.len() {
+        if owner[id] != usize::MAX {
+            continue;
+        }
+        let label = reps.len();
+        owner[id] = label;
+        let v = digits(id, q);
+        reps.push(v);
+        let mut stack = vec![v];
+        while let Some(a) = stack.pop() {
+            let mut visit = |b: Vector| {
+                let h = &mut owner[encode(b, q)];
+                if *h == usize::MAX {
+                    *h = label;
+                    stack.push(b);
+                }
+                assert_eq!(*h, label);
+            };
+            for p in generators {
+                visit(p.map(|i| a[i]));
+            }
+            for i in 0..5 {
+                for scale in 2..q {
+                    let mut b = a;
+                    for (j, (u, v)) in EDGES.iter().copied().enumerate() {
+                        if i == 4 || u == i || v == i {
+                            b[j] = mul(q, scale, b[j]);
+                        }
+                    }
+                    visit(b);
+                }
+            }
+        }
+    }
+    (owner, reps)
+}
+
+fn weights(q: usize) -> Vec<Vector> {
+    let t = q - 1;
+    (0..t.pow(5))
+        .map(|code| {
+            let [u, a, b, c, d] = digits(code, t).map(|v| v + 1);
+            let v = [a, b, c, d];
+            EDGES.map(|(i, j)| mul(q, u, mul(q, v[i], v[j])))
+        })
+        .collect()
+}
+
+fn subgroup(matching: bool) -> Vec<Vector> {
+    let mut perms = Vec::new();
+    for code in 0..256 {
+        let s: Perm = digits(code, 4);
+        if (0..4).any(|i| s[..i].contains(&s[i])) {
+            continue;
+        }
+        let p = permute(s);
+        let preserves = |i: usize| p[i] == i || p[i] == 5 - i;
+        if preserves(0) && (matching || (preserves(1) && preserves(2))) {
+            perms.push(p);
+        }
+    }
+    perms
+}
+
+fn fixes(q: usize, p: Vector, g: Vector, v: Vector) -> bool {
+    (0..6).all(|i| mul(q, g[i], v[p[i]]) == v[i])
+}
+
+fn check(q: usize, matching: bool) {
+    let (name, gens) = if matching {
+        ("matching", vec![[1, 0, 2, 3], [0, 1, 3, 2], [2, 3, 0, 1]])
+    } else {
+        ("klein", vec![[1, 0, 3, 2], [2, 3, 0, 1]])
+    };
+    let generators: Vec<_> = gens.into_iter().map(permute).collect();
+    let (owner, reps) = direct(q, &generators);
+    let mut sizes = vec![0usize; reps.len()];
+    let weight = |v: Vector| v.iter().filter(|&&x| x != 0).count();
+    for (id, &k) in owner.iter().enumerate() {
+        assert_eq!(weight(digits(id, q)), weight(reps[k]));
+        sizes[k] += 1;
+    }
+
+    // Count fixes directly on each representative. Do not divide by orbit size.
+    let perms = subgroup(matching);
+    assert_eq!(perms.len(), if matching { 8 } else { 4 });
+    let scales = weights(q);
+    let mut bins = std::collections::BTreeMap::new();
+    for (k, &v) in reps.iter().enumerate() {
+        let mut f = 0;
+        for &p in &perms {
+            for &g in &scales {
+                f += usize::from(fixes(q, p, g, v));
+            }
+        }
+        assert_eq!(sizes[k] * f, perms.len() * scales.len());
+        let entry = bins
+            .entry((weight(v), sizes[k], f))
+            .or_insert((0usize, 0usize));
+        entry.0 += sizes[k];
+        entry.1 += 1;
+    }
+    let mut vectors = 0;
+    let mut orbits = 0;
+    for (&(n, s, f), &(v, c)) in &bins {
+        assert_eq!(v, c * s);
+        println!("bin {q} {name} {n} {s} {f} {v} {c}");
+        vectors += v;
+        orbits += c;
+    }
+    assert_eq!(vectors, q.pow(6));
+    assert_eq!(orbits, reps.len());
+    println!("total {q} {name} {} {vectors} {orbits}", bins.len());
+}
+
+fn main() {
+    for q in [2, 3, 4, 5, 7, 9] {
+        check(q, false);
+        check(q, true);
+    }
+}

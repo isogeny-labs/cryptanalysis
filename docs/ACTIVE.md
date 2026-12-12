@@ -1,6 +1,34 @@
 # Active research tasks
 
 ## Active items
+- [x] Classify diagonal conjugacy of involutions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-diagonal-conjugacy, PR #2653, follows #2652).
+- [x] Classify and count involutions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-effective-involutions, PR #2652, follows #2651).
+- [x] Classify the centers of the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-effective-center, PR #2651, follows #2650).
+- [x] Prove the split group structure and conjugation laws for normalized six-vector transformations (Codex, started 2026-12-12, branch codex/chebyshev-effective-group, PR #2650, follows #2649).
+- [x] Normalize six-vector transformations and count distinct fixing maps in Lean (Codex, started 2026-12-12, branch codex/chebyshev-effective-tuples, PR #2649, follows #2648).
+- [x] Classify equal orbit sizes across weights for Klein and matching actions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-size-coincidences, PR #2648, follows #2647).
+- [x] Classify the occupied weight, size and fixing-count triples for Klein and matching actions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-matching-spectrum, PR #2647, follows #2646).
+- [x] Prove the joint distributions of weight, orbit size and fixing count for Klein and matching actions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-matching-distributions, PR #2646, follows #2645).
+- [x] Classify maximal Klein and matching orbits and their common kernel in Lean (Codex, started 2026-12-12, branch codex/chebyshev-matching-extrema, PR #2645, follows #2644).
+- [x] Prove Klein and matching orbit sizes and fixing tuple counts in Lean (Codex, started 2026-12-12, branch codex/chebyshev-matching-sizes, PR #2644, follows #2643).
+- [x] Give a direct splitting criterion for matching classes and count individual vectors in Lean (Codex, started 2026-12-12, branch codex/chebyshev-matching-criterion, PR #2643, follows #2642).
+- [x] Count orbits preserving one perfect matching and prove the reflection quotient in Lean (Codex, started 2026-12-12, branch codex/chebyshev-matching-orbits, PR #2642, follows #2641).
+- [x] Count joint classes by Klein multiplicity and derive rotation and reflection fixed sets in Lean (Codex, started 2026-12-12, branch codex/chebyshev-klein-fixed, PR #2641, follows #2640).
+- [x] Classify the refinement from joint orbits to Klein classes and count vectors by multiplicity in Lean (Codex, started 2026-12-12, branch codex/chebyshev-klein-refinement, PR #2640, follows #2638).
+- [x] Characterize Klein orbit splitting directly and count individual vectors in Lean (Codex, started 2026-12-12, branch codex/chebyshev-klein-criterion, PR #2638, follows #2637).
+- [x] Prove the Klein four-group orbit polynomial and three-way splitting laws in Lean (Codex, started 2026-12-12, branch codex/chebyshev-klein-orbits, PR #2637, follows #2636).
+- [x] Classify and count the largest even orbits and identify their stabilizers in Lean (Codex, started 2026-12-12, branch codex/chebyshev-even-extrema, PR #2636, follows #2634).
+- [x] Prove even orbit sizes and the stabilizer counts by parity in Lean (Codex, started 2026-12-12, branch codex/chebyshev-even-sizes, PR #2634, follows #2633).
+- [x] Count individual vectors belonging to split orbits by support size in Lean (Codex, started 2026-12-12, branch codex/chebyshev-split-vectors, PR #2633, follows #2632).
+- [x] Characterize orbit splitting by the support graph and opposite products in Lean (Codex, started 2026-12-12, branch codex/chebyshev-split-criterion, PR #2632, follows #2631).
+- [x] Prove the orbit splitting criterion and counts for the alternating group in Lean (Codex, started 2026-12-12, branch codex/chebyshev-orbit-splitting, PR #2631, follows #2630).
+- [x] Count orbits under even vertex permutations and diagonal rescaling in Lean (Codex, started 2026-12-12, branch codex/chebyshev-even-orbits, PR #2630, follows #2629).
+- [x] Evaluate the five fixed-class support polynomials by vertex cycle type in Lean (Codex, started 2026-12-12, branch codex/chebyshev-five-polynomials, PR #2629, follows #2628).
+- [x] Count invariant diagonal classes on every support mask in Lean (Codex, started 2026-12-12, branch codex/chebyshev-fixed-masks, PR #2628, follows #2627).
+- [x] Classify full-support diagonal classes fixed by a vertex permutation in Lean (Codex, started 2026-12-12, branch codex/chebyshev-fixed-full-support, PR #2627, follows #2620).
+- [x] Prove the weighted Burnside formula separately for each vertex permutation in Lean (Codex, started 2026-12-11, branch codex/chebyshev-permutation-burnside, PR #2620, follows #2619).
+- [x] Prove weighted Burnside and the orbit enumerator identity in Lean (Codex, started 2026-12-11, branch codex/chebyshev-weighted-burnside, PR #2619, follows #2618).
+- [x] Register the M31/E2/M61 lab curves and the new S59 fixture in the IC curve registry with complete ecdb-schema evidence packages (OpenCode, started 2026-12-11, branch research/ecdb-lab-curve-registry-20261211, PR #2626): four entries added to experiments/ic-candidate-catalog/curves.yaml with mirror-lock.json update and a paired crypto mirror PR; EC1 identities minted with the recipe verified in-run against the s56 UID; evidence directory experiments/ecdb-lab-curve-packages-20261211/; checked by experiments/ic-candidate-catalog/validate_semantics.py and the committed Rust cross-check log; cryptanalysis part merged (#2626); crypto mirror follow-up PR crypto#7902 open [pcc:unverified]
 - [x] Launch 2× RTX 5090 RunPod contributor workers for ECC2K-130 DP into the local NAS endpoint (OpenCode, started 2026-12-11, branch ops/runpod-5090-contrib-20261211, PR #2624): runs 40132/40133 on SECURE EUR-IS-2, ~14 B it/s each, KAT 48/48, DP + checkpoints landing in the gateway SQLite and NAS archive; receipt in ecc2k130/runner/research/production/2026-12-11-runpod-5090-contrib-launch.json
 - [ ] Test exponent gaps on matched polynomial supports (Codex, started 2026-12-12, branch `codex/walk-free-algebra-rust-20261212`, PR #2622).
 - [x] Test a precomputation choice for exact polynomial batches on held-out inputs (Codex, completed 2026-12-12, branch `codex/walk-free-algebra-rust-20261212`, PR #2622).

@@ -7,6 +7,33 @@ For diagonal rescaling, see the [orbit classification](DiagonalOrbits.md) and [o
 For variable permutations and rescaling, see the [full-support proof](PermutationOrbits.md), [classification on every support](AllOrbits.md) and [orbit sizes and fixing tuples](JointSizes.md).
 The [sharp symmetry bounds](Extrema.md) describe the kernel and all largest orbits.
 For vectors fixed by a given tuple, see the [weighted permutation formula](WeightedCycles.md) and [support polynomial](SupportPolynomial.md).
+The [weighted Burnside identity](WeightedBurnside.md) sums these polynomials over all tuples.
+The [fixed-permutation identity](PermutationBurnside.md) counts invariant diagonal classes for each vertex permutation separately.
+The [full-support coefficient](FixedFull.md) depends on the permutation of the three perfect matchings.
+The [formula for each support](FixedMasks.md) gives the entire polynomial by counting complete pairs of opposite edges.
+The [five explicit polynomials](FivePolynomials.md) give all coefficients by vertex cycle type.
+For the alternating group, see the [even-permutation orbit polynomial](EvenOrbits.md).
+The [orbit splitting criterion](OrbitSplitting.md) counts which joint orbits become two even orbits.
+The [direct splitting test](DirectSplit.md) uses the support graph and three opposite-edge products.
+The [split-vector distribution](SplitVectors.md) counts individual vectors on each support.
+The [even orbit sizes](EvenSizes.md) determine how many even and odd tuples fix each vector.
+The [sharp bounds for even orbits](EvenExtrema.md) classify the vectors whose even stabilizer equals the common kernel.
+The [Klein four-group orbit polynomial](KleinOrbits.md) counts how even orbits split when each perfect matching is preserved.
+The [direct Klein criterion](KleinCriterion.md) tests a vector using its support and opposite products and gives counts by weight.
+The [joint-to-Klein refinement](KleinRefinement.md) combines both splitting tests and counts vectors by the number of Klein classes.
+The [fixed Klein classes](KleinFixed.md) give joint orbit counts and the rotation and reflection histograms.
+The [orbits preserving one perfect matching](MatchingOrbits.md) are the reflection quotient of the Klein classes.
+The [direct matching test](MatchingCriterion.md) uses support and product equalities to distinguish singletons from pairs.
+The [Klein and matching orbit sizes](MatchingSizes.md) give exact vector counts and the number of permutation-and-scale tuples fixing each vector.
+The [largest Klein and matching orbits](MatchingExtrema.md) classify and count all vectors whose stabilizer equals the common kernel.
+The [joint distributions](MatchingDistributions.md) count vectors and quotient classes by weight, orbit size and fixing-tuple count.
+The [tables of occupied triples](MatchingSpectrum.md) list all possible sizes and fixing counts at each weight.
+The [cross-weight classification](SizeCoincidences.md) groups the weights giving the same numerical orbit size or fixing count.
+The [normalized parameters](EffectiveTuples.md) distinguish actual maps and count the distinct maps fixing each vector.
+The [effective group law](EffectiveGroup.md) gives the split projection, conjugation formula and semidirect product isomorphism.
+The [center classification](EffectiveCenter.md) identifies all central maps and the centralizer of the diagonal subgroup.
+The [involution counts](EffectiveInvolutions.md) classify maps squaring to the identity over each vertex permutation.
+The [diagonal conjugacy classes](DiagonalConjugacy.md) group these maps into orbits and count the classes of exact order two.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
