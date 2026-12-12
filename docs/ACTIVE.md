@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [x] Determine neighbor counts between invariant join blocks in Lean (Codex, started 2026-12-12, branch codex/chebyshev-equitable-blocks, PR #2691, follows #2690).
 - [x] Count label stabilizers, orbits and fixed decompositions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-label-burnside, PR #2690, follows #2689).
 - [x] Classify Cartesian decompositions up to relabeling in Lean (Codex, started 2026-12-12, branch codex/chebyshev-unlabeled-decompositions, PR #2689, follows #2688).
 - [x] Classify labeled Cartesian decompositions of the join graph in Lean (Codex, started 2026-12-12, branch codex/chebyshev-cartesian-decompositions, PR #2688, follows #2687).
