@@ -35,6 +35,7 @@ The [center classification](EffectiveCenter.md) identifies all central maps and 
 The [involution counts](EffectiveInvolutions.md) classify maps squaring to the identity over each vertex permutation.
 The [diagonal conjugacy classes](DiagonalConjugacy.md) group these maps into orbits and count the classes of exact order two.
 The [normal forms](InvolutionNormalForms.md) give complete labels, representatives and explicit diagonal conjugators.
+The [full conjugacy test](ProjectedConjugacy.md) covers involutions with nonidentity vertex projection and counts their classes.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
