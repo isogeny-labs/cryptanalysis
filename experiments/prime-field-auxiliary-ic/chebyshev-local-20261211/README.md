@@ -94,6 +94,7 @@ The [Dirichlet-to-Neumann matrix](BoundaryFlux.md) maps boundary values to flux 
 The [nested boundary comparison](NestedFlux.md) identifies the energy increase and gives two conditions for equality.
 The [single-vertex update](SinglePivot.md) gives both rank-one differences and the exact energy increase from the new flux.
 The [pivot product formula](PivotDeterminant.md) identifies each inverse column and gives the determinant ratio for any insertion order.
+The [deletion determinant inequality](PivotSquare.md) gives log-submodularity on overlapping boundaries and an exact square for two new vertices.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
