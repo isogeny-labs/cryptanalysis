@@ -955,6 +955,11 @@ fn alias_system(
                     sum == 0
                 }
             };
+            // Multiset multiplicities can exceed the tiny source subgroup
+            // order. RelationSystem expects canonical residues, not counts.
+            for value in &mut row {
+                *value %= q;
+            }
             if zero_sum && row.iter().any(|&v| v != 0) {
                 system.insert(row, 0);
                 out.zero_sum_rows += 1;
@@ -1495,6 +1500,31 @@ mod tests {
             for point in first.base {
                 assert_eq!(source_rhs(p, point.x), point.y * point.y % p);
             }
+        }
+    }
+
+    #[test]
+    fn tiny_subgroup_alias_rows_are_canonical_residues() {
+        let setup = select_cell(43, 6).unwrap();
+        let mut points = setup.short_base.clone();
+        points.push(AffinePoint::Infinity);
+        let mut logs = (1..=setup.base.len() as u64).collect::<Vec<_>>();
+        logs.push(0);
+        let mut system = RelationSystem::new(setup.r, setup.base.len());
+        for degree in [3, 6, 9] {
+            let out = alias_system(
+                &setup.ec,
+                &points,
+                &logs,
+                setup.base.len(),
+                degree,
+                setup.r,
+                AliasMode::DirectEc,
+                system,
+            )
+            .unwrap();
+            system = out.system.unwrap();
+            assert!(system.rank() <= setup.base.len());
         }
     }
 
