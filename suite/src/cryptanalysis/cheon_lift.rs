@@ -19,6 +19,9 @@ use serde_json::{json, Value};
 use crate::cryptanalysis::ai_schoof::count_points_small;
 use crate::cryptanalysis::residual_walk::{is_prime_u64, RelationSystem};
 use crate::cryptanalysis::weak_curves::arith::{AffinePoint, Ec};
+use crate::cryptanalysis::xedni_lift::{
+    recover_shifted_source_discrete_log, PlaneCubicGroup, PlaneCubicPoint,
+};
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct CheonStudyInput {
@@ -72,6 +75,7 @@ struct SearchTotals {
     rational_on_curve_checks: u64,
     rational_scalar_mul_calls: u64,
     rational_add_calls: u64,
+    xedni_replay_calls: u64,
 }
 
 impl SearchTotals {
@@ -89,6 +93,7 @@ impl SearchTotals {
         self.rational_on_curve_checks += other.rational_on_curve_checks;
         self.rational_scalar_mul_calls += other.rational_scalar_mul_calls;
         self.rational_add_calls += other.rational_add_calls;
+        self.xedni_replay_calls += other.xedni_replay_calls;
     }
 
     fn charged_ops(&self) -> u64 {
@@ -99,6 +104,7 @@ impl SearchTotals {
             + self.rational_on_curve_checks
             + self.rational_scalar_mul_calls
             + self.rational_add_calls
+            + self.xedni_replay_calls
     }
 
     fn to_json(&self) -> Value {
@@ -116,6 +122,7 @@ impl SearchTotals {
             "rational_on_curve_checks": self.rational_on_curve_checks,
             "rational_scalar_mul_calls": self.rational_scalar_mul_calls,
             "rational_add_calls": self.rational_add_calls,
+            "xedni_replay_calls": self.xedni_replay_calls,
             "charged_ops": self.charged_ops(),
         })
     }
@@ -342,6 +349,52 @@ impl LiftDescription {
     }
 }
 
+fn plane_cubic_replay(
+    lift: &LiftDescription,
+    a: i64,
+    b: i64,
+    torsion_x: Option<&BigInt>,
+) -> Result<bool, String> {
+    // Existing Xedni plane-cubic order:
+    // X^3,X^2Y,XY^2,Y^3,X^2Z,XYZ,Y^2Z,XZ^2,YZ^2,Z^3.
+    let coefficients = vec![
+        BigInt::from(-1),
+        BigInt::zero(),
+        BigInt::zero(),
+        BigInt::one(),
+        -&lift.a,
+        BigInt::zero(),
+        BigInt::zero(),
+        -&lift.b,
+        BigInt::zero(),
+        BigInt::zero(),
+    ];
+    let infinity = PlaneCubicPoint::new([BigInt::zero(), BigInt::one(), BigInt::zero()])?;
+    let group = PlaneCubicGroup::new(coefficients, infinity)?;
+    let mut points = vec![
+        PlaneCubicPoint::new([
+            BigInt::from(lift.sigma * (lift.t as i64).pow(2)),
+            BigInt::from(lift.t as i64 * lift.w),
+            BigInt::one(),
+        ])?,
+        PlaneCubicPoint::new([
+            BigInt::from(lift.tau * (lift.u as i64).pow(2)),
+            BigInt::from(lift.u as i64 * lift.z),
+            BigInt::one(),
+        ])?,
+    ];
+    let mut scalars = vec![BigInt::from(a), BigInt::from(b)];
+    if let Some(x) = torsion_x {
+        points.push(PlaneCubicPoint::new([
+            x.clone(),
+            BigInt::zero(),
+            BigInt::one(),
+        ])?);
+        scalars.push(BigInt::one());
+    }
+    Ok(group.relation_sum(&scalars, &points)? == *group.origin())
+}
+
 #[derive(Clone, Debug)]
 struct Dependency {
     a: i64,
@@ -564,8 +617,11 @@ fn find_dependencies(
                     RationalPoint::Infinity => None,
                     RationalPoint::Affine(x, _) => Some(x.to_integer()),
                 };
-                let replay = curve.relation_value(a, b, &p, &q, torsion, &mut work)?
+                let affine_replay = curve.relation_value(a, b, &p, &q, torsion, &mut work)?
                     == RationalPoint::Infinity;
+                let plane_replay = plane_cubic_replay(&lift, a, b, torsion_x.as_ref())?;
+                totals.xedni_replay_calls += 1;
+                let replay = affine_replay && plane_replay;
                 let mutated = curve.relation_value(a + 1, b, &p, &q, torsion, &mut work)?
                     != RationalPoint::Infinity;
                 dependencies.push(Dependency {
@@ -1179,15 +1235,20 @@ pub fn solve_coordinate_only(
             if source.point != AffinePoint::Infinity {
                 continue;
             }
-            let a = dependency.a.rem_euclid(setup.r as i64) as u64;
-            if a == 0 {
+            let scalars = [BigInt::from(dependency.a), BigInt::from(dependency.b)];
+            let known_multipliers: [Option<BigInt>; 2] = [None, Some(BigInt::from(index + 1))];
+            let Some(candidate_big) = recover_shifted_source_discrete_log(
+                &scalars,
+                &known_multipliers,
+                &BigInt::zero(),
+                &BigInt::from(setup.r),
+            )?
+            else {
                 continue;
-            }
-            let inverse =
-                mod_inv_u64(a, setup.r).ok_or("prime-order coefficient is not invertible")?;
-            let b = dependency.b.rem_euclid(setup.r as i64) as u64;
-            let known = ((index + 1) as u128 * b as u128) % setup.r as u128;
-            let candidate = ((setup.r as u128 - known) * inverse as u128 % setup.r as u128) as u64;
+            };
+            let candidate = candidate_big
+                .to_u64()
+                .ok_or("recovered target residue does not fit u64")?;
             target_source_ops += 1;
             if setup
                 .ec
