@@ -30,7 +30,7 @@ Best sources read through `get_source`:
 - `source:7ad19596386b8ce4e713d2d7a6d0f3c2`,
   `crypto-autoresearcher:ledger/hypotheses/H-XEDN-002.yaml`: internal analysis,
   evidence level `none`; distinguishes height-2 E8-root relation bounds from a
-  target selector and explicitly says the experiment does not prove E8.
+  target selector and explicitly says the experiment does not prove E8. `[pcc:unverified]`
 - `source:5a3a2e140e250eb92609c06f89f572d2`,
   `crypto-autoresearcher:knowledge/leads/ecdlp/transfer/LEAD-TRF-function-field-xedni-lift.yaml`:
   internal analysis; records the frozen family's lift-density and coefficient
@@ -71,7 +71,7 @@ The exhaustive `43^3=79,507` polynomial-abscissa enumeration found nine square
 right-hand sides and 18 sections (six of height 1 and twelve of height 2), with
 no zero right-hand side. `S` and `T` each have height 1 and pair to 0. The exact
 independent low-height subset is `{S,T,U}` with `U=(32,3+11u)` and Gram `I_3`.
-Every enumerated section has integral coordinates in this triple, verified by
+Every enumerated section has integral coordinates in this triple, verified by `[pcc:unverified]`
 exact function-field group replay. The largest absolute coordinate is 1 and the
 largest squared Euclidean coordinate norm is 2. Small-multiple height scaling
 passes through multiples 1–6 for the basis and input sections. `[pcc:unverified]`
@@ -82,11 +82,11 @@ rank 3 and determinant 1. The arithmetic rank is only bounded to 3 or 4 by these
 data. No Frobenius action on the geometric MW lattice was computed, and no
 saturation argument excludes a higher-height rational generator or finite-index
 superlattice. The precise first obstruction is therefore arithmetic
-rank/saturation certification, not a proved absence of a fourth section.
+rank/saturation certification, not a proved absence of a fourth section. `[pcc:unverified]`
 
 ### Relations and target selector
 
-The final run retains 89 distinct verified global relations: 15
+The final run retains 89 distinct verified global relations: 15 `[pcc:unverified]`
 section-minus-submodule-basis relations and 74 nonduplicate support-`<=3` sign
 controls. Every relation replays to `O` globally and at `u=0`; the mutation,
 target-free negative, and synthetic target-only positive selector controls pass.
@@ -126,7 +126,7 @@ This is deterministic repeatability, not independent replication.
 Existing lane 9b declarations remain the general coordinate-specialization and
 target-column criteria. The new conditional theorem
 `Lane9bMwBasis.no_two_section_relation_of_height_eq_sq_add_sq` in `Bounds.lean`
-proves that `h(mS+nT)=m^2+n^2` and `h(0)=0` force `m=n=0` for any global
+proves that `h(mS+nT)=m^2+n^2` and `h(0)=0` force `m=n=0` for any global `[pcc:unverified]`
 two-section relation. It does **not** formalize the computed height identity,
 Shioda corrections, the rank/determinant certificate, or scalar recovery. Direct
 Lean elaboration reports only `propext`, `Classical.choice`, and `Quot.sound`.

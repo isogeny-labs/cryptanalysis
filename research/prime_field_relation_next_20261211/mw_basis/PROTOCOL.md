@@ -59,7 +59,7 @@ experiment does not alter it.
 1. Compute `Delta = -16(4A^3+27B^2)` exactly in `F_43[u]`. Record its degree,
    squarefree factorization, and the minimal model and Kodaira certificate at
    infinity under amendment A1. Six finite simple roots support six `I_1` fibres.
-   The predicted `I_0*` infinity fibre must be proved by the exact `c4`, `c6`,
+   The predicted `I_0*` infinity fibre must be proved by the exact `c4`, `c6`, `[pcc:unverified]`
    and discriminant orders; otherwise the basis certificate remains unavailable.
 2. Exhaustively enumerate every polynomial `x` of degree at most 2 over `F_43`
    (`43^3` candidates, including zero). For each, test whether
@@ -79,7 +79,7 @@ experiment does not alter it.
    Gram determinant and rank exactly. A full low-height MW basis is certified
    only when amendment A1's fibre and torsion certificates apply, the selected
    rank is 4, the Gram determinant is `1/4`, and every enumerated height-`<=2`
-   section has an integral basis coordinate vector verified by the exact group
+   section has an integral basis coordinate vector verified by the exact group `[pcc:unverified]`
    law. Otherwise report only the certified submodule/rank and name the missing
    saturation, rationality, or rank evidence.
 5. For every enumerated section `R`, obtain its proposed basis coordinates from
@@ -92,7 +92,7 @@ experiment does not alter it.
 
 ## Exact specialization and independent-target test
 
-Specialize every verified global relation at `u=0` by exact point addition on
+Specialize every verified global relation at `u=0` by exact point addition on `[pcc:unverified]`
 `E/F_43`. Use columns for the unknown logarithms of all non-`S` sections, with
 the `T/Q` column kept separate from the other auxiliary columns; the known `S=G`
 terms form the right-hand side. Reduce all coefficients modulo `r=31` and compute
@@ -104,7 +104,7 @@ The independent-target gate is precisely
 rank_F31(Aux) < rank_F31([Aux | target]).
 ```
 
-This is the `b notin range(A)` condition proved by lane 9b `Interface.lean`.
+This is the `b notin range(A)` condition proved by lane 9b `Interface.lean`. `[pcc:unverified]`
 Report both ranks, the number of target-bearing and target-free rows, all
 zero-yield cells, and the largest global coefficient used. If independence
 holds, recover `d mod 31` by exact linear elimination using only public point

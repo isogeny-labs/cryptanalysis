@@ -6,7 +6,7 @@
 
 ## 1. Outcome
 
-The exact lane 9b interpolation was enumerated over the frozen integral-section window `deg x <= 2`, `deg y <= 3`. It yields 18 sections and a verified rank-three submodule with basis
+The exact lane 9b interpolation was enumerated over the frozen integral-section window `deg x <= 2`, `deg y <= 3`. It yields 18 sections and a verified rank-three submodule with basis `[pcc:unverified]`
 
 ```
 S = (2,12+u),   T = (34,40),   U = (32,3+11u),
@@ -36,7 +36,7 @@ B(u) = 36u^2 + 4u + 7,
 S(u) = (2,12+u),   T(u) = (34,40).
 ```
 
-At `u=0`, these specialize exactly to `(E,G,Q)`. The general coordinate-only construction for arbitrary admissible public inputs remains the one proved in the original [Construction.lean](../../prime_field_relation_execution_20261210/lanes/lane9b/Construction.lean); this experiment does not extend that theorem to a uniform relation or scalar algorithm.
+At `u=0`, these specialize exactly to `(E,G,Q)`. The general coordinate-only construction for arbitrary admissible public inputs remains the one proved in the original [Construction.lean](../../prime_field_relation_execution_20261210/lanes/lane9b/Construction.lean); this experiment does not extend that theorem to a uniform relation or scalar algorithm. `[pcc:unverified]`
 
 ## 3. Singular fibres and the corrected rank boundary
 
@@ -109,7 +109,7 @@ Because `h(mS+nT)=m^2+n^2`, a global relation `[m]S+[n]T=O` forces `m=n=0`. The 
 The computation certifies a rank-three submodule of the low-height arithmetic MW group, not the whole group. Four distinct gaps are kept separate:
 
 1. **Geometric basis:** the frozen full-geometric gate requires rank 4 and determinant `1/4`; the computed values are 3 and 1.
-2. **Arithmetic rank:** the three independent rational sections prove arithmetic rank at least 3, while Shioda–Tate gives at most 4. The enumeration does not exclude a higher-height rational fourth generator.
+2. **Arithmetic rank:** the three independent rational sections prove arithmetic rank at least 3, while Shioda–Tate gives at most 4. The enumeration does not exclude a higher-height rational fourth generator. `[pcc:unverified]`
 3. **Saturation:** even if the arithmetic rank is 3, integral coordinates for the 18 low-height sections do not exclude a finite-index superlattice generated through higher-height sections.
 4. **Rationality:** no Frobenius action on the rank-four geometric MW lattice was computed, so the fixed lattice and its determinant are unknown.
 
@@ -119,7 +119,7 @@ Accordingly, the report does not call `{S,T,U}` a full arithmetic or geometric M
 
 The relation family contains:
 
-- 15 verified section-minus-basis relations from the rank-three submodule;
+- 15 verified section-minus-basis relations from the rank-three submodule; `[pcc:unverified]`
 - 74 additional nonduplicate support-at-most-3 relations with coefficients in `{-1,0,1}`;
 - 89 total relations, all replayed to `O` over `F_43(u)` and after specialization at `u=0`.
 
@@ -172,7 +172,7 @@ cmp research/prime_field_relation_next_20261211/mw_basis/results.json \
     research/prime_field_relation_next_20261211/mw_basis/results-replay.json
 ```
 
-Final Rust source SHA-256: `742b0799fe863f7fa72233cbac4316198943da8bc13ddb52c30964d689415c83`. Final binary SHA-256: `afb5440a4cd9ae036af217a09fdc8f32bf2dfa94388eacf9ecdc8f9da394a235`. No wall-time or speedup claim is made.
+Final Rust source SHA-256: `742b0799fe863f7fa72233cbac4316198943da8bc13ddb52c30964d689415c83`. Final binary SHA-256: `afb5440a4cd9ae036af217a09fdc8f32bf2dfa94388eacf9ecdc8f9da394a235`. No wall-time or speedup claim is made. `[pcc:unverified]`
 
 ## 9. Lean proof map
 
@@ -192,4 +192,4 @@ The direct Lean output is [lean-build.txt](lean-build.txt). The fresh `leancheck
 
 Compute the rank-four geometric MW basis and its Frobenius action, extract the fixed arithmetic lattice, and prove saturation. This must decide whether the arithmetic rank is 3 or 4 and whether `{S,T,U}` is a full arithmetic basis. Only then should a new protocol predeclare any higher-height relation family and repeat the target-column test. A planted relation, a toy-only scalar, or another rank-only computation does not satisfy the obligation. `[pcc:unverified]`
 
-[mapping.svg](mapping.svg) is the editable source diagram and [REPORT.pdf](REPORT.pdf) combines this report with the diagram. No verified correction to a canonical graph was produced; existing graphs remain current because this is a new bounded computation with no promoted finding. The detailed working record is `research_notes/prime_field_relation_next_20261211/mw_basis.md`.
+[mapping.svg](mapping.svg) is the editable source diagram and [REPORT.pdf](REPORT.pdf) combines this report with the diagram. No verified correction to a canonical graph was produced; existing graphs remain current because this is a new bounded computation with no promoted finding. The detailed working record is `research_notes/prime_field_relation_next_20261211/mw_basis.md`. `[pcc:unverified]`

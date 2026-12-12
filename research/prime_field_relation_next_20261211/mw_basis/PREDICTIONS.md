@@ -11,7 +11,7 @@ all-`I_1`/smooth-infinity setting and is not used for the actual family.
    valid, `S` and `T` have height 2 and `<S,T>=1` because their constant,
    distinct abscissas prevent intersection. Consequently
    `height(mS+nT)=2m^2+2n^2+2mn`, so no nonzero two-section global relation
-   exists. A verified nonzero relation or a different Gram entry falsifies this
+   exists. A verified nonzero relation or a different Gram entry falsifies this `[pcc:unverified]`
    prediction and triggers an arithmetic/certificate audit.
 2. **P2 — basis availability.** The exhaustive degree window will contain enough
    rational height-2 sections to expose the arithmetic rank, but a full rank-8,
@@ -23,9 +23,9 @@ all-`I_1`/smooth-infinity setting and is not used for the actual family.
    the strict rank increase `rank(Aux) < rank([Aux|target])` using only the
    frozen global relations.
 4. **P4 — arbitrary-target boundary.** Even if P3 is false on the toy cell, the
-   single computation will not prove a uniform bounded relation family for
+   single computation will not prove a uniform bounded relation family for `[pcc:unverified]`
    arbitrary public `(E,G,Q)`. Arbitrary-target promotion therefore remains
-   blocked unless a separate general theorem is proved; no planted relation or
+   blocked unless a separate general theorem is proved; no planted relation or `[pcc:unverified]`
    known-scalar replay can fill that gap.
 5. **P5 — literature boundary.** Certified MW/Néron–Severi and Shioda-lattice
    methods can certify the basis and height bounds, but the recent sources
