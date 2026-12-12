@@ -1,10 +1,16 @@
 use crate::{Error, Result};
 use std::collections::BTreeMap;
 
+mod factored;
+
 fn multiply_mod(a: i128, b: i128, modulus: i128) -> i128 {
+    multiply_reduced(a.rem_euclid(modulus), b.rem_euclid(modulus), modulus)
+}
+
+fn multiply_reduced(a: i128, b: i128, modulus: i128) -> i128 {
     let modulus = modulus as u128;
-    let mut a = a.rem_euclid(modulus as i128) as u128;
-    let mut b = b.rem_euclid(modulus as i128) as u128;
+    let mut a = a as u128;
+    let mut b = b as u128;
     if let Some(product) = a.checked_mul(b) {
         return (product % modulus) as i128;
     }
@@ -50,6 +56,7 @@ fn inverse(x: i128, modulus: i128) -> Result<i128> {
 }
 
 /// CRT over pairwise coprime positive moduli. The product must fit in i128.
+#[derive(PartialEq, Eq)]
 pub struct Crt {
     moduli: Vec<i128>,
     weights: Vec<i128>,
@@ -259,6 +266,57 @@ fn evaluate_mod(terms: &[Term], point: &[i128], modulus: i128) -> i128 {
     })
 }
 
+type TableData = (Vec<Vec<u32>>, Vec<Vec<i128>>);
+
+fn scalar_tables(
+    polynomial: &Polynomial,
+    bases: &[usize],
+    sizes: &[usize],
+    moduli: &[i128],
+    precision: u32,
+) -> Result<TableData> {
+    let mut derivatives: BTreeMap<Vec<u32>, Vec<Term>> = BTreeMap::new();
+    for (exponents, coefficient) in &polynomial.terms {
+        for_orders(exponents, precision - 1, &mut Vec::new(), &mut |alpha| {
+            let mut factor = *coefficient;
+            let mut reduced = Vec::with_capacity(exponents.len());
+            for (&degree, &order) in exponents.iter().zip(alpha) {
+                factor = factor
+                    .checked_mul(binomial(degree, order)?)
+                    .ok_or(Error::Overflow)?;
+                reduced.push(degree - order);
+            }
+            derivatives
+                .entry(alpha.to_vec())
+                .or_default()
+                .push((reduced, factor));
+            Ok(())
+        })?;
+    }
+    let mut tables = Vec::with_capacity(bases.len());
+    for ((&base, &size), &modulus) in bases.iter().zip(sizes).zip(moduli) {
+        let slots = size.checked_mul(derivatives.len()).ok_or(Error::Overflow)?;
+        let mut table = Vec::new();
+        table
+            .try_reserve_exact(slots)
+            .map_err(|_| Error::CenterBudget)?;
+        for mut index in 0..size {
+            let mut center = vec![0; polynomial.dimension];
+            for x in center.iter_mut().rev() {
+                *x = (index % base) as i128;
+                index /= base;
+            }
+            table.extend(
+                derivatives
+                    .values()
+                    .map(|terms| evaluate_mod(terms, &center, modulus)),
+            );
+        }
+        tables.push(table);
+    }
+    Ok((derivatives.into_keys().collect(), tables))
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct TableSize {
     pub precision: u32,
@@ -271,6 +329,7 @@ pub struct TableSize {
 }
 
 /// Full residue-class tables of truncated Hasse coefficients for one box.
+#[derive(PartialEq, Eq)]
 pub struct TaylorTable {
     radii: Vec<i128>,
     bases: Vec<usize>,
@@ -288,6 +347,34 @@ impl TaylorTable {
         radii: &[i128],
         bases: &[usize],
         center_budget: usize,
+    ) -> Result<Self> {
+        Self::build(polynomial, radii, bases, center_budget, None)
+    }
+
+    /// Construct the same table by successively contracting coefficient axes.
+    /// The scratch budget counts temporary coefficient and kernel slots.
+    pub fn new_factored(
+        polynomial: &Polynomial,
+        radii: &[i128],
+        bases: &[usize],
+        center_budget: usize,
+        scratch_budget: usize,
+    ) -> Result<Self> {
+        Self::build(
+            polynomial,
+            radii,
+            bases,
+            center_budget,
+            Some(scratch_budget),
+        )
+    }
+
+    fn build(
+        polynomial: &Polynomial,
+        radii: &[i128],
+        bases: &[usize],
+        center_budget: usize,
+        scratch_budget: Option<usize>,
     ) -> Result<Self> {
         let bound = polynomial.bound(radii)?;
         let raw_bases: Vec<_> = bases.iter().map(|&base| base as i128).collect();
@@ -312,47 +399,13 @@ impl TaylorTable {
         let moduli: Vec<_> = raw_bases.iter().map(|base| base.pow(precision)).collect();
         let crt = Crt::new(&moduli)?;
 
-        let mut derivatives: BTreeMap<Vec<u32>, Vec<Term>> = BTreeMap::new();
-        for (exponents, coefficient) in &polynomial.terms {
-            for_orders(exponents, precision - 1, &mut Vec::new(), &mut |alpha| {
-                let mut factor = *coefficient;
-                let mut reduced = Vec::with_capacity(exponents.len());
-                for (&degree, &order) in exponents.iter().zip(alpha) {
-                    factor = factor
-                        .checked_mul(binomial(degree, order)?)
-                        .ok_or(Error::Overflow)?;
-                    reduced.push(degree - order);
-                }
-                derivatives
-                    .entry(alpha.to_vec())
-                    .or_default()
-                    .push((reduced, factor));
-                Ok(())
-            })?;
-        }
-        let mut tables = Vec::with_capacity(bases.len());
-        for ((&base, &size), &modulus) in bases.iter().zip(&sizes).zip(&moduli) {
-            let slots = size.checked_mul(derivatives.len()).ok_or(Error::Overflow)?;
-            let mut table = Vec::new();
-            table
-                .try_reserve_exact(slots)
-                .map_err(|_| Error::CenterBudget)?;
-            for mut index in 0..size {
-                let mut center = vec![0; radii.len()];
-                for x in center.iter_mut().rev() {
-                    *x = (index % base) as i128;
-                    index /= base;
-                }
-                table.extend(
-                    derivatives
-                        .values()
-                        .map(|terms| evaluate_mod(terms, &center, modulus)),
-                );
-            }
-            tables.push(table);
-        }
+        let (orders, tables) = if let Some(budget) = scratch_budget {
+            factored::build_tables(polynomial, bases, &sizes, &moduli, precision, budget)?
+        } else {
+            scalar_tables(polynomial, bases, &sizes, &moduli, precision)?
+        };
         let mut power_lengths = vec![1; radii.len()];
-        for alpha in derivatives.keys() {
+        for alpha in &orders {
             for (length, &exponent) in power_lengths.iter_mut().zip(alpha) {
                 *length = (*length).max(exponent as usize + 1);
             }
@@ -363,7 +416,7 @@ impl TaylorTable {
             bound,
             crt,
             precision,
-            orders: derivatives.into_keys().collect(),
+            orders,
             power_lengths,
             tables,
         })
@@ -510,9 +563,30 @@ mod tests {
     }
 
     #[test]
+    fn factored_layout_matches_scalar_on_sparse_rectangular_input() {
+        let p = Polynomial::new(
+            3,
+            vec![(vec![3, 0, 1], -7), (vec![0, 5, 0], 9), (vec![0, 0, 0], -2)],
+        )
+        .unwrap();
+        let radii = [3, 2, 1];
+        let baseline = TaylorTable::new(&p, &radii, &[4, 3, 5], 216).unwrap();
+        let candidate = TaylorTable::new_factored(&p, &radii, &[4, 3, 5], 216, 1024).unwrap();
+        assert!(baseline == candidate);
+        for point in [[-3, 2, 1], [1, -2, -1], [0, 0, 0]] {
+            assert_eq!(candidate.evaluate(&point), p.evaluate(&point));
+        }
+        assert!(matches!(
+            TaylorTable::new_factored(&p, &radii, &[4, 3, 5], 216, 10),
+            Err(Error::TensorBudget)
+        ));
+    }
+
+    #[test]
     fn zero_polynomial_and_checked_overflow() {
         let p = Polynomial::new(1, vec![(vec![3], 1), (vec![3], -1)]).unwrap();
         let table = TaylorTable::new(&p, &[9], &[2, 3], 5).unwrap();
+        assert!(table == TaylorTable::new_factored(&p, &[9], &[2, 3], 5, 0).unwrap());
         assert_eq!(table.evaluate(&[-9]), Ok(0));
         assert_eq!(table.size().coefficient_slots, 0);
         let p = Polynomial::new(1, vec![(vec![2], 1)]).unwrap();

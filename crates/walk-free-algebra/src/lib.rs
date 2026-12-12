@@ -16,6 +16,7 @@ pub enum Error {
     OutOfRange,
     Overflow,
     CenterBudget,
+    TensorBudget,
 }
 
 impl fmt::Display for Error {
@@ -27,6 +28,7 @@ impl fmt::Display for Error {
             Self::OutOfRange => "value is outside the declared range",
             Self::Overflow => "arithmetic exceeds the supported integer range",
             Self::CenterBudget => "the Hasse table exceeds its center budget",
+            Self::TensorBudget => "the factored Hasse construction exceeds its scratch budget",
         };
         f.write_str(message)
     }

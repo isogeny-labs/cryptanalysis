@@ -60,7 +60,8 @@ impl ReplayCase {
             })
             .collect::<Result<_>>()?;
         let polynomial = Polynomial::new(dimension, terms)?;
-        let table = TaylorTable::new(&polynomial, &radii, bases, 1000)?;
+        let table = TaylorTable::new_factored(&polynomial, &radii, bases, 1000, 4096)?;
+        assert!(table == TaylorTable::new(&polynomial, &radii, bases, 1000)?);
         let range = (2 * table.bound() + 1)
             .max(2)
             .checked_pow(4)
@@ -330,7 +331,10 @@ fn extended_polynomials(exact: &mut impl Write, timing: &mut Option<File>) -> Re
                 .collect();
             let polynomial = Polynomial::new(dimension, coefficients)?;
             let build = || TaylorTable::new(&polynomial, &radii, &[2, 3, 5], 1000).unwrap();
-            let table = build();
+            let build_factored =
+                || TaylorTable::new_factored(&polynomial, &radii, &[2, 3, 5], 1000, 4096).unwrap();
+            let table = build_factored();
+            assert!(table == build());
             let mut checksum = 0;
             for point in &points {
                 let expected = polynomial.evaluate(point)?;
@@ -350,6 +354,18 @@ fn extended_polynomials(exact: &mut impl Write, timing: &mut Option<File>) -> Re
                 size.model_bytes
             )?;
             if let Some(timing) = timing {
+                let scalar = || black_box(build()).size();
+                let factored = || black_box(build_factored()).size();
+                let (plain_setup, factored_setup) = samples(scalar, factored, 6);
+                let (setup_aa, setup_control) = samples(scalar, scalar, 6);
+                writeln!(
+                    timing,
+                    "construction\t{dimension}\t{degree}\t{}\t{}\t{}\t{}",
+                    csv(&plain_setup),
+                    csv(&factored_setup),
+                    csv(&setup_aa),
+                    csv(&setup_control)
+                )?;
                 let direct = || {
                     points
                         .iter()
