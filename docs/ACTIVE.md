@@ -1,7 +1,7 @@
 # Active research tasks
 
 ## Active items
-- [ ] Classify ambient conjugacy and centralizers throughout the rotation interval in Lean (Codex, started 2026-12-12, branch codex/chebyshev-interval-conjugacy, PR #2672, follows #2671).
+- [x] Classify ambient conjugacy and centralizers throughout the rotation interval in Lean (Codex, started 2026-12-12, branch codex/chebyshev-interval-conjugacy, PR #2672, follows #2671).
 - [x] Classify type-preserving Fano symmetries and ambient conjugation in Lean (Codex, started 2026-12-12, branch codex/chebyshev-fano-symmetries, PR #2671, follows #2670).
 - [x] Determine the Fano plane of intermediate subgroups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-fano-incidence, PR #2670, follows #2669).
 - [x] Classify the subgroup interval from the rotations to the full fiber join in Lean (Codex, started 2026-12-12, branch codex/chebyshev-fiber-interval, PR #2669, follows #2668).

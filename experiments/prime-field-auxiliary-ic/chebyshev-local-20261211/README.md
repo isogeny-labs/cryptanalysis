@@ -52,6 +52,7 @@ The [central twist classification](NormalizerJoins.md) describes intersections a
 The [subgroup interval](FiberInterval.md) classifies every subgroup between the rotations and the join of the full fiber.
 The [Fano plane incidence table](FanoIncidence.md) identifies subgroup joins and intersections and the cyclic points of complementary pairs.
 The [Fano symmetry group](FanoSymmetries.md) acts by all permutations of the four nonabelian points and has a Klein kernel on cyclic points.
+The [interval conjugacy classification](IntervalConjugacy.md) recovers the rotations from squares and determines all stabilizers, centralizers and orbit counts.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
