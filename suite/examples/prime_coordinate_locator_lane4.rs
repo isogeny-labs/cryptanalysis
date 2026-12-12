@@ -29,6 +29,19 @@ const CURVE_SEEDS: [u64; 3] = [
 ];
 const BASE_PANEL: [usize; 3] = [12, 20, 28];
 
+// The successor is opt-in so the original lane-4 command and frozen evidence
+// retain their old execution path.
+const SUCCESSOR_PARENT_COMMIT: &str = "4243f4d4080ea2eba3ee2d27eeb45791501ba3df";
+const SUCCESSOR_MASTER_LOW64: u64 = 0x2026_1211_0006;
+const SUCCESSOR_NATURAL_DOMAIN: u64 = 0x4c06_0001_0000_0000;
+const SUCCESSOR_COLLISION_DOMAIN: u64 = 0x4c06_0002_0000_0000;
+const SUCCESSOR_CURVE_SEEDS: [u64; 3] = [
+    0x4c06_0000_0000_0001,
+    0x4c06_0000_0000_0002,
+    0x4c06_0000_0000_0003,
+];
+const SUCCESSOR_FRESH_CURVE_SEED: u64 = 0x4c06_0000_0000_0011;
+
 #[inline]
 fn mm(a: u64, b: u64, m: u64) -> u64 {
     ((a as u128 * b as u128) % m as u128) as u64
@@ -57,6 +70,17 @@ fn splitmix64(state: &mut u64) -> u64 {
 fn derived_seed(domain: u64, curve_seed: u64, base_size: usize, residual_count: u64) -> u64 {
     let mut state =
         MASTER_LOW64 ^ domain ^ curve_seed ^ ((base_size as u64) << 32) ^ residual_count;
+    splitmix64(&mut state)
+}
+
+fn successor_derived_seed(
+    domain: u64,
+    curve_seed: u64,
+    base_size: usize,
+    residual_count: u64,
+) -> u64 {
+    let mut state =
+        SUCCESSOR_MASTER_LOW64 ^ domain ^ curve_seed ^ ((base_size as u64) << 32) ^ residual_count;
     splitmix64(&mut state)
 }
 
@@ -508,6 +532,282 @@ fn cascade_query(
     (found, stats)
 }
 
+/// Accounting for the successor's compact `(D2,G,w)` circuit.  The block
+/// entry count is the resident locator state; output and rank accounting are
+/// deliberately separate so neither can be hidden in a probe ratio.
+#[derive(Clone, Debug, Default, Serialize)]
+struct CircuitAccount {
+    target_w: Option<u64>,
+    d2_entries: usize,
+    g_columns: usize,
+    triple_count: usize,
+    block_count: usize,
+    block_size_bound: usize,
+    max_block_entries: usize,
+    max_block_bytes: usize,
+    total_block_entries: u64,
+    circuit_emissions: u64,
+    block_build_emissions: u64,
+    target_stream_emissions: u64,
+    target_probes: u64,
+    output_candidates: u64,
+    output_canonical: usize,
+    output_scalar_entries: usize,
+    output_bytes: usize,
+    output_sort_comparisons: u64,
+    output_dedup_scans: u64,
+    witness_verifications: u64,
+    charged_target_work: u64,
+    query_group_ops: u64,
+}
+
+impl CircuitAccount {
+    fn add(&mut self, other: &CircuitAccount) {
+        self.d2_entries = self.d2_entries.max(other.d2_entries);
+        self.g_columns = self.g_columns.max(other.g_columns);
+        self.triple_count = self.triple_count.max(other.triple_count);
+        self.block_count = self.block_count.max(other.block_count);
+        self.block_size_bound = self.block_size_bound.max(other.block_size_bound);
+        self.max_block_entries = self.max_block_entries.max(other.max_block_entries);
+        self.max_block_bytes = self.max_block_bytes.max(other.max_block_bytes);
+        self.total_block_entries += other.total_block_entries;
+        self.circuit_emissions += other.circuit_emissions;
+        self.block_build_emissions += other.block_build_emissions;
+        self.target_stream_emissions += other.target_stream_emissions;
+        self.target_probes += other.target_probes;
+        self.output_candidates += other.output_candidates;
+        self.output_canonical += other.output_canonical;
+        self.output_scalar_entries += other.output_scalar_entries;
+        self.output_bytes = self.output_bytes.max(other.output_bytes);
+        self.output_sort_comparisons += other.output_sort_comparisons;
+        self.output_dedup_scans += other.output_dedup_scans;
+        self.witness_verifications += other.witness_verifications;
+        self.charged_target_work += other.charged_target_work;
+        self.query_group_ops += other.query_group_ops;
+    }
+}
+
+/// A lazy evaluator for the ordered `(D2,G)` circuit.  Restricting the G
+/// column to k>j is a support rule, not a filter: it emits each distinct
+/// triple exactly once, including every allowed sign and infinity case.
+struct CircuitCursor<'a> {
+    curve: &'a Curve,
+    base: &'a [Pt],
+    pairs: &'a [Pair],
+    mode: SignMode,
+    pair_index: usize,
+    k: usize,
+    sign_index: usize,
+}
+
+impl<'a> CircuitCursor<'a> {
+    fn new(curve: &'a Curve, base: &'a [Pt], pairs: &'a [Pair], mode: SignMode) -> Self {
+        Self {
+            curve,
+            base,
+            pairs,
+            mode,
+            pair_index: 0,
+            k: 0,
+            sign_index: 0,
+        }
+    }
+}
+
+impl Iterator for CircuitCursor<'_> {
+    type Item = Triple;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        while self.pair_index < self.pairs.len() {
+            let pair = &self.pairs[self.pair_index];
+            if self.k <= pair.ids[1] {
+                self.k = pair.ids[1] + 1;
+                self.sign_index = 0;
+            }
+            if self.k >= self.base.len() {
+                self.pair_index += 1;
+                self.k = 0;
+                self.sign_index = 0;
+                continue;
+            }
+            let k = self.k;
+            let sk = self.mode.second_signs()[self.sign_index];
+            self.sign_index += 1;
+            if self.sign_index == self.mode.second_signs().len() {
+                self.sign_index = 0;
+                self.k += 1;
+            }
+            let point = self
+                .curve
+                .add(&pair.point, &signed(self.curve, &self.base[k], sk));
+            return Some(Triple {
+                ids: [pair.ids[0], pair.ids[1], k],
+                signs: [pair.signs[0], pair.signs[1], sk],
+                point,
+            });
+        }
+        None
+    }
+}
+
+fn circuit_pair_inventory(pair_map: &HashMap<Option<u64>, Vec<Pair>>) -> Vec<Pair> {
+    let mut pairs: Vec<Pair> = pair_map
+        .values()
+        .flat_map(|entries| entries.iter().cloned())
+        .collect();
+    pairs.sort_by(|a, b| (a.ids, a.signs).cmp(&(b.ids, b.signs)));
+    pairs
+}
+
+fn ceil_sqrt(value: usize) -> usize {
+    let mut root: usize = 1;
+    while root.saturating_mul(root) < value {
+        root += 1;
+    }
+    root
+}
+
+fn circuit_triple_count(base_size: usize, pairs: &[Pair], mode: SignMode) -> usize {
+    pairs
+        .iter()
+        .map(|pair| (base_size - pair.ids[1] - 1) * mode.second_signs().len())
+        .sum()
+}
+
+/// Exact blocked target intersection.  A block is the only triple hash table
+/// retained at once.  The second stream is complete, so an empty result is an
+/// exact miss rather than an unknown filtered result.
+fn circuit_blocked_query(
+    curve: &Curve,
+    base: &[Pt],
+    residual: &Pt,
+    w: Option<u64>,
+    pairs: &[Pair],
+    mode: SignMode,
+) -> (Vec<Witness>, LocateStats, CircuitAccount) {
+    assert_eq!(w, xkey(residual), "target w must be the residual x-key");
+    let mut stats = LocateStats::default();
+    let mut account = CircuitAccount {
+        target_w: w,
+        d2_entries: pairs.len(),
+        g_columns: base.len(),
+        ..CircuitAccount::default()
+    };
+    let triple_count = circuit_triple_count(base.len(), pairs, mode);
+    let block_count = ceil_sqrt(base.len());
+    let block_size = triple_count.div_ceil(block_count);
+    account.triple_count = triple_count;
+    account.block_count = block_count;
+    account.block_size_bound = block_size;
+    let mut found = Vec::new();
+
+    for block_index in 0..block_count {
+        let start = block_index * block_size;
+        if start >= triple_count {
+            break;
+        }
+        let end = (start + block_size).min(triple_count);
+        let mut block = Vec::with_capacity(end - start);
+        for (ordinal, triple) in CircuitCursor::new(curve, base, pairs, mode).enumerate() {
+            account.circuit_emissions += 1;
+            account.block_build_emissions += 1;
+            if ordinal >= start && ordinal < end {
+                block.push(triple);
+            }
+            if ordinal + 1 >= end {
+                break;
+            }
+        }
+        account.total_block_entries += block.len() as u64;
+        account.max_block_entries = account.max_block_entries.max(block.len());
+        let block_bytes =
+            block.capacity() * (std::mem::size_of::<Triple>() + std::mem::size_of::<usize>());
+        account.max_block_bytes = account.max_block_bytes.max(block_bytes);
+        let mut block_map: HashMap<Option<u64>, Vec<usize>> = HashMap::new();
+        for (index, triple) in block.iter().enumerate() {
+            block_map
+                .entry(xkey(&triple.point))
+                .or_default()
+                .push(index);
+        }
+
+        for triple in CircuitCursor::new(curve, base, pairs, mode) {
+            account.circuit_emissions += 1;
+            account.target_stream_emissions += 1;
+            stats.outer_triples += 1;
+            for &st in mode.outer_signs() {
+                let tp = signed(curve, &triple.point, st);
+                let rem = curve.sub(residual, &tp);
+                stats.probes += 1;
+                account.target_probes += 1;
+                let Some(hits) = block_map.get(&xkey(&rem)) else {
+                    continue;
+                };
+                for &ui in hits {
+                    let u = &block[ui];
+                    if triple.ids.iter().any(|id| u.ids.contains(id)) {
+                        continue;
+                    }
+                    for &su in mode.outer_signs() {
+                        if rem != signed(curve, &u.point, su) {
+                            continue;
+                        }
+                        stats.candidate_checks += 1;
+                        let ids = [
+                            triple.ids[0],
+                            triple.ids[1],
+                            triple.ids[2],
+                            u.ids[0],
+                            u.ids[1],
+                            u.ids[2],
+                        ];
+                        let signs = [
+                            st * triple.signs[0],
+                            st * triple.signs[1],
+                            st * triple.signs[2],
+                            su * u.signs[0],
+                            su * u.signs[1],
+                            su * u.signs[2],
+                        ];
+                        let witness = Witness::new(&ids, &signs);
+                        account.output_candidates += 1;
+                        account.witness_verifications += 1;
+                        if verify_witness(curve, base, residual, &witness) {
+                            found.push(witness);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    found.sort_by(|left, right| {
+        account.output_sort_comparisons += 1;
+        left.cmp(right)
+    });
+    account.output_dedup_scans = found.len() as u64;
+    found.dedup();
+    stats.verified_witnesses = found.len() as u64;
+    stats.group_ops = curve.ops();
+    account.output_canonical = found.len();
+    account.output_scalar_entries = found.len() * 12;
+    account.output_bytes = found.capacity() * std::mem::size_of::<Witness>()
+        + found
+            .iter()
+            .map(|witness| {
+                witness.ids.capacity() * std::mem::size_of::<u16>()
+                    + witness.signs.capacity() * std::mem::size_of::<i8>()
+            })
+            .sum::<usize>();
+    account.charged_target_work = account.circuit_emissions
+        + account.target_probes
+        + stats.candidate_checks
+        + account.witness_verifications
+        + account.output_sort_comparisons
+        + account.output_dedup_scans;
+    account.query_group_ops = stats.group_ops;
+    (found, stats, account)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn run_arm(
     arm: Arm,
@@ -754,6 +1054,268 @@ fn analyze_batches(curve: &Curve, q: &Pt, base_size: usize, batches: &[Batch]) -
         "scalar_verified": scalar_verified,
         "accepted": rank_valid && scalar_verified
     })
+}
+
+/// Incremental reduced row echelon form used only by the successor.  It keeps
+/// the same augmented-system semantics as `analyze_target` without retaining
+/// one dense row per returned witness.
+#[derive(Clone, Debug)]
+struct StreamingRref {
+    width: usize,
+    modulus: u64,
+    augmented: bool,
+    rows: Vec<Vec<u64>>,
+    pivots: Vec<usize>,
+    consistent: bool,
+    field_ops: u64,
+    inversions: u64,
+    insertions: u64,
+    max_rows: usize,
+}
+
+impl StreamingRref {
+    fn new(width: usize, modulus: u64, augmented: bool) -> Self {
+        Self {
+            width,
+            modulus,
+            augmented,
+            rows: Vec::new(),
+            pivots: Vec::new(),
+            consistent: true,
+            field_ops: 0,
+            inversions: 0,
+            insertions: 0,
+            max_rows: 0,
+        }
+    }
+
+    fn insert(&mut self, mut row: Vec<u64>) {
+        assert_eq!(row.len(), self.width + usize::from(self.augmented));
+        self.insertions += 1;
+        for i in 0..self.pivots.len() {
+            let pivot = self.pivots[i];
+            let factor = row[pivot] % self.modulus;
+            if factor == 0 {
+                continue;
+            }
+            for c in 0..row.len() {
+                row[c] = sm(
+                    row[c],
+                    mm(factor, self.rows[i][c], self.modulus),
+                    self.modulus,
+                );
+                self.field_ops += 1;
+            }
+        }
+        let Some(pivot) = (0..self.width).find(|&col| row[col] % self.modulus != 0) else {
+            if self.augmented && row[self.width] % self.modulus != 0 {
+                self.consistent = false;
+            }
+            return;
+        };
+        let inverse = inv_mod(row[pivot] % self.modulus, self.modulus);
+        self.inversions += 1;
+        for value in &mut row {
+            *value = mm(*value, inverse, self.modulus);
+            self.field_ops += 1;
+        }
+        for existing in &mut self.rows {
+            let factor = existing[pivot];
+            if factor == 0 {
+                continue;
+            }
+            for c in 0..existing.len() {
+                existing[c] = sm(existing[c], mm(factor, row[c], self.modulus), self.modulus);
+                self.field_ops += 1;
+            }
+        }
+        let position = self
+            .pivots
+            .iter()
+            .position(|&existing| existing > pivot)
+            .unwrap_or(self.pivots.len());
+        self.pivots.insert(position, pivot);
+        self.rows.insert(position, row);
+        self.max_rows = self.max_rows.max(self.rows.len());
+    }
+
+    fn target_analysis(&self, curve: &Curve, q: &Pt, base_size: usize) -> TargetAnalysis {
+        if self.rows.is_empty() {
+            return TargetAnalysis {
+                matrix_rank: 0,
+                consistent: self.consistent,
+                target_unique: false,
+                recovered: None,
+                verified_u64: false,
+                verified_biguint: false,
+            };
+        }
+        let width = base_size + 1;
+        let mut particular = vec![0u64; width];
+        for (i, &col) in self.pivots.iter().enumerate() {
+            particular[col] = self.rows[i][width];
+        }
+        let free: Vec<usize> = (0..width).filter(|c| !self.pivots.contains(c)).collect();
+        let mut target_changes = false;
+        for f in free {
+            let mut v = vec![0u64; width];
+            v[f] = 1;
+            for (i, &col) in self.pivots.iter().enumerate() {
+                v[col] = sm(0, self.rows[i][f], self.modulus);
+            }
+            if v[base_size] != 0 {
+                target_changes = true;
+                break;
+            }
+        }
+        let target_unique = self.consistent && !target_changes;
+        let recovered = target_unique.then_some(particular[base_size]);
+        let verified_u64 = recovered.is_some_and(|d| curve.mul(&curve.g, d) == *q);
+        let verified_biguint = recovered.is_some_and(|d| verify_biguint(curve, q, d));
+        TargetAnalysis {
+            matrix_rank: self.pivots.len(),
+            consistent: self.consistent,
+            target_unique,
+            recovered,
+            verified_u64,
+            verified_biguint,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct SuccessorBatch {
+    alpha: u64,
+    beta: u64,
+    residual: Pt,
+    witness_count: usize,
+}
+
+#[derive(Clone, Debug)]
+struct SuccessorAnalyzer {
+    base_size: usize,
+    relation: StreamingRref,
+    descriptor: StreamingRref,
+    batches: Vec<SuccessorBatch>,
+    witness_rows: usize,
+}
+
+impl SuccessorAnalyzer {
+    fn new(base_size: usize, modulus: u64) -> Self {
+        Self {
+            base_size,
+            relation: StreamingRref::new(base_size + 1, modulus, true),
+            descriptor: StreamingRref::new(3, modulus, false),
+            batches: Vec::new(),
+            witness_rows: 0,
+        }
+    }
+
+    fn observe(&mut self, alpha: u64, beta: u64, residual: Pt, witnesses: &[Witness], n: u64) {
+        for witness in witnesses {
+            let mut row = vec![0u64; self.base_size + 2];
+            for (&i, &sign) in witness.ids.iter().zip(witness.signs.iter()) {
+                let value = if sign == 1 { 1 } else { n - 1 };
+                row[i as usize] = am(row[i as usize], value, n);
+            }
+            row[self.base_size] = sm(0, beta, n);
+            row[self.base_size + 1] = alpha;
+            self.relation.insert(row);
+            let h = witness.h().rem_euclid(n as i64) as u64;
+            self.descriptor.insert(vec![alpha, h, sm(0, beta, n)]);
+            self.witness_rows += 1;
+        }
+        self.batches.push(SuccessorBatch {
+            alpha,
+            beta,
+            residual,
+            witness_count: witnesses.len(),
+        });
+    }
+
+    fn finish(&self, curve: &Curve, q: &Pt) -> Value {
+        let n = curve.n;
+        let target = self.relation.target_analysis(curve, q, self.base_size);
+        let target_scalar_replays = usize::from(target.recovered.is_some());
+        let mut special_scalar_replays = 0usize;
+        let mut special: Option<(usize, usize, u64, bool, bool)> = None;
+        for i in 0..self.batches.len() {
+            for j in (i + 1)..self.batches.len() {
+                let left = &self.batches[i];
+                let right = &self.batches[j];
+                if left.residual != right.residual
+                    || left.beta == right.beta
+                    || left.witness_count == 0
+                    || right.witness_count == 0
+                {
+                    continue;
+                }
+                let denominator = sm(left.beta, right.beta, n);
+                let d = mm(sm(right.alpha, left.alpha, n), inv_mod(denominator, n), n);
+                let ok_u64 = curve.mul(&curve.g, d) == *q;
+                let ok_big = verify_biguint(curve, q, d);
+                special_scalar_replays += 1;
+                if special.is_none() {
+                    special = Some((i, j, d, ok_u64, ok_big));
+                }
+            }
+        }
+        let special_verified = special.is_some_and(|(_, _, _, a, b)| a && b);
+        let rank_valid = self.descriptor.pivots.len() >= 3 || special_verified;
+        let recovered = if special_verified {
+            special.map(|(_, _, d, _, _)| d)
+        } else {
+            target.recovered
+        };
+        let scalar_verified =
+            recovered.is_some_and(|d| curve.mul(&curve.g, d) == *q && verify_biguint(curve, q, d));
+        let final_scalar_replays = usize::from(recovered.is_some());
+        let total_scalar_replays =
+            target_scalar_replays + special_scalar_replays + final_scalar_replays;
+        let relation_basis_entries = self.relation.max_rows * (self.base_size + 2);
+        let descriptor_basis_entries = self.descriptor.max_rows * 3;
+        json!({
+            "witness_rows": self.witness_rows,
+            "descriptor_rank": self.descriptor.pivots.len(),
+            "matrix": target,
+            "special_collision": special.map(|(i,j,d,a,b)| json!({
+                "batch_i": i,
+                "batch_j": j,
+                "alpha_i": self.batches[i].alpha,
+                "beta_i": self.batches[i].beta,
+                "alpha_j": self.batches[j].alpha,
+                "beta_j": self.batches[j].beta,
+                "residual": [self.batches[i].residual.x, self.batches[i].residual.y],
+                "recovered": d,
+                "verified_u64": a,
+                "verified_biguint": b
+            })),
+            "rank_valid": rank_valid,
+            "recovered": recovered,
+            "scalar_verified": scalar_verified,
+            "accepted": rank_valid && scalar_verified,
+            "rank_accounting": {
+                "relation_row_insertions": self.relation.insertions,
+                "descriptor_row_insertions": self.descriptor.insertions,
+                "relation_field_ops": self.relation.field_ops,
+                "descriptor_field_ops": self.descriptor.field_ops,
+                "relation_inversions": self.relation.inversions,
+                "descriptor_inversions": self.descriptor.inversions,
+                "relation_basis_rows": self.relation.rows.len(),
+                "descriptor_basis_rows": self.descriptor.rows.len(),
+                "max_relation_basis_scalar_entries": relation_basis_entries,
+                "max_descriptor_basis_scalar_entries": descriptor_basis_entries,
+                "consistent": self.relation.consistent
+            },
+            "scalar_replay_accounting": {
+                "target_replays_per_arithmetic_path": target_scalar_replays,
+                "special_collision_replays_per_arithmetic_path": special_scalar_replays,
+                "final_replays_per_arithmetic_path": final_scalar_replays,
+                "u64_replays": total_scalar_replays,
+                "biguint_replays": total_scalar_replays
+            }
+        })
+    }
 }
 
 fn direct_truth(curve: &Curve, base: &[Pt], mode: SignMode) -> HashMap<Pt, Vec<Witness>> {
@@ -1139,8 +1701,584 @@ fn run_natural_cell(
     ok
 }
 
+fn choose3(base_size: usize) -> u64 {
+    if base_size < 3 {
+        return 0;
+    }
+    (base_size as u64 * (base_size as u64 - 1) * (base_size as u64 - 2)) / 6
+}
+
+#[allow(clippy::too_many_arguments)]
+fn successor_query(
+    circuit: bool,
+    curve: &Curve,
+    base: &[Pt],
+    residual: &Pt,
+    triples: &[Triple],
+    triple_map: &HashMap<Option<u64>, Vec<usize>>,
+    pairs: &[Pair],
+    mode: SignMode,
+) -> (Vec<Witness>, LocateStats, CircuitAccount) {
+    if circuit {
+        circuit_blocked_query(curve, base, residual, xkey(residual), pairs, mode)
+    } else {
+        let (witnesses, stats) = generic_query(curve, base, residual, triples, triple_map, mode);
+        let account = CircuitAccount {
+            query_group_ops: stats.group_ops,
+            output_canonical: witnesses.len(),
+            output_scalar_entries: witnesses.len() * 12,
+            ..CircuitAccount::default()
+        };
+        (witnesses, stats, account)
+    }
+}
+
+fn successor_stream_hash(digests: &[String]) -> String {
+    let mut stream_hash = Sha256::new();
+    for digest in digests {
+        stream_hash.update((digest.len() as u64).to_le_bytes());
+        stream_hash.update(digest.as_bytes());
+    }
+    hex::encode(stream_hash.finalize())
+}
+
+fn successor_object_gate(
+    base_size: usize,
+    account: &CircuitAccount,
+    max_output_witnesses: usize,
+    rank_basis_entries: usize,
+) -> (usize, bool) {
+    let largest = account
+        .d2_entries
+        .max(account.max_block_entries)
+        .max(max_output_witnesses)
+        .max(rank_basis_entries);
+    (largest, largest < base_size.saturating_pow(3))
+}
+
+fn successor_probe_gate(
+    base_size: usize,
+    mode: SignMode,
+    stats: &LocateStats,
+    witnesses: usize,
+) -> bool {
+    // The bound is evaluated on exact misses only.  In particular, signed
+    // mode does not divide by its eight global/sign representatives.
+    let _ = mode;
+    witnesses != 0 || stats.probes < base_size as u64 * choose3(base_size)
+}
+
+fn successor_work_gate(base_size: usize, account: &CircuitAccount, witnesses: usize) -> bool {
+    // Unlike the probe-only diagnostic, this includes circuit regeneration,
+    // candidate handling, witness verification and output canonicalization.
+    witnesses != 0 || account.charged_target_work < base_size as u64 * choose3(base_size)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_successor_exhaustive(
+    out: &mut dyn Write,
+    curve: &Curve,
+    base_size: usize,
+    label: &str,
+) -> bool {
+    let base = FactorBase::build(curve, base_size).points;
+    assert_eq!(base.len(), base_size, "fresh exhaustive base is too small");
+    curve.reset_ops();
+    let (triples, triple_map) = build_triples(curve, &base, SignMode::Signed);
+    let triple_setup_ops = curve.ops();
+    curve.reset_ops();
+    let pair_map = build_pairs(curve, &base, SignMode::Signed);
+    let pair_setup_ops = curve.ops();
+    let pairs = circuit_pair_inventory(&pair_map);
+    curve.reset_ops();
+    let truth = direct_truth(curve, &base, SignMode::Signed);
+    let truth_setup_ops = curve.ops();
+    let residuals: Vec<(u64, u64, Pt)> = (1..curve.n)
+        .map(|delta| (0, 0, curve.mul(&curve.g, delta)))
+        .collect();
+
+    let mut generic_stats = LocateStats::default();
+    let mut circuit_stats = LocateStats::default();
+    let mut circuit_account = CircuitAccount::default();
+    let mut generic_digests = Vec::new();
+    let mut circuit_digests = Vec::new();
+    let mut generic_counts = Vec::new();
+    let mut circuit_counts = Vec::new();
+    let mut truth_mismatches = 0;
+    let mut generic_circuit_mismatches = 0;
+    let mut exact_misses = 0;
+    let mut probe_gate = true;
+    let mut work_gate = true;
+    let mut max_output = 0;
+    let mut ok = true;
+
+    for &(_, _, residual) in &residuals {
+        let expected = truth.get(&residual).cloned().unwrap_or_default();
+        curve.reset_ops();
+        let (generic, gs, _) = successor_query(
+            false,
+            curve,
+            &base,
+            &residual,
+            &triples,
+            &triple_map,
+            &pairs,
+            SignMode::Signed,
+        );
+        curve.reset_ops();
+        let (circuit, cs, ca) = successor_query(
+            true,
+            curve,
+            &base,
+            &residual,
+            &triples,
+            &triple_map,
+            &pairs,
+            SignMode::Signed,
+        );
+        if generic != expected {
+            truth_mismatches += 1;
+        }
+        if circuit != expected {
+            truth_mismatches += 1;
+        }
+        if generic != circuit {
+            generic_circuit_mismatches += 1;
+        }
+        if circuit.is_empty() {
+            exact_misses += 1;
+            probe_gate &= successor_probe_gate(base_size, SignMode::Signed, &cs, circuit.len());
+            work_gate &= successor_work_gate(base_size, &ca, circuit.len());
+        }
+        if circuit
+            .iter()
+            .any(|witness| !verify_witness(curve, &base, &residual, witness))
+        {
+            ok = false;
+        }
+        max_output = max_output.max(circuit.len());
+        generic_stats.add(&gs);
+        circuit_stats.add(&cs);
+        circuit_account.add(&ca);
+        generic_counts.push(generic.len());
+        circuit_counts.push(circuit.len());
+        generic_digests.push(witness_digest(&generic));
+        circuit_digests.push(witness_digest(&circuit));
+    }
+    ok &= truth_mismatches == 0 && generic_circuit_mismatches == 0;
+    let (largest_object, object_gate) =
+        successor_object_gate(base_size, &circuit_account, max_output, 0);
+    for (arm, stats, counts, digests) in [
+        (
+            "generic_full",
+            &generic_stats,
+            &generic_counts,
+            &generic_digests,
+        ),
+        (
+            "circuit_blocked",
+            &circuit_stats,
+            &circuit_counts,
+            &circuit_digests,
+        ),
+    ] {
+        writeln!(
+            out,
+            "{}",
+            json!({
+                "kind": "successor_exhaustive_arm",
+                "fresh_control": label,
+                "arm": arm,
+                "p": curve.p,
+                "n": curve.n,
+                "a": curve.a,
+                "b": curve.b,
+                "g": [curve.g.x, curve.g.y],
+                "base_size": base_size,
+                "sign_mode": SignMode::Signed.label(),
+                "targets": residuals.len(),
+                "truth_mismatches": truth_mismatches,
+                "generic_circuit_mismatches": generic_circuit_mismatches,
+                "exact_misses": exact_misses,
+                "witness_counts": counts,
+                "witness_stream_sha256": successor_stream_hash(digests),
+                "stats": stats,
+                "triple_setup_ops": if arm == "generic_full" { triple_setup_ops } else { 0 },
+                "pair_setup_ops": if arm == "circuit_blocked" { pair_setup_ops } else { 0 },
+                "truth_setup_ops": truth_setup_ops,
+                "circuit": if arm == "circuit_blocked" { json!(circuit_account) } else { Value::Null },
+                "exact_miss_probe_gate": if arm == "circuit_blocked" { json!(probe_gate) } else { Value::Null },
+                "exact_miss_charged_work_gate": if arm == "circuit_blocked" { json!(work_gate) } else { Value::Null },
+                "largest_resident_entries_including_output": largest_object,
+                "resident_object_gate": if arm == "circuit_blocked" { json!(object_gate) } else { Value::Null }
+            })
+        )
+        .unwrap();
+    }
+    writeln!(
+        out,
+        "{}",
+        json!({
+            "kind": "successor_exhaustive_comparison",
+            "fresh_control": label,
+            "generic_circuit_set_equal": generic_circuit_mismatches == 0,
+            "direct_truth_set_equal": truth_mismatches == 0,
+            "controls_valid": ok,
+            "signed_unscaled_probe_gate": probe_gate,
+            "signed_unscaled_charged_work_gate": work_gate,
+            "resident_object_gate": object_gate
+        })
+    )
+    .unwrap();
+    ok
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_successor_natural_cell(
+    out: &mut dyn Write,
+    inst: &Instance,
+    curve_seed: u64,
+    base_size: usize,
+    residual_count: u64,
+    collision_panel: bool,
+) -> bool {
+    let curve = &inst.curve;
+    let base = FactorBase::build(curve, base_size).points;
+    curve.reset_ops();
+    let (triples, triple_map) = build_triples(curve, &base, SignMode::AllPositive);
+    let triple_setup_ops = curve.ops();
+    curve.reset_ops();
+    let pair_map = build_pairs(curve, &base, SignMode::AllPositive);
+    let pair_setup_ops = curve.ops();
+    let pairs = circuit_pair_inventory(&pair_map);
+    let domain = if collision_panel {
+        SUCCESSOR_COLLISION_DOMAIN
+    } else {
+        SUCCESSOR_NATURAL_DOMAIN
+    };
+    let stream_curve_seed = if collision_panel { 101 } else { curve_seed };
+    let seed = successor_derived_seed(domain, stream_curve_seed, base_size, residual_count);
+    let residuals = residuals_from_seed(curve, &inst.q, seed, residual_count);
+    let mut generic_analyzer = SuccessorAnalyzer::new(base_size, curve.n);
+    let mut circuit_analyzer = SuccessorAnalyzer::new(base_size, curve.n);
+    let mut generic_stats = LocateStats::default();
+    let mut circuit_stats = LocateStats::default();
+    let mut circuit_account = CircuitAccount::default();
+    let mut generic_digests = Vec::new();
+    let mut circuit_digests = Vec::new();
+    let mut generic_counts = Vec::new();
+    let mut circuit_counts = Vec::new();
+    let mut generic_found = Vec::new();
+    let mut circuit_found = Vec::new();
+    let mut set_mismatches = 0;
+    let mut exact_misses = 0;
+    let mut probe_gate = true;
+    let mut work_gate = true;
+    let mut max_output = 0;
+
+    for &(alpha, beta, residual) in &residuals {
+        curve.reset_ops();
+        let (generic, gs, _) = successor_query(
+            false,
+            curve,
+            &base,
+            &residual,
+            &triples,
+            &triple_map,
+            &pairs,
+            SignMode::AllPositive,
+        );
+        curve.reset_ops();
+        let (circuit, cs, ca) = successor_query(
+            true,
+            curve,
+            &base,
+            &residual,
+            &triples,
+            &triple_map,
+            &pairs,
+            SignMode::AllPositive,
+        );
+        if generic != circuit {
+            set_mismatches += 1;
+        }
+        if circuit.is_empty() {
+            exact_misses += 1;
+            probe_gate &=
+                successor_probe_gate(base_size, SignMode::AllPositive, &cs, circuit.len());
+            work_gate &= successor_work_gate(base_size, &ca, circuit.len());
+        }
+        generic_analyzer.observe(alpha, beta, residual, &generic, curve.n);
+        circuit_analyzer.observe(alpha, beta, residual, &circuit, curve.n);
+        max_output = max_output.max(circuit.len());
+        generic_stats.add(&gs);
+        circuit_stats.add(&cs);
+        circuit_account.add(&ca);
+        generic_counts.push(generic.len());
+        circuit_counts.push(circuit.len());
+        generic_found.push(!generic.is_empty());
+        circuit_found.push(!circuit.is_empty());
+        generic_digests.push(witness_digest(&generic));
+        circuit_digests.push(witness_digest(&circuit));
+    }
+    curve.reset_ops();
+    let generic_analysis = generic_analyzer.finish(curve, &inst.q);
+    let generic_rank_group_ops = curve.ops();
+    curve.reset_ops();
+    let circuit_analysis = circuit_analyzer.finish(curve, &inst.q);
+    let circuit_rank_group_ops = curve.ops();
+    let rank_decision_equal = generic_analysis["accepted"] == circuit_analysis["accepted"]
+        && generic_analysis["recovered"] == circuit_analysis["recovered"]
+        && generic_analysis["descriptor_rank"] == circuit_analysis["descriptor_rank"]
+        && generic_analysis["matrix"]["matrix_rank"] == circuit_analysis["matrix"]["matrix_rank"]
+        && generic_analysis["special_collision"] == circuit_analysis["special_collision"];
+    let rank_basis_entries = (base_size + 1) * (base_size + 2) + 12;
+    let (largest_object, object_gate) =
+        successor_object_gate(base_size, &circuit_account, max_output, rank_basis_entries);
+    let ok = set_mismatches == 0 && rank_decision_equal;
+    writeln!(
+        out,
+        "{}",
+        json!({
+            "kind": if collision_panel { "successor_special_collision_cell" } else { "successor_natural_cell" },
+            "curve_seed": format!("0x{curve_seed:016x}"),
+            "p": curve.p,
+            "n": curve.n,
+            "a": curve.a,
+            "b": curve.b,
+            "g": [curve.g.x, curve.g.y],
+            "q": [inst.q.x, inst.q.y],
+            "base_size": base_size,
+            "residual_count": residual_count,
+            "residual_seed": format!("0x{seed:016x}"),
+            "sign_mode": SignMode::AllPositive.label(),
+            "generic_circuit_set_equal": set_mismatches == 0,
+            "rank_decision_equal": rank_decision_equal,
+            "triple_table_entries": triples.len(),
+            "pair_table_entries": pairs.len(),
+            "triple_setup_ops": triple_setup_ops,
+            "pair_setup_ops": pair_setup_ops,
+            "exact_misses": exact_misses,
+            "exact_miss_probe_gate": probe_gate,
+            "exact_miss_charged_work_gate": work_gate,
+            "largest_resident_entries_including_output_and_rank_bound": largest_object,
+            "resident_object_gate": object_gate,
+            "arms": {
+                "generic_full": {
+                    "stats": generic_stats,
+                    "found": generic_found,
+                    "witness_counts": generic_counts,
+                    "witness_stream_sha256": successor_stream_hash(&generic_digests),
+                    "analysis": generic_analysis,
+                    "rank_group_ops": generic_rank_group_ops
+                },
+                "circuit_blocked": {
+                    "stats": circuit_stats,
+                    "circuit": circuit_account,
+                    "found": circuit_found,
+                    "witness_counts": circuit_counts,
+                    "witness_stream_sha256": successor_stream_hash(&circuit_digests),
+                    "analysis": circuit_analysis,
+                    "rank_group_ops": circuit_rank_group_ops
+                }
+            }
+        })
+    )
+    .unwrap();
+    ok
+}
+
+fn run_successor_rank_control(out: &mut dyn Write) -> bool {
+    let curve = public_curve();
+    let q = curve.mul(&curve.g, 17);
+    let base_size = 35;
+    let base = FactorBase::build(&curve, base_size).points;
+    curve.reset_ops();
+    let (triples, triple_map) = build_triples(&curve, &base, SignMode::AllPositive);
+    let triple_setup_ops = curve.ops();
+    curve.reset_ops();
+    let pair_map = build_pairs(&curve, &base, SignMode::AllPositive);
+    let pair_setup_ops = curve.ops();
+    let pairs = circuit_pair_inventory(&pair_map);
+    let residuals = [
+        (95, 1, curve.combine(&q, 95, 1)),
+        (96, 2, curve.combine(&q, 96, 2)),
+        (5, 3, curve.combine(&q, 5, 3)),
+    ];
+    let mut generic_analyzer = SuccessorAnalyzer::new(base_size, curve.n);
+    let mut circuit_analyzer = SuccessorAnalyzer::new(base_size, curve.n);
+    let mut generic_stats = LocateStats::default();
+    let mut circuit_stats = LocateStats::default();
+    let mut circuit_account = CircuitAccount::default();
+    let mut ok = true;
+    let mut max_output = 0;
+    let mut final_accepted = false;
+
+    for (prefix, &(alpha, beta, residual)) in residuals.iter().enumerate() {
+        curve.reset_ops();
+        let (generic, gs, _) = successor_query(
+            false,
+            &curve,
+            &base,
+            &residual,
+            &triples,
+            &triple_map,
+            &pairs,
+            SignMode::AllPositive,
+        );
+        curve.reset_ops();
+        let (circuit, cs, ca) = successor_query(
+            true,
+            &curve,
+            &base,
+            &residual,
+            &triples,
+            &triple_map,
+            &pairs,
+            SignMode::AllPositive,
+        );
+        if generic != circuit {
+            ok = false;
+        }
+        generic_analyzer.observe(alpha, beta, residual, &generic, curve.n);
+        circuit_analyzer.observe(alpha, beta, residual, &circuit, curve.n);
+        generic_stats.add(&gs);
+        circuit_stats.add(&cs);
+        circuit_account.add(&ca);
+        max_output = max_output.max(circuit.len());
+        let rank_basis_entries = (base_size + 1) * (base_size + 2) + 12;
+        let (largest_object, object_gate) =
+            successor_object_gate(base_size, &circuit_account, max_output, rank_basis_entries);
+        curve.reset_ops();
+        let generic_analysis = generic_analyzer.finish(&curve, &q);
+        let generic_rank_group_ops = curve.ops();
+        curve.reset_ops();
+        let circuit_analysis = circuit_analyzer.finish(&curve, &q);
+        let circuit_rank_group_ops = curve.ops();
+        if prefix + 1 < 3
+            && (!generic.is_empty() || !circuit.is_empty())
+            && (generic_analysis["matrix"]["target_unique"] == true
+                || circuit_analysis["matrix"]["target_unique"] == true)
+        {
+            ok = false;
+        }
+        if generic_analysis["accepted"] != circuit_analysis["accepted"]
+            || generic_analysis["recovered"] != circuit_analysis["recovered"]
+        {
+            ok = false;
+        }
+        if prefix + 1 == 3 {
+            final_accepted =
+                generic_analysis["accepted"] == true && circuit_analysis["accepted"] == true;
+        }
+        for (arm, analysis, stats, rank_group_ops) in [
+            (
+                "generic_full",
+                &generic_analysis,
+                &generic_stats,
+                generic_rank_group_ops,
+            ),
+            (
+                "circuit_blocked",
+                &circuit_analysis,
+                &circuit_stats,
+                circuit_rank_group_ops,
+            ),
+        ] {
+            writeln!(
+                out,
+                "{}",
+                json!({
+                    "kind": "successor_affine_rank_prefix",
+                    "arm": arm,
+                    "prefix": prefix + 1,
+                    "base_size": base_size,
+                    "sign_mode": SignMode::AllPositive.label(),
+                    "analysis": analysis,
+                    "stats": stats,
+                    "triple_setup_ops": if arm == "generic_full" { triple_setup_ops } else { 0 },
+                    "pair_setup_ops": if arm == "circuit_blocked" { pair_setup_ops } else { 0 },
+                    "rank_group_ops": rank_group_ops,
+                    "circuit": if arm == "circuit_blocked" { json!(circuit_account) } else { Value::Null },
+                    "largest_resident_entries_including_output_and_rank_bound": largest_object,
+                    "resident_object_gate": if arm == "circuit_blocked" { json!(object_gate) } else { Value::Null },
+                    "exact_miss_probe_gate": Value::Null,
+                    "exact_miss_charged_work_gate": Value::Null
+                })
+            )
+            .unwrap();
+        }
+    }
+    ok && final_accepted
+}
+
+fn run_six_term(args: &[String]) {
+    let lane = "research/prime_field_relation_next_20261211/six_term";
+    let protocol = format!("{lane}/PROTOCOL.md");
+    let inputs = format!("{lane}/INPUTS.json");
+    let seeds = format!("{lane}/SEED_MANIFEST.json");
+    let output_path = args
+        .windows(2)
+        .find(|pair| pair[0] == "--out")
+        .map(|pair| pair[1].clone());
+    let mut output: Box<dyn Write> = match output_path {
+        Some(path) => Box::new(fs::File::create(path).expect("create successor raw output")),
+        None => Box::new(std::io::stdout()),
+    };
+    writeln!(
+        output,
+        "{}",
+        json!({
+            "kind": "successor_run_header",
+            "study_id": "prime-field-relation-lane-4-six-term-20261211",
+            "parent_commit": SUCCESSOR_PARENT_COMMIT,
+            "protocol_sha256": file_sha256(&protocol),
+            "inputs_sha256": file_sha256(&inputs),
+            "seed_manifest_sha256": file_sha256(&seeds),
+            "rustc": "1.100.1",
+            "wall_time_claim": false,
+            "benchmark_record": false,
+            "smallx_filter": false
+        })
+    )
+    .unwrap();
+
+    let mut ok = run_successor_exhaustive(&mut output, &public_curve(), 9, "fresh_f101_b9");
+    let fresh = generate_instance(12, SUCCESSOR_FRESH_CURVE_SEED);
+    ok &= run_successor_exhaustive(&mut output, &fresh.curve, 8, "fresh_generated_b8");
+    ok &= run_successor_rank_control(&mut output);
+    for &curve_seed in &SUCCESSOR_CURVE_SEEDS {
+        let inst = generate_instance(12, curve_seed);
+        for &base_size in &BASE_PANEL {
+            ok &= run_successor_natural_cell(&mut output, &inst, curve_seed, base_size, 8, false);
+        }
+    }
+    let collision_curve = public_curve();
+    let collision_q = collision_curve.mul(&collision_curve.g, 17);
+    let collision_inst = Instance {
+        curve: collision_curve,
+        q: collision_q,
+        d: 17,
+        aut: None,
+    };
+    ok &= run_successor_natural_cell(&mut output, &collision_inst, 101, 12, 24, true);
+    writeln!(
+        output,
+        "{}",
+        json!({"kind":"successor_run_complete","controls_valid":ok})
+    )
+    .unwrap();
+    if !ok {
+        std::process::exit(2);
+    }
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
+    if args.iter().any(|arg| arg == "--six-term") {
+        run_six_term(&args);
+        return;
+    }
     let lane = "research/prime_field_relation_execution_20261210/lanes/lane4";
     let protocol = format!("{lane}/PROTOCOL.md");
     let inputs = format!("{lane}/INPUTS.json");
@@ -1261,5 +2399,73 @@ mod tests {
         let rows = vec![vec![1, 0, 0]];
         let analysis = analyze_target(&curve, &q, 1, &rows);
         assert!(!analysis.target_unique);
+    }
+
+    #[test]
+    fn circuit_cursor_emits_the_complete_ordered_triple_stream() {
+        let curve = public_curve();
+        for mode in [SignMode::AllPositive, SignMode::Signed] {
+            let base = FactorBase::build(&curve, 9).points;
+            let pair_map = build_pairs(&curve, &base, mode);
+            let pairs = circuit_pair_inventory(&pair_map);
+            let (triples, _) = build_triples(&curve, &base, mode);
+            let mut expected: Vec<Witness> = triples
+                .iter()
+                .map(|triple| Witness::new(&triple.ids, &triple.signs))
+                .collect();
+            let mut actual: Vec<Witness> = CircuitCursor::new(&curve, &base, &pairs, mode)
+                .map(|triple| Witness::new(&triple.ids, &triple.signs))
+                .collect();
+            expected.sort();
+            actual.sort();
+            assert_eq!(actual, expected);
+            assert_eq!(actual.len(), circuit_triple_count(base.len(), &pairs, mode));
+        }
+    }
+
+    #[test]
+    fn blocked_circuit_matches_generic_on_a_coordinate_target() {
+        let curve = public_curve();
+        let base = FactorBase::build(&curve, 8).points;
+        let residual = curve.mul(&curve.g, 17);
+        let (triples, triple_map) = build_triples(&curve, &base, SignMode::Signed);
+        let pair_map = build_pairs(&curve, &base, SignMode::Signed);
+        let pairs = circuit_pair_inventory(&pair_map);
+        let (generic, _) = generic_query(
+            &curve,
+            &base,
+            &residual,
+            &triples,
+            &triple_map,
+            SignMode::Signed,
+        );
+        let (blocked, _, account) = circuit_blocked_query(
+            &curve,
+            &base,
+            &residual,
+            xkey(&residual),
+            &pairs,
+            SignMode::Signed,
+        );
+        assert_eq!(blocked, generic);
+        assert_eq!(account.block_count, ceil_sqrt(base.len()));
+        assert!(account.max_block_entries < base.len().pow(3));
+    }
+
+    #[test]
+    fn streaming_rref_preserves_dense_target_semantics() {
+        let curve = public_curve();
+        let q = curve.mul(&curve.g, 17);
+        let rows = vec![vec![1, 0, 1, 4], vec![0, 1, 1, 7], vec![1, 1, 0, 9]];
+        let dense = analyze_target(&curve, &q, 2, &rows);
+        let mut streaming = StreamingRref::new(3, curve.n, true);
+        for row in rows {
+            streaming.insert(row);
+        }
+        let actual = streaming.target_analysis(&curve, &q, 2);
+        assert_eq!(actual.matrix_rank, dense.matrix_rank);
+        assert_eq!(actual.consistent, dense.consistent);
+        assert_eq!(actual.target_unique, dense.target_unique);
+        assert_eq!(actual.recovered, dense.recovered);
     }
 }
