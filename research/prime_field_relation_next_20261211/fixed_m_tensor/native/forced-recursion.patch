@@ -1,5 +1,5 @@
 diff --git a/crates/hashed-ecdl-tensor/src/contraction.rs b/crates/hashed-ecdl-tensor/src/contraction.rs
-index cf9b17193d..14ba248cbd 100644
+index cf9b17193db..110cc08089b 100644
 --- a/crates/hashed-ecdl-tensor/src/contraction.rs
 +++ b/crates/hashed-ecdl-tensor/src/contraction.rs
 @@ -59,6 +59,9 @@ pub struct Counter {
@@ -8,7 +8,7 @@ index cf9b17193d..14ba248cbd 100644
      pub functional_pruning: bool,
 +    /// Deliberately force the small non-source-admitted research root. This is
 +    /// never enabled by default and does not establish the source asymptotic regime.
-+    forced_non_source_admitted: bool,
++    pub(crate) forced_non_source_admitted: bool,
      /// Actual work diagnostics.
      pub statistics: Statistics,
  }
@@ -39,7 +39,7 @@ index cf9b17193d..14ba248cbd 100644
      /// Count all satisfying edge assignments, after fixing optional edge bits.
      /// The result is an exact nonnegative integer, not a decision approximation.
      pub fn count(
-@@ -123,6 +139,38 @@ impl Counter {
+@@ -123,6 +139,39 @@ impl Counter {
              .checked_mul(2)
              .ok_or_else(|| overflow("bipartite subdivision"))?;
          let setup = recursive::Setup::new(edges.max(2), network.maximum_degree().max(2), meter)?;
@@ -80,7 +80,7 @@ index cf9b17193d..14ba248cbd 100644
              if self.functional_leaves && network.model.is_some() {
                  self.statistics.last_backend = Some(Backend::Functional);
 diff --git a/crates/hashed-ecdl-tensor/src/contraction/packing.rs b/crates/hashed-ecdl-tensor/src/contraction/packing.rs
-index d9187feaca..6a04be06ec 100644
+index d9187feaca1..6a04be06ec3 100644
 --- a/crates/hashed-ecdl-tensor/src/contraction/packing.rs
 +++ b/crates/hashed-ecdl-tensor/src/contraction/packing.rs
 @@ -255,6 +255,22 @@ pub(super) fn pack(
@@ -107,7 +107,7 @@ index d9187feaca..6a04be06ec 100644
      graph: &Bipartite,
      parameters: &Parameters,
 diff --git a/crates/hashed-ecdl-tensor/src/contraction/recursive.rs b/crates/hashed-ecdl-tensor/src/contraction/recursive.rs
-index ebc9267807..9cf21d77b3 100644
+index ebc92678072..9cf21d77b36 100644
 --- a/crates/hashed-ecdl-tensor/src/contraction/recursive.rs
 +++ b/crates/hashed-ecdl-tensor/src/contraction/recursive.rs
 @@ -482,6 +482,37 @@ fn active(
@@ -149,7 +149,7 @@ index ebc9267807..9cf21d77b3 100644
      graph: &Bipartite,
      ring: &Ring,
 diff --git a/crates/hashed-ecdl-tensor/src/lib.rs b/crates/hashed-ecdl-tensor/src/lib.rs
-index da1046e33b..850f2e22d0 100644
+index da1046e33b4..850f2e22d0c 100644
 --- a/crates/hashed-ecdl-tensor/src/lib.rs
 +++ b/crates/hashed-ecdl-tensor/src/lib.rs
 @@ -59,6 +59,7 @@ pub mod width;
