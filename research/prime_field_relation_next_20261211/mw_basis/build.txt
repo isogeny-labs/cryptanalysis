@@ -1,0 +1,19 @@
+error[E0382]: borrow of moved value: `y`
+   --> research/prime_field_relation_next_20261211/mw_basis/mw_basis.rs:236:29
+    |
+230 |             let y = w.gcd(&c);
+    |                 - move occurs because `y` has type `Poly`, which does not implement the `Copy` trait
+...
+235 |             w = y;
+    |                 - value moved here
+236 |             c = c.div_exact(&y)?;
+    |                             ^^ value borrowed here after move
+    |
+help: consider cloning the value if the performance cost is acceptable
+    |
+235 |             w = y.clone();
+    |                  ++++++++
+
+error: aborting due to 1 previous error
+
+For more information about this error, try `rustc --explain E0382`.
