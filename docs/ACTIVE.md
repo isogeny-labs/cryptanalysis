@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [ ] Compare boundary response energies under nested enlargement in Lean (Codex, started 2026-12-12, branch codex/chebyshev-nested-flux, stacked on PR #2710).
 - [x] Determine the rational boundary response matrix in Lean (Codex, started 2026-12-12, branch codex/chebyshev-boundary-flux, PR #2710, follows #2709).
 - [x] Determine harmonic measure matrices and their nested projection laws in Lean (Codex, started 2026-12-12, branch codex/chebyshev-harmonic-measure, PR #2709, follows #2708).
 - [x] Prove the rational Dirichlet principle and maximum principle in Lean (Codex, started 2026-12-12, branch codex/chebyshev-harmonic-extension, PR #2708, follows #2707).
