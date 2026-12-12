@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [x] Classify invariant partitions of the join graph in Lean (Codex, started 2026-12-12, branch codex/chebyshev-invariant-partitions, PR #2682, follows #2681).
 - [x] Determine the semidirect structure of the join automorphism group in Lean (Codex, started 2026-12-12, branch codex/chebyshev-join-semidirect, PR #2681, follows #2680).
 - [x] Classify all automorphisms of the join graph in Lean (Codex, started 2026-12-12, branch codex/chebyshev-join-automorphisms, PR #2680, follows #2679).
 - [x] Recover lines and directions from the join graph in Lean (Codex, started 2026-12-12, branch codex/chebyshev-intrinsic-lines, PR #2679, follows #2678).
