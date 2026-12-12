@@ -1,7 +1,7 @@
 # Active research tasks
 
 ## Active items
-- [ ] Prove the grounded determinant formula for arbitrary principal deletions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-principal-complements, PR #2706, follows #2705).
+- [x] Prove the grounded determinant formula for arbitrary principal deletions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-principal-complements, PR #2706, follows #2705).
 - [x] Determine the three-vertex principal minors from effective resistances in Lean (Codex, started 2026-12-12, branch codex/chebyshev-triple-deletion, PR #2705, follows #2704).
 - [x] Relate two-row determinant updates to voltage transfer in Lean (Codex, started 2026-12-12, branch codex/chebyshev-voltage-transfer, PR #2704, follows #2703).
 - [x] Determine the rational Green matrix and effective resistances in Lean (Codex, started 2026-12-12, branch codex/chebyshev-green-matrix, PR #2703, follows #2702).
