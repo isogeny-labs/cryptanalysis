@@ -38,6 +38,7 @@ The [normal forms](InvolutionNormalForms.md) give complete labels, representativ
 The [full conjugacy test](ProjectedConjugacy.md) covers involutions with nonidentity vertex projection and counts their classes.
 The [classification of all involutions](AllInvolutionClasses.md) includes the diagonal kernel and gives the full conjugacy class totals.
 The [class sizes and centralizer orders](InvolutionCentralizers.md) distinguish the vertex and diagonal contributions for each involution.
+The [class-size histograms](InvolutionHistogram.md) give the exact multiplicities and identify all exceptional coincidences.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
