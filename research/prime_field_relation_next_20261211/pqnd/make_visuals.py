@@ -146,10 +146,10 @@ def build_pdf(main: dict, holdout: dict | None) -> None:
 
     png = Path("/tmp/opencode/pqnd-next-visual.png")
     jpg = Path("/tmp/opencode/pqnd-next-visual.jpg")
-    subprocess.run(["rsvg-convert", "-w", "1000", "-o", str(png), str(SVG)], check=True)
+    subprocess.run(["rsvg-convert", "-w", "700", "-o", str(png), str(SVG)], check=True)
     from PIL import Image as PILImage
     with PILImage.open(png) as source:
-        source.convert("RGB").save(jpg, format="JPEG", quality=55, optimize=True)
+        source.convert("RGB").save(jpg, format="JPEG", quality=35, optimize=True, progressive=False)
     with PILImage.open(jpg) as image:
         aspect = image.height / image.width
     story.extend([PageBreak(), Paragraph("Successor mechanisms and fully exposed counted work", styles["NextTitle"])])
