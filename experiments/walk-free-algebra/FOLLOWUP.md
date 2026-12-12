@@ -26,3 +26,9 @@ Compile the existing canonical sparse coefficient lists into a tree grouped by v
 | 3 | ((0,0,0), 11), ((25,0,5), -3), ((4,21,0), 7), ((0,3,18), -6), ((1,1,0), 2) |
 
 Use the existing center budget and bases (2,3,5) for the Taylor references. The sparse fixture table can use scalar construction, since the compiled Horner arm does not require a rectangular tensor. Measure six alternating direct/Horner and six alternating Horner/Taylor warm pairs, six direct A/A pairs, and six Horner compilation samples. Each arm evaluates the same ordered queries and reduces the same answers. Additional regression checks cover exponent gaps at zero and negative inputs, checked overflow, dimension failures, and the empty-variable constant. The previous exact replay must remain unchanged after filtering the new sparse rows.
+
+## Mixed-radix CRT packing
+
+For each of the 576 historical four-value words, use the input-specific absolute coefficient-sum bound evaluated on the absolute query coordinates. Compare the mixed product of the four interval widths with a common width based on the largest of those four bounds. Record the exact packed bit width and the minimum precision for the common CRT bases (2,3,5) under both encodings. Bounds and bases are predeclared public data, and range metadata and the cost of deriving it are outside the word-width metric.
+
+Check that per-lane intervals reconstruct every original value. Compute the residues by modular Horner encoding of the individual lanes, then recover the word with CRT and decode. Invalid endpoints, an undersized CRT product, singleton intervals, and checked overflow have unit controls. Exact output must replay byte-for-byte after appending the new rows, and filtering the mixed-radix rows must recover the prior run unchanged. This is an exact size and correctness comparison without timing claims.
