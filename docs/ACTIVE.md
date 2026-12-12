@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [ ] Prove a Chinese remainder theorem for invariant join classes in Lean (Codex, started 2026-12-12, branch codex/chebyshev-class-intersections, stacked on PR #2684).
 - [x] Determine the lattice operations of invariant join partitions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-partition-lattice, PR #2684, follows #2683).
 - [x] Determine the refinement order of invariant join partitions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-partition-order, PR #2683, follows #2682).
 - [x] Classify invariant partitions of the join graph in Lean (Codex, started 2026-12-12, branch codex/chebyshev-invariant-partitions, PR #2682, follows #2681).
