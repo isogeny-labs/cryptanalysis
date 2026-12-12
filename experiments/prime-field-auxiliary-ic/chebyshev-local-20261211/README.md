@@ -65,6 +65,7 @@ The [semidirect product](JoinSemidirect.md) describes composition, the regular t
 The [invariant partition classification](InvariantPartitions.md) recovers each unit subgroup and detects the extra partitions from quotient cube roots.
 The [refinement theorem](PartitionOrder.md) identifies the possible block sizes and orders the invariant partitions by divisibility.
 The [partition lattice](PartitionLattice.md) gives the meet and composition laws and checks both distributive identities.
+The [Chinese remainder theorem for classes](ClassIntersections.md) determines simultaneous compatibility, intersection size and uniqueness.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
