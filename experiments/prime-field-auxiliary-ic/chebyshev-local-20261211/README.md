@@ -75,6 +75,7 @@ The [equitable partition theorem](EquitableBlocks.md) gives exact neighbor count
 The [degree distribution](BlockHistograms.md) counts the target blocks at each external neighbor degree and identifies the exceptional groups.
 The [weighted quotient graph](WeightedQuotient.md) identifies the matrix and the simple support graph using triples of unit cosets.
 The [walk recurrence](QuotientWalks.md) counts walks into each block and gives a quadratic identity for the weighted quotient.
+The [closed walk formulas](WalkFormulas.md) determine every weighted power and its trace at arbitrary length.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
