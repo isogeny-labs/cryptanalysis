@@ -46,6 +46,7 @@ The [strong reality classification](StrongReality.md) determines exactly when an
 The [centralizer orbits of inverting involutions](CycleReversers.md) above three-cycles are indexed by two independent signs.
 The [order-six subgroup classification](SixSubgroups.md) gives all nonabelian subgroups through a three-cycle lift and distinguishes them under full conjugation.
 The [global order-six classification](SixNormalizers.md) gives subgroup conjugacy classes, distinct counts and normalizer orders above three-cycles.
+The [normalizer decomposition](NormalizerSplitting.md) identifies the centralizer and gives the internal direct product over every field.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
