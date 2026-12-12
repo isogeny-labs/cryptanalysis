@@ -1,0 +1,153 @@
+# Local dimension at a four-coordinate Chebyshev fiber
+
+[Lean proof](LocalDimension.lean) · [Tracking PR](https://github.com/isogeny-labs/cryptanalysis/pull/2602)
+
+See the [dimension spectrum](Spectrum.md), [quadratic rank counts](RankCounts.md), [dimension distribution](DimensionCounts.md), [joint counts](JointRanks.md) and [support-preserving involution](SupportSwap.md).
+For diagonal rescaling, see the [orbit classification](DiagonalOrbits.md) and [orbit and stabilizer counts](OrbitCensus.md).
+For variable permutations and rescaling, see the [full-support proof](PermutationOrbits.md), [classification on every support](AllOrbits.md) and [orbit sizes and fixing tuples](JointSizes.md).
+The [sharp symmetry bounds](Extrema.md) describe the kernel and all largest orbits.
+For vectors fixed by a given tuple, see the [weighted permutation formula](WeightedCycles.md) and [support polynomial](SupportPolynomial.md).
+
+Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
+Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
+Repeated coordinates are allowed. Use centered coordinates $Y_i$ and any polynomial
+$g\in K[Y_0,Y_1,Y_2,Y_3]$ with $g(0)=0$. An equation in the original coordinates
+is expressed here by substituting $x_i+Y_i$ for each coordinate.
+
+**Theorem.** The following local algebra has vector-space dimension at least six over $K$. [pcc:unverified]
+
+$$
+A= K[Y_0,Y_1,Y_2,Y_3]_{(Y_0,Y_1,Y_2,Y_3)}
+  / (P_s(x_i+Y_i)-1\ (0\le i<4),\ g).
+$$
+
+The Lean conclusion uses cardinal-valued `Module.rank`, so the proof needs no prior finiteness assumption.
+The bound counts multiplicity at a single rational point. It implies neither six distinct points
+nor a bound on computation time. No cryptographic performance claim follows.
+
+## Proof and declaration map
+
+All names below belong to `ChebyshevLocal`. The proofs use the actual localization at
+the submonoid of polynomials with nonzero constant term.
+
+1. **Exact ramification.** The recurrence gives
+   $(T^2-1)(P_s')^2=4^s(P_s^2-1)$ and
+   $(T^2-1)P_s''+TP_s'=4^sP_s$ by induction.
+   At each specified root the first derivative vanishes and the second is nonzero.
+   The polynomial is nonconstant of degree $2^s$, so division yields
+   $P_s(T)-1=(T-x_i)^2 H_i(T)$ with $H_i(x_i)\ne0$.
+   See `eval_towerPoly`, `degree_towerPoly`, `tower_derivative_identities`,
+   `tower_critical_points`, `tower_fiber_multiplicity` and `factor_at_root`.
+2. **Local equations.** Translation gives $Y_i^2 H_i(x_i+Y_i)$. Its second factor is
+   a unit after localization. Multiplying by these units preserves the ideal even
+   with the extra generator $g$. See `at_origin`, `translated_factor` and `local_squares`.
+   The endpoint restriction matters because simple roots give a different local ideal.
+3. **Projection.** Retain the constant, the four linear coefficients and the six mixed
+   quadratic coefficients. The eleven corresponding monomials map onto the coordinate
+   basis by `jet_basis`, `jet_surjective` and `jet_dim`. Mixed partial derivatives
+   at zero read these coefficients without dividing by factorials. Every multiple
+   of a coordinate square projects to zero by `jet_square`.
+4. **One coupling.** In the square-zero monomial basis indexed by subsets,
+   multiplication by $g$ has entry $g_{I\setminus J}$ for $J\subseteq I$, zero otherwise.
+   The proof implements its rows $|I|\le2$ directly via the product rule.
+   Only the five columns $|J|\le1$ contribute because $g_\varnothing=0$.
+   Explicitly, for a multiplier with constant $a$ and linear coefficients $b_i$,
+   the projected product has constant zero, linear entries $a g_i$ and
+   pair entries $a g_{ij}+b_i g_j+b_j g_i$.
+   Thus the quotient of the eleven slots by this image has dimension at least
+   $11-5=6$ by `jet_mul`, `jet_equations` and `target_bound`.
+   This is the degree-two projection of the sixteen-dimensional square-zero
+   calculation. Higher degrees are unnecessary for the lower bound.
+5. **Denominators.** If $p$ represents zero in the local quotient then some
+   $d$ with $d(0)\ne0$ has $dp$ in the polynomial ideal. Put
+   $v=1-d/d(0)$. Multiplication by $(1+v+v^2)/d(0)$ changes $dp$ into
+   $p-v^3p$, with the same eleven coefficients as $p$. Thus the projected
+   class of $p$ vanishes by `jet_cube`, `invert_jet` and `local_kernel`.
+6. **Rank.** This kernel inclusion gives a linear surjection from the polynomial
+   image in $A$ to the quotient of the eleven slots. Extend it linearly to $A$.
+   The extension need not be canonical or multiplicative. See `descend`,
+   `square_surjection`, `square_rank` and `chebyshev_local_rank`.
+
+## Concrete check
+
+`example7` instantiates the theorem over $\mathbb F_7$ at $s=3$ and
+$x=(0,2,5,0)$. Both $2$ and $5$ double to $0$, which doubles to $-1$,
+then to $1$, a fixed value. None of the four inputs squares to $1$.
+The centered coupling is $Y_0+Y_1+Y_2+Y_3+Y_0Y_1$.
+Lean checks the field, coordinates and vanishing condition. The Lean example checks the lower bound only.
+
+The separate [Rust check](check.rs) expands the four translated polynomials
+and checks that the endpoints $1$ and $6$ are simple roots. It constructs
+the full multiplication matrix in the square-zero algebra by multiplying
+bit masks for monomials. A repeated bit makes the product zero.
+Modular row elimination checks controls of ranks 0, 16 and 8 for the zero,
+unit and single-variable couplings. For the example it gives rank 10
+and dimension 6. This arithmetic check suggests sharpness and carries no
+general formal upper bound. [pcc:unverified]
+
+## Reproduction
+
+Use Lean `v4.35.0` with Mathlib `56a005855ea17e0b0958f73ec801ae140b0a1679` (v4.35.0).
+The shared library reference is `aburan28/crypto-lean` at
+`148f5dc389b341401e06d76abe7783c4ccf42f2e`. This file imports only Mathlib.
+Set `MATHLIB_PROJECT` to a Lake project using that toolchain and Mathlib revision.
+Start from the repository root.
+
+```bash
+set -eu
+study="$PWD/experiments/prime-field-auxiliary-ic/chebyshev-local-20261211"
+build=$(mktemp -d)
+sha256sum "$study/LocalDimension.lean"
+rustc --edition 2021 -D warnings "$study/check.rs" -o "$build/check"
+"$build/check"
+cd "$MATHLIB_PROJECT"
+export LEAN_PATH="$build"
+lake env lean -R "$study" -o "$build/LocalDimension.olean" "$study/LocalDimension.lean"
+lake env leanchecker --fresh LocalDimension
+```
+
+Both rustc 1.78.0 and 1.100.1 gave the following output for
+`check.rs` at SHA-256 `9ab083772424ff9060f5206f3c78a3745c544ae18dcf2d02a1ffe947a8d27ef7`.
+
+```text
+x=0 first nonzero term 3 Y^2
+x=2 first nonzero term 6 Y^2
+x=5 first nonzero term 6 Y^2
+x=0 first nonzero term 3 Y^2
+multiplication rank 10, square-zero quotient dimension 6
+```
+
+The checked Lean source SHA-256 was `eae25bb0f4d8f2f2ea827b77a75dbea7488b31228028e3135326b83d04fff032`.
+The build exited zero with all 24 axiom audits below.
+
+<details>
+<summary>Lean output</summary>
+
+```text
+'ChebyshevLocal.eval_towerPoly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.degree_towerPoly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.tower_derivative_identities' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.tower_critical_points' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.tower_fiber_multiplicity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.factor_at_root' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.at_origin' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.translated_factor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.jet_basis' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.jet_surjective' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.jet_dim' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.jet_mul' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.jet_square' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.jet_cube' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.invert_jet' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.target_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.local_squares' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.jet_equations' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.local_kernel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.descend' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.square_surjection' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.square_rank' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.chebyshev_local_rank' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChebyshevLocal.example7' depends on axioms: [propext, Classical.choice, Quot.sound]
+```
+
+</details>

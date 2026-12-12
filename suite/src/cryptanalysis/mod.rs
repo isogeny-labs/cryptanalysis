@@ -269,6 +269,7 @@ pub mod signal_ratchet;
 pub mod signature_corpus;
 pub mod solinas_correlations;
 pub mod sparse_macaulay;
+pub mod supersingular_ladder;
 pub use crypto_analysis_core::statistical;
 pub mod sym_bridge;
 pub mod sym_ir;

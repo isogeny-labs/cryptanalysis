@@ -1,0 +1,16 @@
+[Unit]
+Description=ECC2K-130 DP endpoint sync for rho run 40130 (runner/local/sync_run.py)
+After=network-online.target ecc2k130-dp-endpoint.service
+Wants=network-online.target ecc2k130-dp-endpoint.service
+
+[Service]
+User=adamburan
+Group=adamburan
+EnvironmentFile=/home/adamburan/runs/ecc2k130-dp-endpoint/sync.env
+WorkingDirectory=/home/adamburan/work/ecc2k130-nas-dp-endpoint
+ExecStart=/home/adamburan/bin/python3 ecc2k130/runner/local/sync_run.py
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

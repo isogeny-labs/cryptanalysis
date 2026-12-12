@@ -1,0 +1,17 @@
+[package]
+name = "pqbias-gen-libcrux"
+version = "0.1.0"
+edition = "2021"
+
+[workspace]
+
+[dependencies]
+# Pinned: the source string names these exact versions.
+libcrux-ml-kem = "=0.0.13"
+libcrux-ml-dsa = "=0.0.13"
+# libcrux-ml-kem's `rand` feature takes any `TryCryptoRng`; `SysRng` is the OS RNG.
+rand = { version = "0.10", default-features = false, features = ["sys_rng"] }
+# libcrux-ml-dsa has no RNG path: keygen and sign take caller-supplied 32-byte
+# randomness, which we draw from the OS through getrandom.
+getrandom = "0.3"
+hex = "0.4"

@@ -1,0 +1,25 @@
+[Unit]
+Description=ECC2K-130 local NAS DP endpoint (runner/local/serve_local.py)
+Documentation=file:/home/adamburan/cryptanalysis/ecc2k130/runner/local/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Refuse to start if the NAS is not mounted: the registry would otherwise
+# initialize on the empty mount-point directory on local disk.
+ExecStartPre=/bin/sh -c 'mountpoint -q /mnt/nas-data'
+User=adamburan
+Group=adamburan
+EnvironmentFile=/home/adamburan/runs/ecc2k130-dp-endpoint/endpoint.env
+WorkingDirectory=/home/adamburan/work/ecc2k130-nas-dp-endpoint
+ExecStart=/home/adamburan/bin/python3 ecc2k130/runner/local/serve_local.py --state /home/adamburan/runs/ecc2k130-dp-endpoint/state --nas-root /mnt/nas-data/ecc2k130-dp-endpoint --bind 127.0.0.1 --port 8090 --run-id-start 40130 --run-id-end 40229
+# System unit on purpose: the user slice carries a +200 OOM adjustment, which
+# made these small services the OOM killer's preferred victims (2026-12-10:
+# endpoint, sync and the user manager itself were killed, and logind did not
+# respawn the manager).  At adj 0 they sit below the machine's real memory
+# consumers and survive a user-manager crash.
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

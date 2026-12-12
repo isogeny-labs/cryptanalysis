@@ -1,0 +1,26 @@
+[project]
+name = "pqbias"
+version = "0.1.0"
+description = "RSABias-style source attribution for ML-KEM (FIPS 203) and ML-DSA (FIPS 204) keys and signatures"
+requires-python = ">=3.11"
+dependencies = [
+    "kyber-py>=1.2",
+    "dilithium-py>=1.5",
+    "cryptography>=46",
+    "numpy",
+    "scipy",
+    "scikit-learn",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+pqbias = "pqbias.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pqbias"]

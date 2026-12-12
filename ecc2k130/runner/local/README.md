@@ -68,25 +68,31 @@ python3 ecc2k130/runner/local/sync_run.py
 
 ## Persistence (systemd, this host)
 
-The endpoint and the sync run as systemd **user** units (linger is enabled),
-so they survive reboots and restart on failure:
+The endpoint and the sync run as **system** units installed from
+`deploy/` (`sudo install -m 0644 deploy/*.service /etc/systemd/system/ &&
+sudo systemctl daemon-reload && sudo systemctl enable --now
+ecc2k130-dp-endpoint ecc2k130-dp-sync`), so they survive reboots, restart on
+failure, and do not depend on the systemd user manager.
 
-- `~/.config/systemd/user/ecc2k130-dp-endpoint.service` — refuses to start
-  unless `/mnt/nas-data` is mounted (`ExecStartPre=mountpoint -q`), so the
-  registry can never initialize on the empty mount-point directory.
-- `~/.config/systemd/user/ecc2k130-dp-sync.service` — started after the
-  endpoint; `sync_run.py` retries its identity phase on its own, so a slow
-  endpoint bind no longer needs a supervisor restart.
+System units are deliberate. The user slice carries a +200 OOM adjustment by
+policy, and on 2026-12-10 a build-heavy memory episode (swap full) made the
+OOM killer eat exactly that way: the endpoint, the sync, and the user manager
+itself all died, and logind did not respawn the manager. At adj 0 the
+services now sit below the machine's real memory consumers in kill priority,
+and the rho walker's process was additionally pinned with
+`oom_score_adj=-800` (reapply after any walker restart).
 
-Tokens live in mode-0600 `EnvironmentFile`s
+The endpoint unit refuses to start unless `/mnt/nas-data` is mounted
+(`ExecStartPre=mountpoint -q`), so the registry can never initialize on the
+empty mount-point directory. Tokens live in mode-0600 `EnvironmentFile`s
 (`~/runs/ecc2k130-dp-endpoint/{endpoint,sync}.env`), never in the units or
 the tree. The units run the code from the task worktree
 (`~/work/ecc2k130-nas-dp-endpoint`); keep that checkout, or repoint the
 `WorkingDirectory`/`ExecStart` paths after updating it from `main`.
 
 ```sh
-systemctl --user status ecc2k130-dp-endpoint.service ecc2k130-dp-sync.service
-journalctl --user -u ecc2k130-dp-endpoint.service -f
+systemctl status ecc2k130-dp-endpoint.service ecc2k130-dp-sync.service
+journalctl -u ecc2k130-dp-endpoint.service -f   # control needs sudo
 ```
 
 ## ecc-challenges integration
