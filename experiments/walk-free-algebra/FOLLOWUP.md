@@ -15,3 +15,14 @@ Compile the existing balanced shared product DAG into a topological program that
 Use the same three factor patterns at degrees through 64 and through 128 over the field of order 257. Compare the scheduled evaluator against both full-retention evaluation and dense Horner at every field element. Test repeated operands, duplicate outputs, empty products, and an empty output list. Add a scheduled-slot record per fixture and check that removing the added records recovers the prior exact output byte-for-byte. Separately report working value slots and persistent instruction bytes. No randomness is introduced.
 
 Time six alternating warm A/B pairs over all inputs per fixture and six A/A controls. Record schedule construction separately. Report the exact output and raw timing digests. Success requires exact parity, measured costs, and explicit slot and metadata accounting.
+
+## Compiled multivariate Horner baseline
+
+Compile the existing canonical sparse coefficient lists into a tree grouped by variable and descending exponent. Use exponent gaps in the Horner recurrence and checked signed arithmetic. Compare every historical fixed and answer-dependent query and every extended dense grid query against direct checked evaluation and the exact Taylor table. Add sparse gap cases on the complete radius-two integer grids:
+
+| Variables | Terms as (exponents, coefficient) |
+|---:|---|
+| 2 | ((0,0), -3), ((1,11), 7), ((19,0), -2), ((17,15), 5) |
+| 3 | ((0,0,0), 11), ((25,0,5), -3), ((4,21,0), 7), ((0,3,18), -6), ((1,1,0), 2) |
+
+Use the existing center budget and bases (2,3,5) for the Taylor references. The sparse fixture table can use scalar construction, since the compiled Horner arm does not require a rectangular tensor. Measure six alternating direct/Horner and six alternating Horner/Taylor warm pairs, six direct A/A pairs, and six Horner compilation samples. Each arm evaluates the same ordered queries and reduces the same answers. Additional regression checks cover exponent gaps at zero and negative inputs, checked overflow, dimension failures, and the empty-variable constant. The previous exact replay must remain unchanged after filtering the new sparse rows.
