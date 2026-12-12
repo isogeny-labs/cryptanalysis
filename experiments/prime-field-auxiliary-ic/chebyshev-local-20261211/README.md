@@ -72,6 +72,7 @@ The [labeled decomposition theorem](CartesianFamilies.md) classifies all bijecti
 The [unlabeled decomposition theorem](UnlabeledFamilies.md) matches coordinate orbits to partitions of the prime divisors and identifies the stabilizers.
 The [Burnside count](LabelBurnside.md) computes stabilizer orders, orbit sizes and the number of families fixed by a label permutation.
 The [equitable partition theorem](EquitableBlocks.md) gives exact neighbor counts between all invariant blocks.
+The [degree distribution](BlockHistograms.md) counts the target blocks at each external neighbor degree and identifies the exceptional groups.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
