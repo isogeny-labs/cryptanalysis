@@ -21,7 +21,7 @@ The high-upside `Report_T`, six-term locator, and projective/PQND successor mech
 | Lane | Frozen evidence | Disposition | Successor |
 | --- | --- | --- | --- |
 | 1. Split-graph extraction | 972 target runs and 26 historical caps; exact roots, witnesses, rank and replay | Sign-blind `h^2-L^2` sharing improves only F127, so the all-three rule fails | Degree-preserving sharing passes all three candidate cells |
-| 2. GAG, balanced splitting, cone replay | Retained witness parity; 288 F4 timeouts; censored full panel | Native-work comparison is blocked by uncharged `ToyCurve::sum` replay | Counted-replay repair and fresh accounting panel in flight |
+| 2. GAG, balanced splitting, cone replay | Retained witness parity; 288 historical F4 timeouts; censored full panel | Historical native-work totals omit group replay | Counted repair passes; fresh panel remains resource-censored |
 | 3. Translation-stable `Report_T` | Exact explicit/translated controls and scoped APB(w) lower bound | General output-sensitive reporter remains open | Product tree is exact but remains quadratic |
 | 4. Six-term coordinate locator | Generic/cascade controls, rank tests and a natural special collision | No exact sub-cubic locator; small-x filtering is hit-only | Blocked circuit fails uniform admission and charged-work gates |
 | 5. Wronskian/PQND decoding | Complete frozen toy panel and exact witness/rank controls | Finite counted-cost improvement; no jet-specific separation | Pivot reuse and projective Stern lose to original PQND |
@@ -75,6 +75,14 @@ The unchanged engine replayed all 88 historical rows and ran 130 fresh public ta
 
 Primary evidence: [two-LP replay report](../prime_field_relation_next_20261211/two_lp_replay/REPORT.md) and [bench record](../../benchmarks/records/20261212T0225Z-track26-two-lp-replay.json). The finite fitted slope is model-specific and is neither a universal `3/4` floor nor cube-root ECDLP behavior. `[pcc:unverified]`
 
+### 4.6 Lane-2 charged group replay
+
+Production exact scans now fold every full group sum through counted `CountField::point_add`; the original `ToyCurve::sum` remains only a test oracle. The F17 direct control requires and observes 64 sign candidates, 128 group calls, eight doubles, 344 additions, 192 multiplications, 56 inversions and exactly 2,328 charged equivalents, with three witnesses and exact independent-reference parity. `[pcc:unverified]`
+
+The unchanged full invocation reached the frozen 20-minute cap after 1,211.955 seconds. It retained 197/378 main arms, 32 complete six-arm cells, one five-arm partial cell and 30 untouched F101/F127 cell-replicates; the thin diagnostic was not reached. Across 2,544 retained rows, 475,502 expected and recovered witness occurrences match, with zero missing/unexpected witnesses, false negatives or independent-rank mismatches. All 32 retained direct arms match independent reference charges exactly; 254 F4 timeouts remain. `[pcc:unverified]`
+
+The scoped uncharged-replay problem is resolved, but complete F101/F127 coverage remains a separate censored resource obligation. Corrected accounting ratios are diagnostics, not improvements or wall-time claims. Primary evidence: [charged-replay report](lanes/lane2/charged-replay/REPORT.md) and [censored bench record](../../benchmarks/records/20261212T0417Z-prime-field-lane2-charged-replay.json). `[pcc:unverified]`
+
 ## 5. Recent lifting research and global interfaces
 
 The lifting lane separated characteristic-zero Xedni harvesting from global elliptic-surface/function-field interfaces. The rank-three Xedni harvest found only direct mod-`p` line aliases, so additional generic high-rank selection was not continued without a new dependence mechanism. `[pcc:unverified]`
@@ -91,12 +99,12 @@ The `Report_T` lanes retain Lean proofs for their scoped algebraic statements; t
 
 Rust unit and CLI controls, exact semantic replay, source hashes, frozen protocols, seed manifests, checkpoints, and lane-local SVG/PDF reports are retained throughout. Full strict clippy failures documented by several lanes are pre-existing outside their files and are not represented as full-tree passes. Large evidence is compressed or deterministically sharded where S3 credentials were unavailable; restoration hashes are pinned. `[pcc:unverified]`
 
-The lane-2 accounting obstruction is tracked in [the problem record](../../problems/prime-field-lane2-uncharged-group-replay.md). It remains an implementation/measurement gap, not a mathematical impossibility result. `[pcc:unverified]`
+The lane-2 accounting obstruction is tracked in [the problem record](../../problems/prime-field-lane2-uncharged-group-replay.md). Its counted-replay defect is resolved by the successor controls; the complete-panel resource obligation remains open and censored. Neither the historical defect nor the cap is a mathematical impossibility result. `[pcc:unverified]`
 
 ## 7. Decision and next discriminating actions
 
 1. Finish the independent split-graph replay and fresh same-arity ablation. Higher arity remains closed until that gate and a new arity-specific primitive are present. `[pcc:unverified]`
-2. Finish the counted lane-2 group-replay repair and fresh paired panel; old incomplete work totals remain historical and unchanged. `[pcc:unverified]`
+2. Preserve the lane-2 counted-replay repair and its censored coverage boundary; old incomplete work totals remain historical and unchanged. `[pcc:unverified]`
 3. Collect the fixed-`m`/tensor and Cheon prescribed-lifting successors without substituting fallback-only cells for their public native requirements. `[pcc:unverified]`
 4. Keep selected-section and isogeny-transport variants closed unless their stated reopening gates are met. `[pcc:unverified]`
 5. For `Report_T`, six-term location and PQND, pursue only a materially different primitive that addresses the named obstruction; do not repeat supply censuses, unchanged small-x filters, fallback-only tensor cells, or higher-arity MITM tables. `[pcc:unverified]`

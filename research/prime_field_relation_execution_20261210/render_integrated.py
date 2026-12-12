@@ -38,7 +38,7 @@ def make_svg() -> None:
     ]
     first = [
         ("1 Split graph", ["972 runs + 26 caps exact", "Product sharing: F127 only"], "#fee2e2"),
-        ("2 Solver cluster", ["Witness parity retained", "288 timeouts; replay uncharged"], "#fef3c7"),
+        ("2 Solver cluster", ["Counted replay controls pass", "Fresh panel censored; no gain claim"], "#fef3c7"),
         ("3 Report_T", ["Exact controls + APB(w)", "General reporter open"], "#fee2e2"),
         ("4 Six-term locator", ["No exact sub-cubic locator", "Rank controls + collision"], "#fee2e2"),
         ("5 PQND", ["Finite counted-cost gain", "No jet-specific separation"], "#dcfce7"),
@@ -74,6 +74,9 @@ def make_pdf() -> None:
     from svglib.svglib import svg2rlg
 
     styles = getSampleStyleSheet()
+    styles["BodyText"].fontSize = 9.2
+    styles["BodyText"].leading = 11.0
+    styles["BodyText"].spaceAfter = 2
     styles.add(ParagraphStyle(name="SmallCode", fontName="Courier", fontSize=6.3, leading=7.8))
     styles.add(ParagraphStyle(name="Centered", parent=styles["Normal"], alignment=TA_CENTER))
     doc = SimpleDocTemplate(
@@ -96,7 +99,7 @@ def make_pdf() -> None:
             continue
         line = raw.strip()
         if not line:
-            story.append(Spacer(1, 3))
+            story.append(Spacer(1, 2))
             continue
         if line.startswith("|"):
             story.append(Preformatted(raw, styles["SmallCode"]))
@@ -129,7 +132,7 @@ def main() -> None:
     import fitz
     doc = fitz.open(PDF)
     assert len(doc) >= 2
-    assert all(len(page.get_text()) > 20 for page in doc)
+    assert all(len(page.get_text()) > 100 for page in doc)
     receipt = {
         "schema": "prime-field-relation-integrated-visual/v1",
         "standing": "[pcc:unverified]",
