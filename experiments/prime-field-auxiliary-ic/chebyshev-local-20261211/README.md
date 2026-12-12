@@ -54,6 +54,7 @@ The [Fano plane incidence table](FanoIncidence.md) identifies subgroup joins and
 The [Fano symmetry group](FanoSymmetries.md) acts by all permutations of the four nonabelian points and has a Klein kernel on cyclic points.
 The [interval conjugacy classification](IntervalConjugacy.md) recovers the rotations from squares and determines all stabilizers, centralizers and orbit counts.
 The [join intersection formulas](JoinIntersections.md) distinguish the shared diagonals and the coset of common inverting involutions.
+The [shared-coordinate criterion](JoinAdjacency.md) detects common inverting involutions above one projected rotation group and counts neighbors.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.

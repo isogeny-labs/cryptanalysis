@@ -564,6 +564,7 @@ fn main() {
             totals[1] += lifts.len();
             let mut family = BTreeSet::new();
             let mut triples = std::collections::BTreeMap::new();
+            let mut by_position = std::collections::BTreeMap::new();
             let mut degree = std::collections::BTreeMap::new();
             let mut inverters_by_lift = std::collections::BTreeMap::new();
             let mut lifts_in_family = BTreeSet::new();
@@ -625,6 +626,7 @@ fn main() {
                 assert_eq!(triple.len(), 3);
                 assert_eq!(triple.iter().fold(1, |a, &b| mul(q, a, b)), 1);
                 assert!(triples.insert(x, (s, triple)).is_none());
+                assert!(by_position.insert(x, [0usize; 3]).is_none());
                 assert!(degree.insert(x, [0usize; 2]).is_none());
                 let e = witness(q, s, b);
                 let ei = inverse(q, e);
@@ -886,6 +888,9 @@ fn main() {
                             assert_eq!(equal, usize::from(!extra.is_empty()));
                             for w in [x, y] {
                                 degree.get_mut(w).unwrap()[equal] += 1;
+                                if let Some(i) = a.iter().zip(b).position(|(u, v)| u == v) {
+                                    by_position.get_mut(w).unwrap()[i] += 1;
+                                }
                             }
                         }
                     } else {
@@ -915,7 +920,12 @@ fn main() {
                     meets[2 * usize::from(!same) + usize::from(!extra.is_empty())] += 1;
                 }
             }
+            let mut charts = BTreeSet::new();
+            for (s, v) in triples.values() {
+                assert!(charts.insert((*s, v[0], v[1])));
+            }
             for (x, [no, yes]) in degree {
+                assert_eq!(by_position[&x], [t - 1; 3]);
                 assert_eq!(yes, 3 * (t - 1));
                 assert_eq!(no, (t - 1) * t.saturating_sub(2));
                 assert_eq!(
