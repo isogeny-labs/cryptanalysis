@@ -1,7 +1,7 @@
 # Active research tasks
 
 ## Active items
-- [ ] Prove the involution class-size distributions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-involution-histogram, stacked on PR #2657).
+- [ ] Prove the involution class-size distributions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-involution-histogram, PR #2658, follows #2657).
 - [x] Determine class sizes and centralizer orders of involutions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-involution-centralizers, PR #2657, follows #2656).
 - [x] Complete the conjugacy classification of involutions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-involution-classes, PR #2656, follows #2655).
 - [x] Classify full conjugacy of involutions with nonidentity projection in Lean (Codex, started 2026-12-12, branch codex/chebyshev-projected-conjugacy, PR #2655, follows #2654).
