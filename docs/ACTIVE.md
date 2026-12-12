@@ -1,7 +1,7 @@
 # Active research tasks
 
 ## Active items
-- [ ] Classify elements of order three above nonidentity vertex projections in Lean (Codex, started 2026-12-12, branch codex/chebyshev-projected-threes, stacked on PR #2658).
+- [ ] Classify elements of order three above nonidentity vertex projections in Lean (Codex, started 2026-12-12, branch codex/chebyshev-projected-threes, PR #2659, follows #2658).
 - [x] Prove the involution class-size distributions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-involution-histogram, PR #2658, follows #2657).
 - [x] Determine class sizes and centralizer orders of involutions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-involution-centralizers, PR #2657, follows #2656).
 - [x] Complete the conjugacy classification of involutions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-involution-classes, PR #2656, follows #2655).
