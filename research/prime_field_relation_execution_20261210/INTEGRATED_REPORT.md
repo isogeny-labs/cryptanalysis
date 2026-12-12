@@ -29,7 +29,7 @@ The high-upside `Report_T`, six-term locator, and projective/PQND successor mech
 | 7. Isogeny transport | Bounded archival source-native screen | Gate closed; no transport panel ran | Reopen only with a source-native win and certified injective map |
 | 8. Fixed-`m` and tensor/BTN audit | Fixed-`m`/Bochum Lean rebuilds and forced recursive controls | Public native-source/native-width `root_u>0` execution remains blocked | Fixed-`m`/tensor successor in flight |
 | 9a. Classical/recent Xedni | Six cells; 432 rank-three lift relations | Every relation is a direct mod-`p` line alias; zero non-alias yield | Do not repeat the `5077.a1` subset panel |
-| 9b. Global/function-field lifting | Uniform coordinate-only interpolated family with exact specialization | No scalar-recovery interface or bounded target-kernel list | Certified MW basis and Cheon prescribed-lift discriminators |
+| 9b. Global/function-field lifting | Uniform coordinate-only interpolated family with exact specialization | No scalar-recovery interface or bounded target-kernel list | MW target dependent; Cheon dependencies are all aliases |
 
 Each row links to its primary report: [lane 1](lanes/lane1/REPORT.md), [lane 2](lanes/lane2/REPORT.md), [lane 3](lanes/lane3/REPORT.md), [lane 4](lanes/lane4/REPORT.md), [lane 5](lanes/lane5/REPORT.md), [lane 6](lanes/lane6/REPORT.md), [lane 7](lanes/lane7/REPORT.md), [lane 8](lanes/lane8/REPORT.md), [lane 9a](lanes/lane9a/REPORT.md), and [lane 9b](lanes/lane9b/REPORT.md). `[pcc:unverified]`
 
@@ -91,7 +91,11 @@ The global lane constructed a uniform coordinate-only interpolated elliptic fami
 
 The MW successor certified a rank-three low-height submodule and 89 global relations in the frozen family. Over `F_31`, `rank(Aux)=rank([Aux|target])=15`, so the target column is dependent and no coordinate-only scalar was recovered. Geometric rank four and arithmetic rank three or four remain distinct; the full basis and Frobenius-fixed lattice are not certified. A fresh `leanchecker` attempt timed out after 600 seconds and is not counted as a pass. `[pcc:unverified]`
 
-Primary evidence: [lane 9a](lanes/lane9a/REPORT.md), [lane 9b](lanes/lane9b/REPORT.md), and the [MW-basis successor](../prime_field_relation_next_20261211/mw_basis/REPORT.md). The next lifting discriminator is the Cheon/two-torsion prescribed-lift family, currently in flight; the unchanged `5077.a1` subset panel is not rerun. `[pcc:unverified]`
+The Cheon/two-torsion prescribed-lift successor exhausted 17,918 candidate cells and found 210 nonsingular candidates with two certified non-torsion points. It constructed 18 exact, primitive, unplanted same-sign dependencies, including two on held-out p=59. Every dependency was already a direct source-line alias, so independent rank beyond degree-through-three aliases was zero on every cell. `[pcc:unverified]`
+
+Coordinate-only recovery was correct whenever a candidate was returned: 4/4 at p=43, 2/2 at held-out p=59, 0/1 at degenerate order-two p=31 and 0/2 at held-out p=83. Lift/direct charged-API ratios were 15.88, 150.51, 52.97 and 47.08 at p=31/43/59/83. Complete held-out coverage, non-alias rank and direct-cost gates therefore fail, with `held_out_promotion=false`. The original encrypted 32-pair corpus was not replayed; this is a separately frozen successor corpus. `[pcc:unverified]`
+
+Primary evidence: [lane 9a](lanes/lane9a/REPORT.md), [lane 9b](lanes/lane9b/REPORT.md), the [MW-basis successor](../prime_field_relation_next_20261211/mw_basis/REPORT.md), and the [Cheon prescribed-lift successor](../prime_field_relation_next_20261211/cheon_lifting/REPORT.md). A further lifting mechanism must avoid full ordinate-box enumeration and pass fresh larger-subgroup non-alias and direct-cost gates; an exact dependency alone is only a positive control. `[pcc:unverified]`
 
 ## 6. Formalization and validation map
 
@@ -105,7 +109,7 @@ The lane-2 accounting obstruction is tracked in [the problem record](../../probl
 
 1. Finish the independent split-graph replay and fresh same-arity ablation. Higher arity remains closed until that gate and a new arity-specific primitive are present. `[pcc:unverified]`
 2. Preserve the lane-2 counted-replay repair and its censored coverage boundary; old incomplete work totals remain historical and unchanged. `[pcc:unverified]`
-3. Collect the fixed-`m`/tensor and Cheon prescribed-lifting successors without substituting fallback-only cells for their public native requirements. `[pcc:unverified]`
+3. Collect the fixed-`m`/tensor successor without substituting fallback-only cells for its public native requirement. Keep Cheon promotion closed unless a selector avoids full ordinate-box enumeration and passes fresh non-alias, larger-subgroup and direct-cost gates. `[pcc:unverified]`
 4. Keep selected-section and isogeny-transport variants closed unless their stated reopening gates are met. `[pcc:unverified]`
 5. For `Report_T`, six-term location and PQND, pursue only a materially different primitive that addresses the named obstruction; do not repeat supply censuses, unchanged small-x filters, fallback-only tensor cells, or higher-arity MITM tables. `[pcc:unverified]`
 

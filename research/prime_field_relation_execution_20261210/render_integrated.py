@@ -56,7 +56,7 @@ def make_svg() -> None:
     ]
     parts.extend(box(35, 570, 420, 130, "Degree-preserving sharing", ["F83 0.752466; F101 0.623181", "F127 0.547641 versus dense", "Independent replay + fresh ablation in flight"], "#dcfce7"))
     parts.extend(box(490, 570, 420, 130, "High-upside locators", ["Report_T product tree: exact, quadratic", "Six-term circuit: exact, over budget", "PQND successors: 4.034x / 4.584x"], "#fee2e2"))
-    parts.extend(box(945, 570, 420, 130, "Global / MW lifting", ["Rank-3 submodule; 89 relations", "rank(Aux)=rank([Aux|target])=15", "Cheon prescribed lift in flight"], "#fef3c7"))
+    parts.extend(box(945, 570, 420, 130, "Global / MW / Cheon lifting", ["Rank-3 submodule; dependent target", "18 exact Cheon dependencies; all aliases", "Lift/direct 15.88x--150.51x; no promotion"], "#fee2e2"))
     parts.extend(box(35, 745, 620, 125, "Track 26 independent two-LP replay", ["88/88 historical rows; 130 fresh public targets", "Fresh cold slopes about 0.75; cold IC/rho about 49.37x", "L0 wall observations only; no sub-rho result"], "#dbeafe"))
     parts.extend(box(690, 745, 675, 125, "Promotion boundary", ["Charge misses, witnesses, rank, LA, descent and recovery", "No higher arity without fresh same-arity replay + new primitive", "No component or toy result is a practical ECDLP claim"], "#e2e8f0"))
     parts.append('<text x="35" y="905" class="small">Source: INTEGRATED_REPORT.md and linked lane reports. Canonical curve/isogeny/leaderboard graphs unchanged.</text>')
