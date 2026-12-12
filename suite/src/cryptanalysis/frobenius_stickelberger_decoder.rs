@@ -15,6 +15,8 @@ use std::collections::BTreeMap;
 pub const STUDY_ID: &str = "PFRS-L5-PQND-v1";
 pub const SEED_DOMAIN: &str = "PFRS-L5-PQND-v1";
 pub const PRNG_DOMAIN: &str = "PFRS-L5-PQND-v1/prng";
+pub const NEXT_STUDY_ID: &str = "PFRS-L5-PQND-NEXT-v1";
+pub const NEXT_SEED_DOMAIN: &str = "PFRS-L5-PQND-NEXT-v1";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Cost {
@@ -25,11 +27,40 @@ pub struct Cost {
     pub subset_unrank_steps: u64,
     pub degenerate_solves: u64,
     pub schedule_gcd_steps: u64,
+    #[serde(default)]
+    pub rref_calls: u64,
+    #[serde(default)]
+    pub prng_blake3_blocks: u64,
+    #[serde(default)]
+    pub prng_uniform_draws: u64,
+    #[serde(default)]
+    pub list_insertions: u64,
+    #[serde(default)]
+    pub list_probes: u64,
+    #[serde(default)]
+    pub collision_candidates: u64,
+    #[serde(default)]
+    pub pivot_reuse_events: u64,
 }
 
 impl Cost {
     pub fn charged_ops(&self) -> u64 {
         self.adds + self.muls + self.inversions
+    }
+
+    /// Fully exposed successor unit work. This is not a wall-time estimate.
+    pub fn unit_work(&self) -> u64 {
+        self.charged_ops()
+            + self.subset_unrank_steps
+            + self.schedule_gcd_steps
+            + self.degenerate_solves
+            + self.rref_calls
+            + self.prng_blake3_blocks
+            + self.prng_uniform_draws
+            + self.list_insertions
+            + self.list_probes
+            + self.collision_candidates
+            + self.pivot_reuse_events
     }
 
     pub fn accumulate(&mut self, other: &Cost) {
@@ -40,6 +71,13 @@ impl Cost {
         self.subset_unrank_steps += other.subset_unrank_steps;
         self.degenerate_solves += other.degenerate_solves;
         self.schedule_gcd_steps += other.schedule_gcd_steps;
+        self.rref_calls += other.rref_calls;
+        self.prng_blake3_blocks += other.prng_blake3_blocks;
+        self.prng_uniform_draws += other.prng_uniform_draws;
+        self.list_insertions += other.list_insertions;
+        self.list_probes += other.list_probes;
+        self.collision_candidates += other.collision_candidates;
+        self.pivot_reuse_events += other.pivot_reuse_events;
     }
 }
 
@@ -63,6 +101,18 @@ pub struct DecodeOutcome {
     pub information_sets_visited: u64,
     pub schedule_start: Option<u64>,
     pub schedule_stride: Option<u64>,
+    #[serde(default)]
+    pub peak_list_entries: u64,
+    #[serde(default)]
+    pub peak_list_bytes: u64,
+    #[serde(default)]
+    pub peak_rref_field_elements: u64,
+    #[serde(default)]
+    pub peak_auxiliary_bytes: u64,
+    #[serde(default)]
+    pub stern_zero_key_pairs: u64,
+    #[serde(default)]
+    pub stern_fallback_used: bool,
     pub error: Option<String>,
 }
 
@@ -181,11 +231,7 @@ pub fn add_mod(p: u64, a: u64, b: u64) -> u64 {
 }
 
 pub fn sub_mod(p: u64, a: u64, b: u64) -> u64 {
-    if a >= b {
-        a - b
-    } else {
-        p - (b - a)
-    }
+    if a >= b { a - b } else { p - (b - a) }
 }
 
 pub fn mul_mod(p: u64, a: u64, b: u64) -> u64 {
@@ -221,11 +267,7 @@ fn counted_sub(p: u64, a: u64, b: u64, cost: &mut Cost) -> u64 {
 
 fn counted_neg(p: u64, a: u64, cost: &mut Cost) -> u64 {
     cost.adds += 1;
-    if a == 0 {
-        0
-    } else {
-        p - a
-    }
+    if a == 0 { 0 } else { p - a }
 }
 
 fn counted_mul(p: u64, a: u64, b: u64, cost: &mut Cost) -> u64 {
@@ -245,6 +287,7 @@ struct Rref {
 }
 
 fn rref(input: &[Vec<u64>], p: u64, cost: &mut Cost) -> Rref {
+    cost.rref_calls += 1;
     if input.is_empty() {
         return Rref {
             matrix: Vec::new(),
@@ -286,6 +329,67 @@ fn rref(input: &[Vec<u64>], p: u64, cost: &mut Cost) -> Rref {
         }
     }
     Rref { matrix: a, pivots }
+}
+
+/// RREF with an explicitly updated row transform. Pivot search is restricted to
+/// `input`; every row operation is also applied to the square `transform`.
+fn rref_with_transform(
+    input: &[Vec<u64>],
+    transform: &[Vec<u64>],
+    p: u64,
+    cost: &mut Cost,
+) -> (Rref, Vec<Vec<u64>>) {
+    cost.rref_calls += 1;
+    let rows = input.len();
+    let cols = input.first().map_or(0, Vec::len);
+    assert_eq!(transform.len(), rows);
+    assert!(transform.iter().all(|row| row.len() == rows));
+    let mut a = input.to_vec();
+    let mut u = transform.to_vec();
+    let mut pivots = Vec::new();
+    let mut rank = 0usize;
+    for col in 0..cols {
+        let Some(pivot) = (rank..rows).find(|&r| a[r][col] != 0) else {
+            continue;
+        };
+        a.swap(rank, pivot);
+        u.swap(rank, pivot);
+        let inv = counted_inv(p, a[rank][col], cost).expect("nonzero pivot");
+        for j in col..cols {
+            if a[rank][j] != 0 {
+                a[rank][j] = counted_mul(p, a[rank][j], inv, cost);
+            }
+        }
+        for j in 0..rows {
+            if u[rank][j] != 0 {
+                u[rank][j] = counted_mul(p, u[rank][j], inv, cost);
+            }
+        }
+        for r in 0..rows {
+            if r == rank || a[r][col] == 0 {
+                continue;
+            }
+            let factor = a[r][col];
+            for j in col..cols {
+                if a[rank][j] != 0 {
+                    let term = counted_mul(p, factor, a[rank][j], cost);
+                    a[r][j] = counted_sub(p, a[r][j], term, cost);
+                }
+            }
+            for j in 0..rows {
+                if u[rank][j] != 0 {
+                    let term = counted_mul(p, factor, u[rank][j], cost);
+                    u[r][j] = counted_sub(p, u[r][j], term, cost);
+                }
+            }
+        }
+        pivots.push((rank, col));
+        rank += 1;
+        if rank == rows {
+            break;
+        }
+    }
+    (Rref { matrix: a, pivots }, u)
 }
 
 /// Solve `w = sum c_i v_i` on one support, requiring independent columns and
@@ -450,13 +554,7 @@ pub fn exhaustive_decode(input: &DecoderInput<'_>) -> DecodeOutcome {
     outcome
 }
 
-fn quotient_nullspace(
-    projected: &[Vec<u64>],
-    sample: &[usize],
-    p: u64,
-    cost: &mut Cost,
-) -> Vec<Vec<u64>> {
-    cost.candidate_solves += 1;
+fn projected_matrix(projected: &[Vec<u64>], sample: &[usize]) -> Vec<Vec<u64>> {
     let k = sample.len() - 1;
     let mut columns = vec![vec![0u64; sample.len()]; k];
     for (j, &index) in sample.iter().enumerate() {
@@ -464,14 +562,17 @@ fn quotient_nullspace(
             columns[row][j] = projected[index][row];
         }
     }
-    let reduced = rref(&columns, p, cost);
+    columns
+}
+
+fn nullspace_from_rref(reduced: &Rref, columns: usize, p: u64, cost: &mut Cost) -> Vec<Vec<u64>> {
     let pivot_columns: Vec<usize> = reduced.pivots.iter().map(|&(_, col)| col).collect();
     let mut basis = Vec::new();
-    for free in 0..sample.len() {
+    for free in 0..columns {
         if pivot_columns.contains(&free) {
             continue;
         }
-        let mut vector = vec![0u64; sample.len()];
+        let mut vector = vec![0u64; columns];
         vector[free] = 1;
         for &(row, col) in &reduced.pivots {
             vector[col] = counted_neg(p, reduced.matrix[row][free], cost);
@@ -479,6 +580,18 @@ fn quotient_nullspace(
         basis.push(vector);
     }
     basis
+}
+
+fn quotient_nullspace(
+    projected: &[Vec<u64>],
+    sample: &[usize],
+    p: u64,
+    cost: &mut Cost,
+) -> Vec<Vec<u64>> {
+    cost.candidate_solves += 1;
+    let columns = projected_matrix(projected, sample);
+    let reduced = rref(&columns, p, cost);
+    nullspace_from_rref(&reduced, sample.len(), p, cost)
 }
 
 fn gcd_with_steps(mut a: u64, mut b: u64, cost: &mut Cost) -> u64 {
@@ -528,6 +641,30 @@ impl SeedStream {
         u64::from_le_bytes(bytes)
     }
 
+    fn next_u64_counted(&mut self, cost: &mut Cost) -> u64 {
+        if self.offset > 24 {
+            self.refill();
+            cost.prng_blake3_blocks += 1;
+        }
+        let mut bytes = [0u8; 8];
+        bytes.copy_from_slice(&self.block[self.offset..self.offset + 8]);
+        self.offset += 8;
+        u64::from_le_bytes(bytes)
+    }
+
+    fn uniform_below_counted(&mut self, n: u64, cost: &mut Cost) -> u64 {
+        cost.prng_uniform_draws += 1;
+        assert!(n > 0);
+        let full = 1u128 << 64;
+        let zone = full - full % n as u128;
+        loop {
+            let x = self.next_u64_counted(cost);
+            if (x as u128) < zone {
+                return x % n;
+            }
+        }
+    }
+
     fn uniform_below(&mut self, n: u64) -> u64 {
         assert!(n > 0);
         let full = 1u128 << 64;
@@ -554,8 +691,24 @@ pub fn decode_stream_id(cell: &str, replicate: &str, target: &str, arm: &str) ->
     format!("cell={cell}/replicate={replicate}/target={target}/arm={arm}/phase=decoder/attempt=0")
 }
 
+pub fn derive_next_seed(master: &[u8; 32], stream_id: &str) -> [u8; 32] {
+    let mut hasher = Hasher::new();
+    hasher.update(NEXT_SEED_DOMAIN.as_bytes());
+    hasher.update(&[0]);
+    hasher.update(master);
+    hasher.update(stream_id.as_bytes());
+    *hasher.finalize().as_bytes()
+}
+
+pub fn next_stream_id(cell: &str, replicate: &str, target: &str, arm: &str, phase: &str) -> String {
+    format!(
+        "study={NEXT_STUDY_ID}/cell={cell}/replicate={replicate}/target={target}/arm={arm}/phase={phase}/attempt=0"
+    )
+}
+
 pub fn pqnd_decode(input: &DecoderInput<'_>, decoder_seed: [u8; 32]) -> DecodeOutcome {
     let mut outcome = DecodeOutcome::default();
+    outcome.cost.prng_blake3_blocks += 1; // child-seed KDF
     if let Err(error) = input.validate() {
         outcome.error = Some(error);
         return outcome;
@@ -616,6 +769,8 @@ pub fn pqnd_decode(input: &DecoderInput<'_>, decoder_seed: [u8; 32]) -> DecodeOu
         }
     }
     let mut projected = vec![vec![0u64; k]; b];
+    outcome.peak_rref_field_elements = (k * (k + 1)) as u64;
+    outcome.peak_auxiliary_bytes = ((b * k + k * (k + 1)) * 8) as u64;
     for (i, vector) in input.base.iter().enumerate() {
         for (quotient_row, &(source_row, ratio)) in ratios.iter().enumerate() {
             projected[i][quotient_row] = if ratio == 0 {
@@ -629,10 +784,10 @@ pub fn pqnd_decode(input: &DecoderInput<'_>, decoder_seed: [u8; 32]) -> DecodeOu
 
     let total = binomial(b, k + 1);
     let mut stream = SeedStream::new(decoder_seed);
-    let start = stream.uniform_below(total);
-    let mut stride = 1 + stream.uniform_below(total - 1);
+    let start = stream.uniform_below_counted(total, &mut outcome.cost);
+    let mut stride = 1 + stream.uniform_below_counted(total - 1, &mut outcome.cost);
     while gcd_with_steps(total, stride, &mut outcome.cost) != 1 {
-        stride = 1 + stream.uniform_below(total - 1);
+        stride = 1 + stream.uniform_below_counted(total - 1, &mut outcome.cost);
     }
     outcome.schedule_start = Some(start);
     outcome.schedule_stride = Some(stride);
@@ -725,6 +880,566 @@ pub fn pqnd_decode(input: &DecoderInput<'_>, decoder_seed: [u8; 32]) -> DecodeOu
             }
         }
     }
+    outcome
+}
+
+fn lower_weight_screen(input: &DecoderInput<'_>, outcome: &mut DecodeOutcome) -> bool {
+    for weight in 1..input.k {
+        let mut first = None;
+        let mut hits = 0u64;
+        for index in 0..binomial(input.base.len(), weight) {
+            let support = unrank_combination(index, input.base.len(), weight);
+            outcome.cost.subset_unrank_steps += 1;
+            if let Some(circuit) = solve_target(
+                input.base,
+                input.target,
+                &support,
+                input.p,
+                &mut outcome.cost,
+            ) {
+                hits += 1;
+                if first.is_none() {
+                    assert!(verify_circuit_counted(
+                        input.base,
+                        input.target,
+                        &circuit,
+                        input.p,
+                        &mut outcome.cost,
+                    ));
+                    first = Some(circuit);
+                }
+            }
+        }
+        outcome.exhaustive_hits = hits;
+        if first.is_some() {
+            outcome.circuit = first;
+            return true;
+        }
+    }
+    false
+}
+
+fn canonicalize_circuit(circuit: &mut Circuit) {
+    let mut pairs: Vec<(usize, u64)> = circuit
+        .support
+        .iter()
+        .copied()
+        .zip(circuit.coefficients.iter().copied())
+        .collect();
+    pairs.sort_by_key(|&(index, _)| index);
+    circuit.support = pairs.iter().map(|&(index, _)| index).collect();
+    circuit.coefficients = pairs.iter().map(|&(_, coefficient)| coefficient).collect();
+}
+
+/// Advance Knuth's revolving-door combination order by one column swap.
+/// `state` has `k+1` entries: the ordered combination and sentinel `n`.
+pub fn revolving_door_next(state: &mut [usize], n: usize, k: usize) -> bool {
+    assert_eq!(state.len(), k + 1);
+    assert_eq!(state[k], n);
+    if k == 0 || k == n {
+        return false;
+    }
+    if k % 2 == 1 {
+        if state[0] + 1 < state[1] {
+            state[0] += 1;
+            return true;
+        }
+        let mut j = 1usize;
+        while j < k {
+            if state[j] > j {
+                state[j] = state[j - 1];
+                state[j - 1] = j - 1;
+                return true;
+            }
+            j += 1;
+            if state[j] + 1 < state[j + 1] {
+                state[j - 1] = state[j];
+                state[j] += 1;
+                return true;
+            }
+            j += 1;
+        }
+        false
+    } else {
+        if state[0] > 0 {
+            state[0] -= 1;
+            return true;
+        }
+        let mut j = 1usize;
+        if state[j] + 1 < state[j + 1] {
+            state[j - 1] = state[j];
+            state[j] += 1;
+            return true;
+        }
+        j += 1;
+        while j < k {
+            if state[j] > j {
+                state[j] = state[j - 1];
+                state[j - 1] = j - 1;
+                return true;
+            }
+            j += 1;
+            if state[j] + 1 < state[j + 1] {
+                state[j - 1] = state[j];
+                state[j] += 1;
+                return true;
+            }
+            j += 1;
+        }
+        false
+    }
+}
+
+fn contract_target(
+    input: &DecoderInput<'_>,
+    outcome: &mut DecodeOutcome,
+) -> (usize, u64, Vec<Vec<u64>>) {
+    let b = input.base.len();
+    let k = input.k;
+    let pivot = input
+        .target
+        .iter()
+        .position(|&x| x != 0)
+        .expect("validated target");
+    let pivot_inv =
+        counted_inv(input.p, input.target[pivot], &mut outcome.cost).expect("nonzero target pivot");
+    let mut ratios = Vec::new();
+    for row in 0..=k {
+        if row != pivot {
+            ratios.push((
+                row,
+                counted_mul(input.p, input.target[row], pivot_inv, &mut outcome.cost),
+            ));
+        }
+    }
+    let mut projected = vec![vec![0u64; k]; b];
+    for (i, vector) in input.base.iter().enumerate() {
+        for (quotient_row, &(source_row, ratio)) in ratios.iter().enumerate() {
+            projected[i][quotient_row] = if ratio == 0 {
+                vector[source_row]
+            } else {
+                let term = counted_mul(input.p, ratio, vector[pivot], &mut outcome.cost);
+                counted_sub(input.p, vector[source_row], term, &mut outcome.cost)
+            };
+        }
+    }
+    (pivot, pivot_inv, projected)
+}
+
+fn pqnd_gray_decode(
+    input: &DecoderInput<'_>,
+    decoder_seed: [u8; 32],
+    reuse: bool,
+) -> DecodeOutcome {
+    let mut outcome = DecodeOutcome::default();
+    outcome.cost.prng_blake3_blocks += 1; // child-seed KDF
+    if let Err(error) = input.validate() {
+        outcome.error = Some(error);
+        return outcome;
+    }
+    if lower_weight_screen(input, &mut outcome) {
+        return outcome;
+    }
+    let b = input.base.len();
+    let k = input.k;
+    let (pivot, pivot_inv, projected) = contract_target(input, &mut outcome);
+    outcome.peak_rref_field_elements = (k * (k + 1)) as u64;
+    outcome.peak_auxiliary_bytes = ((b * k + k * (k + 1)) * 8) as u64;
+    if reuse {
+        outcome.peak_auxiliary_bytes += (k * k * 8) as u64;
+    }
+
+    let mut stream = SeedStream::new(decoder_seed);
+    let mut permutation: Vec<usize> = (0..b).collect();
+    for i in 0..b {
+        let j = i + stream.uniform_below_counted((b - i) as u64, &mut outcome.cost) as usize;
+        permutation.swap(i, j);
+    }
+    outcome.schedule_start = Some(0);
+    let total = binomial(b, k + 1);
+    let mut door: Vec<usize> = (0..k + 1).collect();
+    door.push(b);
+    let mut reused_state: Option<(Vec<usize>, Rref, Vec<Vec<u64>>)> = None;
+
+    for step in 0..total {
+        if step > 0 {
+            assert!(revolving_door_next(&mut door, b, k + 1));
+        }
+        let current: Vec<usize> = door[..k + 1]
+            .iter()
+            .map(|&index| permutation[index])
+            .collect();
+        outcome.cost.subset_unrank_steps += 1;
+        outcome.information_sets_visited += 1;
+
+        let (sample, nullspace) = if reuse {
+            outcome.cost.candidate_solves += 1;
+            if let Some((mut previous, reduced, transform)) = reused_state.take() {
+                let departed = previous
+                    .iter()
+                    .position(|index| !current.contains(index))
+                    .expect("revolving-door departure");
+                let entering = *current
+                    .iter()
+                    .find(|index| !previous.contains(index))
+                    .expect("revolving-door arrival");
+                let mut entering_column = vec![0u64; k];
+                for (row, out) in entering_column.iter_mut().enumerate() {
+                    let mut acc = 0u64;
+                    for j in 0..k {
+                        let term = counted_mul(
+                            input.p,
+                            transform[row][j],
+                            projected[entering][j],
+                            &mut outcome.cost,
+                        );
+                        acc = counted_add(input.p, acc, term, &mut outcome.cost);
+                    }
+                    *out = acc;
+                }
+                let mut next_matrix = reduced.matrix;
+                for row in 0..k {
+                    next_matrix[row][departed] = entering_column[row];
+                }
+                previous[departed] = entering;
+                outcome.cost.pivot_reuse_events += 1;
+                let (next_reduced, next_transform) =
+                    rref_with_transform(&next_matrix, &transform, input.p, &mut outcome.cost);
+                let nullspace =
+                    nullspace_from_rref(&next_reduced, k + 1, input.p, &mut outcome.cost);
+                reused_state = Some((previous.clone(), next_reduced, next_transform));
+                (previous, nullspace)
+            } else {
+                let matrix = projected_matrix(&projected, &current);
+                let identity: Vec<Vec<u64>> = (0..k)
+                    .map(|row| (0..k).map(|col| if row == col { 1 } else { 0 }).collect())
+                    .collect();
+                let (reduced, transform) =
+                    rref_with_transform(&matrix, &identity, input.p, &mut outcome.cost);
+                let nullspace = nullspace_from_rref(&reduced, k + 1, input.p, &mut outcome.cost);
+                reused_state = Some((current.clone(), reduced, transform));
+                (current, nullspace)
+            }
+        } else {
+            let nullspace = quotient_nullspace(&projected, &current, input.p, &mut outcome.cost);
+            (current, nullspace)
+        };
+
+        if nullspace.len() == 1 {
+            let dependency = &nullspace[0];
+            let mut numerator = 0u64;
+            for (&column, &coefficient) in sample.iter().zip(dependency) {
+                let term = counted_mul(
+                    input.p,
+                    coefficient,
+                    input.base[column][pivot],
+                    &mut outcome.cost,
+                );
+                numerator = counted_add(input.p, numerator, term, &mut outcome.cost);
+            }
+            let lambda = counted_mul(input.p, numerator, pivot_inv, &mut outcome.cost);
+            if lambda == 0 {
+                continue;
+            }
+            if dependency.iter().filter(|&&c| c != 0).count() != k {
+                continue;
+            }
+            let lambda_inv = counted_inv(input.p, lambda, &mut outcome.cost)
+                .expect("nonzero lifted target coefficient");
+            let mut support = Vec::with_capacity(k);
+            let mut coefficients = Vec::with_capacity(k);
+            for (&column, &coefficient) in sample.iter().zip(dependency) {
+                if coefficient != 0 {
+                    support.push(column);
+                    coefficients.push(counted_mul(
+                        input.p,
+                        coefficient,
+                        lambda_inv,
+                        &mut outcome.cost,
+                    ));
+                }
+            }
+            let mut circuit = Circuit {
+                support,
+                coefficients,
+            };
+            canonicalize_circuit(&mut circuit);
+            if verify_circuit_counted(
+                input.base,
+                input.target,
+                &circuit,
+                input.p,
+                &mut outcome.cost,
+            ) {
+                outcome.circuit = Some(circuit);
+                return outcome;
+            }
+        } else if nullspace.len() > 1 {
+            for omitted in 0..=k {
+                let support: Vec<usize> = sample
+                    .iter()
+                    .enumerate()
+                    .filter(|&(j, _)| j != omitted)
+                    .map(|(_, &column)| column)
+                    .collect();
+                outcome.cost.subset_unrank_steps += 1;
+                outcome.cost.degenerate_solves += 1;
+                if let Some(mut circuit) = solve_target(
+                    input.base,
+                    input.target,
+                    &support,
+                    input.p,
+                    &mut outcome.cost,
+                ) {
+                    canonicalize_circuit(&mut circuit);
+                    assert!(verify_circuit_counted(
+                        input.base,
+                        input.target,
+                        &circuit,
+                        input.p,
+                        &mut outcome.cost,
+                    ));
+                    outcome.circuit = Some(circuit);
+                    return outcome;
+                }
+            }
+        }
+    }
+    outcome
+}
+
+pub fn pqnd_gray_fresh_decode(input: &DecoderInput<'_>, decoder_seed: [u8; 32]) -> DecodeOutcome {
+    pqnd_gray_decode(input, decoder_seed, false)
+}
+
+pub fn pqnd_pivot_reuse_decode(input: &DecoderInput<'_>, decoder_seed: [u8; 32]) -> DecodeOutcome {
+    pqnd_gray_decode(input, decoder_seed, true)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn stern_candidate(
+    reduced: &Rref,
+    redundancy: &[usize],
+    a: usize,
+    b: usize,
+    left_scale: u64,
+    right_scale: u64,
+    base_len: usize,
+    k: usize,
+    input: &DecoderInput<'_>,
+    cost: &mut Cost,
+) -> Option<Circuit> {
+    let m = k + 1;
+    let n = base_len + 1;
+    let p = input.p;
+    let mut full = vec![0u64; n];
+    let mut weight = 2usize;
+    for row in 0..m {
+        let left = counted_mul(p, reduced.matrix[row][m + a], left_scale, cost);
+        let right = counted_mul(p, reduced.matrix[row][m + b], right_scale, cost);
+        let value = counted_sub(p, right, left, cost);
+        if row < 2 {
+            if value != 0 {
+                return None;
+            }
+        } else {
+            if value != 0 {
+                weight += 1;
+            }
+            full[redundancy[row]] = value;
+        }
+    }
+    full[a] = left_scale;
+    full[b] = counted_neg(p, right_scale, cost);
+    let target_coefficient = full[base_len];
+    if weight != k + 1 || target_coefficient == 0 {
+        return None;
+    }
+    let target_inv = counted_inv(p, target_coefficient, cost)?;
+    let mut support = Vec::with_capacity(k);
+    let mut coefficients = Vec::with_capacity(k);
+    for (index, &coefficient) in full.iter().take(base_len).enumerate() {
+        if coefficient != 0 {
+            support.push(index);
+            coefficients.push(counted_mul(p, coefficient, target_inv, cost));
+        }
+    }
+    let circuit = Circuit {
+        support,
+        coefficients,
+    };
+    if verify_circuit_counted(input.base, input.target, &circuit, p, cost) {
+        Some(circuit)
+    } else {
+        None
+    }
+}
+
+/// Exact prescribed-target projective Stern with frozen `p=1`, `ell=2`.
+pub fn projective_stern_decode(input: &DecoderInput<'_>, decoder_seed: [u8; 32]) -> DecodeOutcome {
+    let mut outcome = DecodeOutcome::default();
+    outcome.cost.prng_blake3_blocks += 1; // child-seed KDF
+    if let Err(error) = input.validate() {
+        outcome.error = Some(error);
+        return outcome;
+    }
+    if lower_weight_screen(input, &mut outcome) {
+        return outcome;
+    }
+    let b = input.base.len();
+    let k = input.k;
+    let m = k + 1;
+    let n = b + 1;
+    let p = input.p;
+    let mut h = vec![vec![0u64; n]; m];
+    for row in 0..m {
+        for (col, vector) in input.base.iter().enumerate() {
+            h[row][col] = vector[row];
+        }
+        h[row][b] = counted_neg(p, input.target[row], &mut outcome.cost);
+    }
+
+    let total = binomial(n, m);
+    let mut stream = SeedStream::new(decoder_seed);
+    let start = stream.uniform_below_counted(total, &mut outcome.cost);
+    let mut stride = 1 + stream.uniform_below_counted(total - 1, &mut outcome.cost);
+    while gcd_with_steps(total, stride, &mut outcome.cost) != 1 {
+        stride = 1 + stream.uniform_below_counted(total - 1, &mut outcome.cost);
+    }
+    outcome.schedule_start = Some(start);
+    outcome.schedule_stride = Some(stride);
+
+    for step in 0..total {
+        let index = ((start as u128 + step as u128 * stride as u128) % total as u128) as u64;
+        let redundancy = unrank_combination(index, n, m);
+        outcome.cost.subset_unrank_steps += 1;
+        outcome.information_sets_visited += 1;
+        outcome.cost.candidate_solves += 1;
+        let mut augmented = vec![vec![0u64; m + n]; m];
+        for row in 0..m {
+            for (j, &column) in redundancy.iter().enumerate() {
+                augmented[row][j] = h[row][column];
+            }
+            augmented[row][m..].copy_from_slice(&h[row]);
+        }
+        let reduced = rref(&augmented, p, &mut outcome.cost);
+        outcome.peak_rref_field_elements =
+            outcome.peak_rref_field_elements.max((m * (m + n)) as u64);
+        let invertible = reduced.pivots.len() == m
+            && reduced
+                .pivots
+                .iter()
+                .enumerate()
+                .all(|(row, &(actual_row, col))| actual_row == row && col == row);
+        if !invertible {
+            continue;
+        }
+        let in_redundancy = |column: usize| redundancy.contains(&column);
+        let information: Vec<usize> = (0..n).filter(|&col| !in_redundancy(col)).collect();
+        let mut left: BTreeMap<(u64, u64), Vec<(u64, usize)>> = BTreeMap::new();
+        let mut right: BTreeMap<(u64, u64), Vec<(u64, usize)>> = BTreeMap::new();
+        for &column in &information {
+            let first = reduced.matrix[0][m + column];
+            let second = reduced.matrix[1][m + column];
+            let (key, scale) = if first != 0 {
+                let inv = counted_inv(p, first, &mut outcome.cost).expect("nonzero key");
+                ((1, counted_mul(p, second, inv, &mut outcome.cost)), inv)
+            } else if second != 0 {
+                let inv = counted_inv(p, second, &mut outcome.cost).expect("nonzero key");
+                ((0, 1), inv)
+            } else {
+                ((0, 0), 1)
+            };
+            left.entry(key).or_default().push((scale, column));
+            right.entry(key).or_default().push((scale, column));
+            outcome.cost.list_insertions += 2;
+        }
+        let list_entries = (2 * information.len()) as u64;
+        let list_bytes = list_entries * 32;
+        outcome.peak_list_entries = outcome.peak_list_entries.max(list_entries);
+        outcome.peak_list_bytes = outcome.peak_list_bytes.max(list_bytes);
+        outcome.peak_auxiliary_bytes = outcome
+            .peak_auxiliary_bytes
+            .max(outcome.peak_rref_field_elements * 8 + list_bytes + (n * 8) as u64);
+
+        for (key, left_entries) in &left {
+            for &(left_scale, a) in left_entries {
+                outcome.cost.list_probes += 1;
+                let Some(right_entries) = right.get(key) else {
+                    continue;
+                };
+                for &(right_scale, b) in right_entries {
+                    if a >= b {
+                        continue;
+                    }
+                    if *key == (0, 0) {
+                        outcome.stern_zero_key_pairs += 1;
+                        for alpha in 1..p {
+                            outcome.cost.collision_candidates += 1;
+                            if let Some(circuit) = stern_candidate(
+                                &reduced,
+                                &redundancy,
+                                a,
+                                b,
+                                1,
+                                alpha,
+                                input.base.len(),
+                                k,
+                                input,
+                                &mut outcome.cost,
+                            ) {
+                                outcome.circuit = Some(circuit);
+                                return outcome;
+                            }
+                        }
+                    } else {
+                        outcome.cost.collision_candidates += 1;
+                        if let Some(circuit) = stern_candidate(
+                            &reduced,
+                            &redundancy,
+                            a,
+                            b,
+                            left_scale,
+                            right_scale,
+                            input.base.len(),
+                            k,
+                            input,
+                            &mut outcome.cost,
+                        ) {
+                            outcome.circuit = Some(circuit);
+                            return outcome;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Exact fallback for rank-deficient or otherwise uncovered inputs.
+    outcome.stern_fallback_used = true;
+    let mut first = None;
+    let mut hits = 0u64;
+    for index in 0..binomial(b, k) {
+        let support = unrank_combination(index, b, k);
+        outcome.cost.subset_unrank_steps += 1;
+        if let Some(circuit) =
+            solve_target(input.base, input.target, &support, p, &mut outcome.cost)
+        {
+            hits += 1;
+            if first.is_none() {
+                assert!(verify_circuit_counted(
+                    input.base,
+                    input.target,
+                    &circuit,
+                    p,
+                    &mut outcome.cost,
+                ));
+                first = Some(circuit);
+            }
+        }
+    }
+    outcome.exhaustive_hits = hits;
+    outcome.circuit = first;
     outcome
 }
 
@@ -1484,5 +2199,93 @@ mod tests {
             relation_row_support(5, &[0, 2], 101),
         ];
         assert_eq!(rank_rows(&rows, 101), 2);
+    }
+
+    #[test]
+    fn revolving_door_is_complete_and_single_swap() {
+        for n in 1..10 {
+            for k in 1..=n {
+                let mut state: Vec<usize> = (0..k).collect();
+                state.push(n);
+                let mut previous: Option<Vec<usize>> = None;
+                let mut seen = std::collections::BTreeSet::new();
+                for index in 0..binomial(n, k) {
+                    if index > 0 {
+                        assert!(revolving_door_next(&mut state, n, k));
+                    }
+                    let current = state[..k].to_vec();
+                    assert!(current.windows(2).all(|w| w[0] < w[1]));
+                    if let Some(old) = previous {
+                        let removed = old.iter().filter(|x| !current.contains(x)).count();
+                        let added = current.iter().filter(|x| !old.contains(x)).count();
+                        assert_eq!(
+                            (removed, added),
+                            (1, 1),
+                            "n={n}, k={k}, index={index}: {old:?} -> {current:?}"
+                        );
+                    }
+                    seen.insert(current.clone());
+                    previous = Some(current);
+                }
+                assert_eq!(seen.len(), binomial(n, k) as usize);
+                assert!(!revolving_door_next(&mut state, n, k));
+            }
+        }
+    }
+
+    #[test]
+    fn successor_decoders_match_unique_random_fixture() {
+        let p = 101;
+        let base = vec![
+            vec![1, 2, 3, 4],
+            vec![1, 5, 7, 9],
+            vec![1, 11, 13, 17],
+            vec![1, 19, 23, 29],
+            vec![1, 31, 37, 41],
+            vec![1, 43, 47, 53],
+        ];
+        let support = vec![1, 3, 4];
+        let coefficients = vec![7, 11, 13];
+        let mut target = vec![0; 4];
+        for (&index, &coefficient) in support.iter().zip(&coefficients) {
+            for row in 0..4 {
+                target[row] = add_mod(p, target[row], mul_mod(p, coefficient, base[index][row]));
+            }
+        }
+        let expected = exhaustive_decode(&input(p, 3, &base, &target)).circuit;
+        let gray = pqnd_gray_fresh_decode(&input(p, 3, &base, &target), [42u8; 32]);
+        let reuse = pqnd_pivot_reuse_decode(&input(p, 3, &base, &target), [42u8; 32]);
+        let stern = projective_stern_decode(&input(p, 3, &base, &target), [42u8; 32]);
+        assert_eq!(gray.circuit, expected);
+        assert_eq!(reuse.circuit, expected);
+        assert_eq!(stern.circuit, expected);
+        assert_eq!(
+            reuse.cost.pivot_reuse_events + 1,
+            reuse.information_sets_visited
+        );
+        assert_eq!(
+            gray.information_sets_visited,
+            reuse.information_sets_visited
+        );
+        assert!(stern.cost.list_insertions > 0);
+        assert!(stern.cost.list_probes > 0);
+        assert!(stern.peak_list_bytes > 0);
+        assert!(gray.cost.prng_blake3_blocks >= 1);
+        assert!(reuse.cost.prng_blake3_blocks >= 1);
+        assert!(stern.cost.prng_blake3_blocks >= 1);
+    }
+
+    #[test]
+    fn stern_base_only_dependency_is_not_a_prescribed_witness() {
+        let p = 101;
+        let base = vec![vec![1, 2, 3], vec![2, 4, 6], vec![1, 5, 7], vec![1, 11, 13]];
+        let target = vec![1, 0, 0];
+        let outcome = projective_stern_decode(&input(p, 2, &base, &target), [9u8; 32]);
+        assert!(outcome.circuit.is_none());
+        assert!(outcome.stern_fallback_used);
+        assert_eq!(
+            outcome.information_sets_visited,
+            binomial(base.len() + 1, 3)
+        );
     }
 }
