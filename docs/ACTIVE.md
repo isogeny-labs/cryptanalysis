@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [x] Recover the weighted quotient graph from product-one triples in Lean (Codex, started 2026-12-12, branch codex/chebyshev-quotient-graph, PR #2693, follows #2692).
 - [x] Count target blocks at each external neighbor degree in Lean (Codex, started 2026-12-12, branch codex/chebyshev-block-histograms, PR #2692, follows #2691).
 - [x] Determine neighbor counts between invariant join blocks in Lean (Codex, started 2026-12-12, branch codex/chebyshev-equitable-blocks, PR #2691, follows #2690).
 - [x] Count label stabilizers, orbits and fixed decompositions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-label-burnside, PR #2690, follows #2689).
