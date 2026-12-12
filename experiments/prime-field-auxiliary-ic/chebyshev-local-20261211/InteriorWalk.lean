@@ -29,6 +29,8 @@ theorem walk_full : InteriorWalk W s i j → (∀ k, k ∈ s) → 0 < W i j := b
   | edge h => exact h
   | via hk _ _ => exact False.elim (hk (hall _))
 
+variable [DecidableEq ι]
+
 theorem walk_split (a : ι) (hw : InteriorWalk W s i j) :
     InteriorWalk W (insert a s) i j ∨
       (InteriorWalk W (insert a s) i a ∧ InteriorWalk W (insert a s) a j) := by

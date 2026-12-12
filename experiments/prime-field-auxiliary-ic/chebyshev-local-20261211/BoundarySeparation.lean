@@ -15,7 +15,7 @@ variable {ι : Type*} {W : Matrix ι ι ℚ} {s t : Finset ι} {a i j : ι}
 def WalkBetween (W : Matrix ι ι ℚ) (s x y : Finset ι) :=
   ∃ i ∈ x, ∃ j ∈ y, InteriorWalk W s i j
 
-variable {x y : Finset ι}
+variable [DecidableEq ι] {x y : Finset ι}
 
 theorem walk_between_add (u : Finset ι) (hu : u ⊆ x ∪ y) (hw : WalkBetween W s x y) :
     WalkBetween W (s ∪ u) x y := by
