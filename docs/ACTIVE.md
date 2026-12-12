@@ -1,7 +1,7 @@
 # Active research tasks
 
 ## Active items
-- [ ] Determine the rational eigenspace dimensions of quotient graphs in Lean (Codex, started 2026-12-12, branch codex/chebyshev-eigenspace-dimensions, PR #2697, follows #2696).
+- [x] Determine the rational eigenspace dimensions of quotient graphs in Lean (Codex, started 2026-12-12, branch codex/chebyshev-eigenspace-dimensions, PR #2697, follows #2696).
 - [x] Prove the spectral decomposition of weighted quotient graphs in Lean (Codex, started 2026-12-12, branch codex/chebyshev-spectral-projectors, PR #2696, follows #2695).
 - [x] Prove closed formulas for all quotient walk powers and traces in Lean (Codex, started 2026-12-12, branch codex/chebyshev-walk-formulas, PR #2695, follows #2694).
 - [x] Prove walk counts and recurrences for weighted quotient graphs in Lean (Codex, started 2026-12-12, branch codex/chebyshev-quotient-walks, PR #2694, follows #2693).
