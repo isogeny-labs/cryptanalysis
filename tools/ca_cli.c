@@ -277,13 +277,15 @@ static int delegate_cli(const char *env_name, const char *default_binary, char *
         fprintf(stderr, "error: cannot allocate argument vector\n");
         return 2;
     }
-    char *binary_copy = malloc(strlen(binary) + 1);
+    /* Preserve the launcher name in help and errors for top-level commands. */
+    const char *program = first_arg == 1 ? argv_g[0] : binary;
+    char *binary_copy = malloc(strlen(program) + 1);
     if (!binary_copy) {
         free(child);
         fprintf(stderr, "error: cannot allocate binary name\n");
         return 2;
     }
-    memcpy(binary_copy, binary, strlen(binary) + 1);
+    memcpy(binary_copy, program, strlen(program) + 1);
     child[0] = binary_copy;
     memcpy(child + 1, argv_g + first_arg, count * sizeof(*child));
     child[count + 1] = NULL;
