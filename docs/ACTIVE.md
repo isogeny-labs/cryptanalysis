@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [x] Prove the spectral decomposition of weighted quotient graphs in Lean (Codex, started 2026-12-12, branch codex/chebyshev-spectral-projectors, PR #2696, follows #2695).
 - [x] Prove closed formulas for all quotient walk powers and traces in Lean (Codex, started 2026-12-12, branch codex/chebyshev-walk-formulas, PR #2695, follows #2694).
 - [x] Prove walk counts and recurrences for weighted quotient graphs in Lean (Codex, started 2026-12-12, branch codex/chebyshev-quotient-walks, PR #2694, follows #2693).
 - [x] Recover the weighted quotient graph from product-one triples in Lean (Codex, started 2026-12-12, branch codex/chebyshev-quotient-graph, PR #2693, follows #2692).
