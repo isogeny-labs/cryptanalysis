@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [x] Identify harmonic measure support and strict boundary extrema in Lean (Codex, started 2026-12-12, branch codex/chebyshev-harmonic-support, PR #2717, follows #2716).
 - [x] Prove graph separation equivalent to determinant equality in Lean (Codex, started 2026-12-12, branch codex/chebyshev-graph-separation, PR #2716, follows #2715).
 - [x] Characterize equality in the deletion determinant inequality in Lean (Codex, started 2026-12-12, branch codex/chebyshev-deletion-equality, PR #2715, follows #2714).
 - [x] Prove log-submodularity of positive deletion determinants in Lean (Codex, started 2026-12-12, branch codex/chebyshev-deletion-inequality, PR #2714, follows #2713).
