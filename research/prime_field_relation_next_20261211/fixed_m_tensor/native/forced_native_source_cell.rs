@@ -216,7 +216,7 @@ struct RhoOutcome {
     snapshot: metrics::Snapshot,
 }
 
-fn rho_neg_v2() -> Result<RhoOutcome, String> {
+fn rho_neg_v2_with(seed: u64, max_steps: u64) -> Result<RhoOutcome, String> {
     let mut meter = Meter::new(limits());
     let session = metrics::Session::start().map_err(|e| e.to_string())?;
     let curve = curve(&mut meter)?;
@@ -231,8 +231,8 @@ fn rho_neg_v2() -> Result<RhoOutcome, String> {
         NativePoint::Affine { x: 0, y: 1 },
         NativePoint::Affine { x: 3, y: 3 },
         R,
-        RHO_SEED,
-        1_000_000,
+        seed,
+        max_steps,
         RhoWalk::negation(),
         WalkPolicy::v2(),
     );
@@ -249,6 +249,10 @@ fn rho_neg_v2() -> Result<RhoOutcome, String> {
         meter,
         snapshot,
     })
+}
+
+fn rho_neg_v2() -> Result<RhoOutcome, String> {
+    rho_neg_v2_with(RHO_SEED, 1_000_000)
 }
 
 fn native_json(outcome: &NativeOutcome) -> Value {
@@ -301,6 +305,40 @@ fn rho_json(outcome: &RhoOutcome) -> Value {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("--rho-panel") {
+        let output = args
+            .get(2)
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("rho-panel.json"));
+        let mut rows = Vec::new();
+        for seed in 2_026_121_101u64..=2_026_121_105u64 {
+            let rho = rho_neg_v2_with(seed, 1_000_000).expect("rho panel native-group adapter");
+            rows.push(json!({
+                "seed": seed,
+                "verified": rho.verified,
+                "recovered": rho.recovered,
+                "scalar_matches_evaluator": rho.recovered == Some(EXPECTED_EVALUATOR_SCALAR) && rho.verified,
+                "meter_steps": rho.meter.used,
+                "meter_by_label": rho.meter.by_label,
+                "steps": rho.steps,
+                "walks": rho.walks,
+                "distinguished_points": rho.distinguished_points,
+                "counters": rho.counters
+            }));
+        }
+        let record = json!({
+            "schema": "fixed-m-tensor.rho-seed-panel/v1",
+            "standing": "[pcc:unverified]",
+            "purpose": "diagnose the failed frozen reference seed; not a complete native/rho cell or a selected speed comparison",
+            "instance": {"p": P, "a": 2, "b": 1, "r": R, "generator": [0, 1], "target": [3, 3]},
+            "max_steps_per_seed": 1_000_000,
+            "rows": rows
+        });
+        let bytes = serde_json::to_vec_pretty(&record).expect("serialize rho panel");
+        fs::write(&output, bytes).expect("write rho panel");
+        println!("{}", serde_json::to_string_pretty(&record).unwrap());
+        return;
+    }
     if args.get(1).map(String::as_str) == Some("--rho-only") {
         let output = args
             .get(2)
