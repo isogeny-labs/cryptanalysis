@@ -1,0 +1,220 @@
+{
+  "artifacts": {
+    "benchmarks/progress/PROGRESS.md": "83d9ba813ce08cfee25f812791ea908046976abcd43a5b7078c289423f9d3fd9",
+    "benchmarks/progress/progress.json": "492f14a7eb24f34642abcd5f9b3a26d8c05245b50b8c800192cdfb8f7bdc92f9",
+    "benchmarks/progress/progress.pdf": "a6cc9f30ed93ae2a3ff6852b42c82bb47593049e46ba30add5579ef3b8a123f8",
+    "benchmarks/progress/progress.svg": "fa1e3d580b86c0e7dd3760fdfbdd8d0efec00567b83687e3bc1d2de1a4608776",
+    "benchmarks/records/20261212T0429Z-prime-split-graph-fresh-ablation-r1.json": "053919b5aebe6066d31e6b102c6b0c0e823a3dd737e41b72b63fe52b53923015",
+    "benchmarks/records/20261212T0429Z-prime-split-graph-independent-replay-r1.json": "c842d2799ced5867e734c98f5941b8b95e9f8c90b5f16c81e687827b802700d9",
+    "benchmarks/records/20261212T0429Z-prime-split-graph-independent-validator-r1.json": "ce15dbf94ed6abf25b7a6943a048d312d601295659576eca403b99b3a7f04def",
+    "benchmarks/records/20261212T0507Z-prime-split-graph-independent-replay-r2.json": "25963b23e6dc2cfd0f54c1f49554843824d495f481e9cc8ca0e5c4f53186d698",
+    "benchmarks/records/20261212T0533Z-prime-split-graph-independent-validator-r2.json": "c79f403dad649c2738330f96845d80a483ecd2d63452d3866e347ca6cb2938f3",
+    "benchmarks/records/20261212T0550Z-prime-split-graph-independent-validator-r3.json": "1ec65e6892896f7b680483a0822ab2a0b87df8fb7c6ba508fcc78165175478ae",
+    "research/prime_field_relation_next_20261211/split_graph_replay/FRESH_VALIDATION.json": "d92ddc197dcd93a2ee6987d4d5146b1c57f555e6eacdfac7454d6e363fc3d106",
+    "research/prime_field_relation_next_20261211/split_graph_replay/REPORT.md": "641b6604ef04ca16a08dfafdee07a9773ef30dd3659195b7d489558e669daa12",
+    "research/prime_field_relation_next_20261211/split_graph_replay/REPORT.pdf": "b6d27d10fcf7b47540a28d0a1fbf99beda3902f272e19bbeb24d672933e9e235",
+    "research/prime_field_relation_next_20261211/split_graph_replay/VALIDATION.json": "0f214d0a1674831b00fd43cf44225dd58744cd6816a2f1404338429f4db14a3a",
+    "research/prime_field_relation_next_20261211/split_graph_replay/fresh-r1-summary.json": "9be34e2aee8dbdc9495080026ce6f366561d1cd2b9eb39ce27b6b396b48fd268",
+    "research/prime_field_relation_next_20261211/split_graph_replay/replay-r1-summary.json": "85b3a7cd5fadd460471c6ab1dd59059f13cf8c2676683b7f0badf7183827c438",
+    "research/prime_field_relation_next_20261211/split_graph_replay/split_graph_replay.svg": "606bb2f9dfb952cd91fc2d82b18b3570c8a804d15be65fc905984419b5e5063d"
+  },
+  "binary": {
+    "build_command": "cargo build --release --bin ca-icx",
+    "build_working_directory": "suite",
+    "path": "suite/target/release/ca-icx",
+    "sha256": "d42d74d9a584f23b7c5fa355070465fb7bc7e88c1b2a5abca1bb42ff4c25a62e"
+  },
+  "branch": "detached local subagent worktree; parent research/prime-field-relation-search-20261210 PR #2592",
+  "canonical_graphs": "No canonical scoreboard, attack graph, lead atlas, or historical evidence changed.",
+  "checks": [
+    {
+      "command": "cargo test --release --lib cryptanalysis::prime_split_graph -- --test-threads=1",
+      "status": "passed",
+      "tests": 18
+    },
+    {
+      "command": "cargo test --release --lib cryptanalysis::prime_split_graph_replay::tests -- --test-threads=1",
+      "note": "Passed after each validator correction, including the final derived-float gate.",
+      "status": "passed",
+      "tests": 3
+    },
+    {
+      "command": "cargo test --release --lib cryptanalysis::f4_fp::tests -- --test-threads=1",
+      "status": "passed",
+      "tests": 14
+    },
+    {
+      "command": "cargo test --release --test icx split_graph -- --test-threads=1",
+      "status": "passed",
+      "tests": 2
+    },
+    {
+      "command": "cargo clippy --release --lib --bin ca-icx --test icx -- -D warnings -A clippy::precedence -A clippy::large_enum_variant -A clippy::manual_memcpy -A clippy::manual_is_multiple_of -A clippy::manual_div_ceil -A clippy::wrong_self_convention -A clippy::unnecessary_sort_by -A clippy::manual_checked_ops -A clippy::collapsible_match -A clippy::unnecessary_map_or -A clippy::unnecessary_cast -A clippy::doc_lazy_continuation -A clippy::let_and_return -A clippy::collapsible_if -A clippy::needless_bool",
+      "status": "passed_with_only_preexisting_lint_categories_allowed"
+    },
+    {
+      "command": "cargo clippy --release --lib --bin ca-icx --test icx -- -D warnings",
+      "lane_errors": 0,
+      "note": "Exactly the parent lane's 33 unrelated pre-existing errors; no unrelated source was edited.",
+      "preexisting_errors": 33,
+      "status": "failed_preexisting_errors"
+    },
+    {
+      "command": "python3 -m py_compile research/prime_field_relation_next_20261211/split_graph_replay/*.py",
+      "status": "passed"
+    },
+    {
+      "command": [
+        "timeout",
+        "--signal=TERM",
+        "--kill-after=5s",
+        "3600s",
+        "bash",
+        "-c",
+        "ulimit -v 4194304; exec env RAYON_NUM_THREADS=1 OMP_NUM_THREADS=1 suite/target/release/ca-icx split-graph --run-root /tmp/opencode/prime-field-lane1/runs/run-20261031T201044Z --protocol /tmp/opencode/prime-field-split-graph-replay-20261212/frozen-historical/PROTOCOL.json --seed-manifest /tmp/opencode/prime-field-split-graph-replay-20261212/frozen-historical/SEEDS.json --output /tmp/opencode/prime-field-split-graph-replay-20261212/replay-r1.json"
+      ],
+      "note": "Restored original frozen prediction bytes; receipt byte-identical to source.",
+      "status": "passed"
+    },
+    {
+      "command": [
+        "timeout",
+        "--signal=TERM",
+        "--kill-after=5s",
+        "3600s",
+        "bash",
+        "-c",
+        "ulimit -v 4194304; exec env RAYON_NUM_THREADS=1 OMP_NUM_THREADS=1 suite/target/release/ca-icx split-graph-verify --replay-protocol research/prime_field_relation_next_20261211/split_graph_replay/REPLAY_PROTOCOL.json --output /tmp/opencode/prime-field-split-graph-replay-20261212/replay-validation-r1.json"
+      ],
+      "note": "Independent Rust validation passed 972 targets, 26 caps and 66 shards.",
+      "status": "passed"
+    },
+    {
+      "command": [
+        "timeout",
+        "--signal=TERM",
+        "--kill-after=5s",
+        "3600s",
+        "bash",
+        "-c",
+        "ulimit -v 4194304; exec env RAYON_NUM_THREADS=1 OMP_NUM_THREADS=1 suite/target/release/ca-icx split-graph-fresh --protocol research/prime_field_relation_next_20261211/split_graph_replay/PROTOCOL.json --seed-manifest research/prime_field_relation_next_20261211/split_graph_replay/SEEDS.json --output /tmp/opencode/prime-field-split-graph-replay-20261212/fresh-r1.json"
+      ],
+      "note": "Three fresh cells, 1326 target runs; all correctness and ablation gates passed.",
+      "status": "passed"
+    },
+    {
+      "command": "python3 research/prime_field_relation_next_20261211/split_graph/shard_results.py /tmp/opencode/prime-field-split-graph-replay-20261212/replay-r1.json research/prime_field_relation_next_20261211/split_graph_replay/replay-r1-summary.json",
+      "shards": 66,
+      "status": "passed_storage_only"
+    },
+    {
+      "command": "python3 research/prime_field_relation_next_20261211/split_graph_replay/shard_fresh.py /tmp/opencode/prime-field-split-graph-replay-20261212/fresh-r1.json research/prime_field_relation_next_20261211/split_graph_replay/fresh-r1-summary.json",
+      "max_shard_bytes": 5868,
+      "shards": 91,
+      "status": "passed_storage_only"
+    },
+    {
+      "command": "python3 research/prime_field_relation_next_20261211/split_graph_replay/validate_fresh_evidence.py /tmp/opencode/prime-field-split-graph-replay-20261212/fresh-r1.json research/prime_field_relation_next_20261211/split_graph_replay/fresh-r1-summary.json research/prime_field_relation_next_20261211/split_graph_replay/FRESH_VALIDATION.json",
+      "status": "passed_storage_only"
+    },
+    {
+      "command": "python3 research/prime_field_relation_next_20261211/split_graph/validate_evidence.py /tmp/opencode/prime-field-split-graph-replay-20261212/replay-r1.json research/prime_field_relation_next_20261211/split_graph_replay/replay-r1-summary.json /tmp/opencode/prime-field-split-graph-replay-20261212/replay-storage-validation.json",
+      "note": "Producer Python tool used only for storage reconstruction, not independent mathematical validation.",
+      "status": "passed_storage_only"
+    },
+    {
+      "command": "python3 tools/pcc/pcc.py lint-prose research/prime_field_relation_next_20261211/split_graph_replay/REPORT.md research/prime_field_relation_next_20261211/split_graph_replay/PREDICTIONS.md research/prime_field_relation_next_20261211/split_graph_replay/AMENDMENT-20261212.md research_notes/prime_field_relation_next_20261211/split_graph_replay.md",
+      "status": "passed"
+    },
+    {
+      "command": "pypdf text extraction and xml.etree SVG parse",
+      "note": "Required counts/ratios and pcc tags found; SVG XML parsed.",
+      "pdf_pages": 4,
+      "status": "passed"
+    },
+    {
+      "command": "git diff --check",
+      "status": "passed"
+    }
+  ],
+  "conductor": {
+    "attachment": "coord_start_work(attach_to=T-173) returned HTTP 500; no active lease is claimed",
+    "conflict_check": "allow_with_warning for advisory benchmarks overlap with T-212",
+    "docs_active_edited": false,
+    "research_branch_pushed": false,
+    "task": "T-173"
+  },
+  "execution_qualification": "L0 non-isolated CPU exact operation-count diagnostic; no wall-time claim; GPU devices used []",
+  "fresh_outcome": {
+    "all_ablation_identities_pass": true,
+    "all_correctness_checks_pass": true,
+    "candidate_common_over_dense": [
+      0.8707690563809484,
+      0.7254025449635374,
+      0.943586591472297
+    ],
+    "candidate_common_over_original": [
+      0.9390561380591579,
+      0.9430329505901802,
+      0.9366211717790078
+    ],
+    "cells": [
+      "fresh-p131-d3",
+      "fresh-p137-d4",
+      "fresh-p149-d3"
+    ],
+    "max_shard_bytes": 5868,
+    "natural_cache_hits": 0,
+    "raw_bytes": 23340573,
+    "raw_sha256": "f146610dd79d257dab351f3c41f70d0ec5d01085e5a04721c28a6f7dba1cf73f",
+    "shard_count": 91,
+    "target_runs": 1326
+  },
+  "input_archive": {
+    "aws_fallback": "Direct AWS S3 access failed NoCredentials; verified local artifact cache supplied the exact archive.",
+    "hydration": "python3 tools/artifacts/artifacts.py pull research/prime_factor_base_degree_20261031/parallel_20261031 in /home/adamburan/work/crypto, then sha256sum -c runs.tar.xz.sha256 and tar -xJf runs.tar.xz -C /tmp/opencode/prime-field-lane1",
+    "sha256": "dce970f8e8808f35e19ba8a13082d0ed0486dd34b8018e48868bbc763cfa27b2"
+  },
+  "preserved_development_failures": [
+    "Initial release test failed on a usize/u64 seed word and an RREF Option type annotation; both were fixed before the accepted controls.",
+    "cargo fmt --all -- --check exposed broad pre-existing formatting drift; unrelated rustfmt edits were reverted and only lane files retained.",
+    "Replay r1 exited 1 before receipt creation because integrated historical predictions SHA-256 36a84ce1b7a995ebeb3cd8d82f4e949c6d71f6359339cf03ad4d34ca7191faf5 differed from frozen pin 0503fd30c71f0162ee50853d90a78b77184d32ec0d45eb998605d3a78c4abe22. Original bytes were restored from 039e6a729 in /tmp; see AMENDMENT-20261212.md. Record r1 is invalid.",
+    "Validator r1 rejected omitted F17 target_index metadata; independent loader now derives sorted geometry/target indices. Record r1 is invalid.",
+    "Validator r2 isolated a one-ULP derived f64 ratio mismatch after exact integer counters matched. Final validator checks exact integers and finite/null ratio shape, while byte-exact replay covers serialized ratios. Record r2 is invalid.",
+    "Fresh shard index initially exceeded 64 KiB (107223 then 83143 bytes); redundant shard metadata was removed and chunk size changed before the accepted 50577-byte index. No result bytes changed."
+  ],
+  "replay_outcome": {
+    "historical_caps": 26,
+    "independent_validation": "passed",
+    "producer_python_validator_used_for_independent_validation": false,
+    "replay_byte_identical": true,
+    "source_receipt_sha256": "18fcf7fb0865798b56ca9c76d54ac096d4fb64fa3a69df746318908b27534f4b",
+    "target_runs": 972
+  },
+  "schema": "lane1.independent-replay-fresh-ablation-source-lock/v1",
+  "source_files": {
+    "research/prime_field_relation_next_20261211/split_graph_replay/AMENDMENT-20261212.md": "55dfd58f2294ae7998d86b55cdbba3e068a3e8e422f540a7cde34a918a9bfa6b",
+    "research/prime_field_relation_next_20261211/split_graph_replay/PREDICTIONS.md": "c74b40faf16aaf7ade78bc118dd299bf9192b166ef4ea82b4a57e3982d5d038b",
+    "research/prime_field_relation_next_20261211/split_graph_replay/PROTOCOL.json": "007e4ef0ff751e502e247e092e0ce8fe69dc5a6c22ebdfd46c20655c47983dc6",
+    "research/prime_field_relation_next_20261211/split_graph_replay/REPLAY_PROTOCOL.json": "d2b8e7c30397a28748c223c83d7e1da706d4529adece30118e99551451c7eb42",
+    "research/prime_field_relation_next_20261211/split_graph_replay/SEEDS.json": "cc30e32b1dddb71fa6cc6fa0f545911ab3a07d96447a6985b2c7d0d4980be6e4",
+    "research/prime_field_relation_next_20261211/split_graph_replay/hardware.json": "092ae1235bb49b18f528deaef366cd4b8899419eadb61fd79f6bfa69ecfb57c2",
+    "research/prime_field_relation_next_20261211/split_graph_replay/make_report.py": "af9a29b72270790d8ba63214496549c230cc6edb130d758258f832bc511a383a",
+    "research/prime_field_relation_next_20261211/split_graph_replay/render_report.py": "d3f5d408c2030ec089cc55021c9636437b7a35f06deb11c67a4f6f2f7bf2fc00",
+    "research/prime_field_relation_next_20261211/split_graph_replay/render_visual.py": "12dd4ea3a5414f259b4729bfa78587d9560b215414fcb7f3d70e8e9eb1a8ff41",
+    "research/prime_field_relation_next_20261211/split_graph_replay/shard_fresh.py": "7e9d1efa39ee3c6e9751906bbd0bf3ff826e268d34fbfaca210109a7aec4336a",
+    "research/prime_field_relation_next_20261211/split_graph_replay/validate_fresh_evidence.py": "073d3f8fc20328645bb2f0f51d3d5967da98dcf9136e860fffcbc569ef2318d6",
+    "suite/src/cli/tools/icx.rs": "ede85fc41c30f3fa0fb32c0e2df64093418c955ea5b8f2b54401749e456da72b",
+    "suite/src/cryptanalysis/mod.rs": "d2a0273090e7320ec2728aa7e4256f8e8b30eeb5171038f375753cf3d7d0d85a",
+    "suite/src/cryptanalysis/prime_split_graph.rs": "0f32a4d9ae1a452525a270c7efb3449525f787f2884f64c70ea3ec6ccc190280",
+    "suite/src/cryptanalysis/prime_split_graph_replay.rs": "e2f3e1d147f81b4a6296d9fd5a4d9cb59ddb1a3204421e03a632e95df4b28ec5",
+    "suite/tests/icx.rs": "e53db19962dd0d373f77a4d5c5720e14d7bcb0f141e40150b816b8926e6f8652"
+  },
+  "source_revision": "add83accf88292d7890e5ca175d15a19d1890f28",
+  "standing": "All scientific outcomes [pcc:unverified]; no PCC IDs or claims minted.",
+  "toolchain": {
+    "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+  },
+  "worktree": "/home/adamburan/.local/share/opencode/worktree/18a004/prime-field-split-graph-replay-20261212"
+}

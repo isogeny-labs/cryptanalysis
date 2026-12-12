@@ -53,7 +53,7 @@ def main() -> None:
         for geometry in sorted({run["geometry"] for run in runs}):
             geometry_runs = [run for run in runs if run["geometry"] == geometry]
             replay = [row for row in cell.get("replay_records", []) if row["geometry"] == geometry]
-            chunk_size = 8
+            chunk_size = 16
             chunk = 0
             while chunk * chunk_size < len(geometry_runs) or (chunk == 0 and not geometry_runs):
                 selected = geometry_runs[chunk * chunk_size : (chunk + 1) * chunk_size]
@@ -70,13 +70,7 @@ def main() -> None:
                         directory,
                         f"{cell['cell']}-{geometry}-{chunk:03d}",
                         value,
-                        {
-                            "cell": cell["cell"],
-                            "geometry": geometry,
-                            "chunk": chunk,
-                            "target_run_count": len(selected),
-                            "first_target_index": selected[0]["target_index"] if selected else None,
-                        },
+                        {},
                     )
                 except ValueError:
                     if chunk_size == 1:
@@ -97,7 +91,7 @@ def main() -> None:
                 "cell": cell["cell"],
                 "setup_evidence": evidence,
             }
-            shards.append(write_shard(directory, f"{cell['cell']}-construction", construction, {"cell": cell["cell"], "kind": "construction_journal"}))
+            shards.append(write_shard(directory, f"{cell['cell']}-construction", construction, {}))
             aggregate_cell["setup_evidence"] = {key: value for key, value in evidence.items() if key != "graph_attempt_log"}
         aggregate_cells.append(aggregate_cell)
     aggregate = {
@@ -105,7 +99,7 @@ def main() -> None:
         "source_receipt_sha256": sha(source_bytes),
         "cells": aggregate_cells,
     }
-    shards.append(write_shard(directory, "aggregate-arms", aggregate, {"kind": "aggregate_arms_and_replays"}))
+    shards.append(write_shard(directory, "aggregate-arms", aggregate, {}))
     summary = {
         "schema": "lane1.split-graph-fresh-ablation-index/v1",
         "source_receipt_sha256": sha(source_bytes),

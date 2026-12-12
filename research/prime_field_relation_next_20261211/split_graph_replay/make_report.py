@@ -15,6 +15,10 @@ def ratio(value) -> str:
     return "n/a" if value is None else f"{value:.6f}"
 
 
+def charged(ops) -> int:
+    return ops["field_adds"] + ops["field_muls"] + ops["field_inversions"]
+
+
 def main() -> None:
     lane = Path(__file__).resolve().parent
     replay = json.loads((lane / "replay-r1-summary.json").read_text())
@@ -80,6 +84,25 @@ def main() -> None:
     lines += [
         "",
         "Every fresh row is reported, including nongraph controls and any negative/null cost result. A positive ratio above one is a loss against dense; zero cache hits are a valid null result. No fresh-cell sign is promoted to a scaling or end-to-end claim. `[pcc:unverified]`",
+        "",
+        "| Fresh cell | Curve slug | Order | Targets | Curve/graph attempts | Generated systems SHA-256 |",
+        "| --- | --- | ---: | ---: | ---: | --- |",
+    ]
+    for cell in fresh_cells:
+        evidence = cell["setup_evidence"]
+        lines.append(f"| {cell['cell']} | {evidence['curve_slug']} | {cell['curve']['group_order']} | {cell['target_count']} | {evidence['curve_attempts']}/{evidence['graph_attempts']} | `{cell['generated_systems_sha256']}` |")
+    lines += [
+        "",
+        "All three selected curves differ from the historical curves and use fresh target populations. Construction failures would remain visible in this table and the raw receipt. `[pcc:unverified]`",
+        "",
+        "| Candidate cell | Common normal forms | Branch completions/extraction | Witness | Rank/recovery | Fixed total | Cache hits |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for cell in fresh_cells:
+        arm = cell["arms"]["candidate/common-fixed-no-cache"]
+        stats = arm["degree_preserving_sharing"]
+        lines.append(f"| {cell['cell']} | {charged(stats['common_normal_form_ops'])} | {charged(stats['branch_completion_ops'])} | {charged(arm['witness_ops'])} | {charged(arm['rank_ops'])} | {arm['charged_field_ops']} | {stats['secant_cache_hits']} |")
+    lines += [
         "",
         "### Ablation accounting",
         "",
