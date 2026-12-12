@@ -2,6 +2,9 @@ use crate::{Error, Result};
 use std::collections::BTreeMap;
 
 mod factored;
+mod horner;
+
+pub use horner::HornerPolynomial;
 
 fn multiply_mod(a: i128, b: i128, modulus: i128) -> i128 {
     multiply_reduced(a.rem_euclid(modulus), b.rem_euclid(modulus), modulus)
@@ -198,6 +201,11 @@ impl Polynomial {
             return Err(Error::Dimension);
         }
         evaluate_terms(&self.terms, point, false)
+    }
+
+    /// Prepare a gap-aware Horner plan for repeated exact evaluations.
+    pub fn compile_horner(&self) -> HornerPolynomial {
+        HornerPolynomial::new(self)
     }
 
     pub fn bound(&self, radii: &[i128]) -> Result<i128> {
@@ -592,6 +600,22 @@ mod tests {
         let p = Polynomial::new(1, vec![(vec![2], 1)]).unwrap();
         assert_eq!(p.evaluate(&[i128::MAX]), Err(Error::Overflow));
         assert_eq!(pack_signed(&[0], i128::MAX), Err(Error::Overflow));
+    }
+
+    #[test]
+    fn horner_preserves_sparse_gaps_and_checks_invalid_queries() {
+        let p =
+            Polynomial::new(2, vec![(vec![0, 3], -7), (vec![9, 0], 2), (vec![19, 8], 4)]).unwrap();
+        let horner = p.compile_horner();
+        for point in [[0, 1], [0, 0], [2, -3], [-2, 1], [1, 0]] {
+            assert_eq!(horner.evaluate(&point), p.evaluate(&point));
+        }
+        assert_eq!(horner.evaluate(&[1]), Err(Error::Dimension));
+        assert_eq!(horner.evaluate(&[i128::MAX, 1]), Err(Error::Overflow));
+        let constant = Polynomial::new(0, vec![(vec![], -25)]).unwrap();
+        assert_eq!(constant.compile_horner().evaluate(&[]), Ok(-25));
+        let zero = Polynomial::new(2, vec![]).unwrap();
+        assert_eq!(zero.compile_horner().evaluate(&[0, i128::MIN]), Ok(0));
     }
 
     #[test]

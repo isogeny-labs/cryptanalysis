@@ -7,7 +7,8 @@ use std::time::Instant;
 use walk_free_algebra::circuit::{dense_product, horner, ProductCircuit};
 use walk_free_algebra::coverage::{self, Shell};
 use walk_free_algebra::polynomial::{
-    check_packed_range, pack_signed, unpack_signed, Crt, Polynomial, TaylorTable, Term,
+    check_packed_range, pack_signed, unpack_signed, Crt, HornerPolynomial, Polynomial, TaylorTable,
+    Term,
 };
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -41,6 +42,7 @@ fn shell_fields(shell: &Shell) -> [u128; 7] {
 
 struct ReplayCase {
     polynomial: Polynomial,
+    horner: HornerPolynomial,
     table: TaylorTable,
     radii: Vec<i128>,
     start: Option<Vec<i128>>,
@@ -60,6 +62,7 @@ impl ReplayCase {
             })
             .collect::<Result<_>>()?;
         let polynomial = Polynomial::new(dimension, terms)?;
+        let horner = polynomial.compile_horner();
         let table = TaylorTable::new_factored(&polynomial, &radii, bases, 1000, 4096)?;
         assert!(table == TaylorTable::new(&polynomial, &radii, bases, 1000)?);
         let range = (2 * table.bound() + 1)
@@ -74,6 +77,7 @@ impl ReplayCase {
         check_packed_range(&packed_crt, 4, table.bound())?;
         Ok(Self {
             polynomial,
+            horner,
             table,
             radii,
             start: None,
@@ -97,6 +101,7 @@ impl ReplayCase {
         let answer = self.table.evaluate(&point)?;
         assert_eq!(answer, expected);
         assert_eq!(self.polynomial.evaluate(&point)?, expected);
+        assert_eq!(self.horner.evaluate(&point)?, expected);
         if kind == "A" {
             self.next = Some(
                 point
@@ -355,6 +360,68 @@ fn samples<T: Eq + std::fmt::Debug>(
     (times_a, times_b)
 }
 
+fn compare_integer_evaluators(
+    label: &str,
+    polynomial: &Polynomial,
+    table: &TaylorTable,
+    points: &[Vec<i128>],
+    timing: &mut Option<File>,
+) -> Result<i128> {
+    let compiled = polynomial.compile_horner();
+    let mut checksum = 0;
+    for point in points {
+        let expected = polynomial.evaluate(point)?;
+        assert_eq!(compiled.evaluate(point)?, expected);
+        assert_eq!(table.evaluate(point)?, expected);
+        checksum += expected;
+    }
+    if let Some(timing) = timing {
+        let direct = || {
+            points
+                .iter()
+                .map(|p| polynomial.evaluate(black_box(p)).unwrap())
+                .sum::<i128>()
+        };
+        let horner = || {
+            points
+                .iter()
+                .map(|p| compiled.evaluate(black_box(p)).unwrap())
+                .sum::<i128>()
+        };
+        let taylor = || {
+            points
+                .iter()
+                .map(|p| table.evaluate(black_box(p)).unwrap())
+                .sum::<i128>()
+        };
+        let (monomials, horner_a) = samples(direct, horner, 6);
+        let (horner_b, table) = samples(horner, taylor, 6);
+        let (aa, control) = samples(direct, direct, 6);
+        let compile: Vec<_> = (0..6)
+            .map(|_| {
+                let start = Instant::now();
+                let plan = black_box(polynomial.compile_horner());
+                let elapsed = start.elapsed().as_nanos();
+                assert_eq!(plan.evaluate(&points[0]), polynomial.evaluate(&points[0]));
+                elapsed
+            })
+            .collect();
+        writeln!(
+            timing,
+            "horner\t{label}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            points.len(),
+            csv(&monomials),
+            csv(&horner_a),
+            csv(&horner_b),
+            csv(&table),
+            csv(&compile),
+            csv(&aa),
+            csv(&control)
+        )?;
+    }
+    Ok(checksum)
+}
+
 fn extended_polynomials(exact: &mut impl Write, timing: &mut Option<File>) -> Result<()> {
     for dimension in 1..=3 {
         let points = grid(dimension, &[-3i128, -2, -1, 0, 1, 2, 3]);
@@ -381,12 +448,13 @@ fn extended_polynomials(exact: &mut impl Write, timing: &mut Option<File>) -> Re
                 || TaylorTable::new_factored(&polynomial, &radii, &[2, 3, 5], 1000, 4096).unwrap();
             let table = build_factored();
             assert!(table == build());
-            let mut checksum = 0;
-            for point in &points {
-                let expected = polynomial.evaluate(point)?;
-                assert_eq!(table.evaluate(point)?, expected);
-                checksum += expected;
-            }
+            let checksum = compare_integer_evaluators(
+                &format!("dense-{dimension}-{degree}"),
+                &polynomial,
+                &table,
+                &points,
+                timing,
+            )?;
             let size = table.size();
             writeln!(
                 exact,
@@ -444,6 +512,44 @@ fn extended_polynomials(exact: &mut impl Write, timing: &mut Option<File>) -> Re
                 )?;
             }
         }
+    }
+    Ok(())
+}
+
+fn sparse_polynomials(exact: &mut impl Write, timing: &mut Option<File>) -> Result<()> {
+    let cases = [
+        vec![
+            (vec![0, 0], -3),
+            (vec![1, 11], 7),
+            (vec![19, 0], -2),
+            (vec![17, 15], 5),
+        ],
+        vec![
+            (vec![0, 0, 0], 11),
+            (vec![25, 0, 5], -3),
+            (vec![4, 21, 0], 7),
+            (vec![0, 3, 18], -6),
+            (vec![1, 1, 0], 2),
+        ],
+    ];
+    for terms in cases {
+        let dimension = terms[0].0.len();
+        let count = terms.len();
+        let points = grid(dimension, &[-2i128, -1, 0, 1, 2]);
+        let polynomial = Polynomial::new(dimension, terms)?;
+        let table = TaylorTable::new(&polynomial, &vec![2; dimension], &[2, 3, 5], 1000)?;
+        let checksum = compare_integer_evaluators(
+            &format!("sparse-{dimension}"),
+            &polynomial,
+            &table,
+            &points,
+            timing,
+        )?;
+        writeln!(
+            exact,
+            "horner_sparse\t{dimension}\t{count}\t{}\t{checksum}",
+            points.len()
+        )?;
     }
     Ok(())
 }
@@ -549,6 +655,7 @@ fn extended(exact: &mut impl Write, timing: &mut Option<File>) -> Result<()> {
     }
 
     extended_polynomials(exact, timing)?;
+    sparse_polynomials(exact, timing)?;
     extended_batches(exact, timing)?;
     Ok(())
 }
