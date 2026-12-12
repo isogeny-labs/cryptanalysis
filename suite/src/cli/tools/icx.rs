@@ -10,6 +10,7 @@
 //! - `icx xedni [curve]` — audit xedni's lift domain and evidence gates;
 //! - `icx xedni-relations` — decode verified relations from supplied lifts;
 //! - `icx xedni-rank-control` — compare lift availability and relation yield;
+//! - `icx summation-gb` — compute a reduced S4 basis on an explicit grid;
 //! - `icx <curve>` — shorthand for `inspect`.
 //!
 //! `icx run` (execute the pipeline on an in-envelope curve or a same-family
@@ -19,6 +20,8 @@
 //!
 //! Every subcommand supports `--json` for a machine-readable report carrying a
 //! provenance block (binary hash, git commit, host, dispatched field backend).
+
+mod summation_gb;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -56,6 +59,8 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 enum Action {
+    /// Compute the reduced lex S4 basis and field counts on a shared domain.
+    SummationGb(summation_gb::SummationGbArgs),
     /// Solve on an exact Certicom curve with rho, BSGS, or index calculus.
     Solve(crate::cryptanalysis::certicom_dlp_cli::SolveArgs),
     /// List catalog curves, optionally filtered by field family.
@@ -581,6 +586,7 @@ fn round2(x: f64) -> f64 {
 
 fn display(report: &Value) {
     match report["operation"].as_str() {
+        Some("summation-gb") => summation_gb::display(report),
         Some("solve") => crate::cryptanalysis::certicom_dlp_cli::display(report),
         Some("list") => {
             println!(
@@ -1035,6 +1041,7 @@ fn update_cmd(args: &UpdateArgs) -> Result<Value, String> {
 
 fn execute(cli: &Cli) -> Result<Value, String> {
     match &cli.command {
+        Some(Action::SummationGb(a)) => summation_gb::run(a),
         Some(Action::Solve(a)) => crate::cryptanalysis::certicom_dlp_cli::run(a),
         Some(Action::List(a)) => list(a),
         Some(Action::Inspect(a)) => inspect(&a.curve),

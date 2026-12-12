@@ -40,6 +40,33 @@ over a small finite field and reports the basis or root as JSON
 ([docs/m4gb.md](docs/m4gb.md)); the solver is built separately at a pinned
 commit by `scripts/m4gb_build.sh` and never linked in.
 
+### S4 summation polynomials
+
+`cryptanalysis summation-gb` computes the reduced Gröbner basis in lexicographic
+order `x > y > z` for `S4(x,y,z,t)` on a shared domain. The Rust solver
+interpolates along groups of solutions with the same final coordinates.
+Use `ca summation-gb` for the same command. Both launch the bundled
+`ca-icx` on your PATH. Set `CA_ICX_BIN` to select a different build.
+
+```sh
+D=0,1,3,4,5,6,7,9,11,12,13,17,18,19
+cryptanalysis summation-gb --p 23 --target-x 0 --domain "$D"
+cryptanalysis summation-gb --p 23 --target-x 0 --domain "$D" --json
+```
+
+The curve is `Y² = X³ + aX + b`. Both `--a` and `--b` default to 1.
+Use a nonsingular curve, a prime `3 < p < 2^32` and residues in `0..p`
+with the upper bound excluded. Supply 1 to 161 distinct domain elements.
+The solver counts ordered grid zeros without checking for rational lifts.
+An empty zero set returns the unit basis. More than 4,096 zeros cause an
+error before interpolation.
+
+The summary separates field operations for the grid scan and interpolation.
+Each inverse counts once. The scan tests one representative per permutation
+class. Add `--json` for the full basis. Each term `[[i,j,k],c]` denotes
+`c x^i y^j z^k` modulo `p`. The report also includes `grid_evaluations`,
+`grid_cells` and both sets of counts in `field_operations`.
+
 > **Status note on ECC2K-130 and isogeny-volcano work (as of 2026-10-01).**
 > This repository contains no ECDLP speedup, and none is claimed. The
 > volcano / descendant-curve experiments (`experiments/volcano-ic`, and the

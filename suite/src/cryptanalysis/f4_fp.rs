@@ -53,6 +53,8 @@ use super::fx_hash::{FxMap, FxSet};
 use super::groebner_f4::cmp_monomial;
 pub use super::groebner_f4::Ordering;
 
+pub mod split_domain_fiber;
+
 /// A polynomial over `F_p`: `(exponent vector, coefficient)` terms with
 /// non-zero coefficients, sorted with the leading term first.
 pub type Poly = Vec<(Vec<u32>, u64)>;
