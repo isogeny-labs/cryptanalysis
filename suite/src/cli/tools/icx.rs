@@ -27,7 +27,9 @@ use clap::{Args, Parser, Subcommand};
 use serde_json::{json, Value};
 
 use crate::cryptanalysis::curve_catalog::{self, CatalogCurve, Family};
-use crate::cryptanalysis::{ic_engine, prime_split_graph, xedni, xedni_lift, xedni_solver};
+use crate::cryptanalysis::{
+    ic_engine, prime_split_graph, prime_split_graph_replay, xedni, xedni_lift, xedni_solver,
+};
 
 #[derive(Parser)]
 #[command(
@@ -76,6 +78,10 @@ enum Action {
     Run(RunArgs),
     /// Run the frozen two-summand split-graph shared-elimination discriminator.
     SplitGraph(SplitGraphArgs),
+    /// Run the preregistered fresh two-summand split-graph ablation.
+    SplitGraphFresh(SplitGraphFreshArgs),
+    /// Independently validate the frozen split-graph receipt and its replay.
+    SplitGraphVerify(SplitGraphVerifyArgs),
     /// Solve a quadratic Boolean system with the FES kernel (CPU or GPU worker).
     Fes(FesArgs),
     /// Install `ca-icx` with `cargo install` from this source checkout.
@@ -131,6 +137,29 @@ struct SplitGraphArgs {
     #[arg(long)]
     seed_manifest: PathBuf,
     /// Fresh raw JSON output; existing files are never overwritten.
+    #[arg(long)]
+    output: PathBuf,
+}
+
+#[derive(Args)]
+struct SplitGraphFreshArgs {
+    /// Frozen fresh-cell ablation protocol JSON.
+    #[arg(long)]
+    protocol: PathBuf,
+    /// Frozen fresh-cell seed/stream manifest JSON.
+    #[arg(long)]
+    seed_manifest: PathBuf,
+    /// Fresh raw JSON output; existing files are never overwritten.
+    #[arg(long)]
+    output: PathBuf,
+}
+
+#[derive(Args)]
+struct SplitGraphVerifyArgs {
+    /// Frozen independent replay/validation protocol JSON.
+    #[arg(long)]
+    replay_protocol: PathBuf,
+    /// Fresh validation JSON output; existing files are never overwritten.
     #[arg(long)]
     output: PathBuf,
 }
@@ -1022,6 +1051,14 @@ fn execute(cli: &Cli) -> Result<Value, String> {
             a.seed_manifest.clone(),
             a.output.clone(),
         ),
+        Some(Action::SplitGraphFresh(a)) => prime_split_graph::run_fresh_from_paths(
+            a.protocol.clone(),
+            a.seed_manifest.clone(),
+            a.output.clone(),
+        ),
+        Some(Action::SplitGraphVerify(a)) => {
+            prime_split_graph_replay::validate_from_protocol(&a.replay_protocol, &a.output)
+        }
         Some(Action::Fes(a)) => fes_cmd(a),
         Some(Action::Install(a)) => install_cmd(a),
         Some(Action::Update(a)) => update_cmd(a),

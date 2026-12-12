@@ -249,6 +249,7 @@ pub mod pq_xl;
 pub mod preprocessing_rho;
 pub mod prime_orbit_index_calculus;
 pub mod prime_split_graph;
+pub mod prime_split_graph_replay;
 /// Native auxiliary-map IC over Mersenne prime fields, with checked recovery.
 pub use prime_field_auxiliary_ic as prime_auxiliary_index_calculus;
 pub mod quantum_estimator;

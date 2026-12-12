@@ -138,6 +138,21 @@ impl CounterField {
         self.ops.hash_calls += 1;
         hash_words(domain, words)
     }
+
+    fn prime(&mut self, n: u64) -> bool {
+        if n < 2 {
+            return false;
+        }
+        let mut divisor = 2u64;
+        while divisor * divisor <= n {
+            self.ops.primality_trial_divisions += 1;
+            if n.is_multiple_of(divisor) {
+                return false;
+            }
+            divisor += 1;
+        }
+        true
+    }
 }
 
 fn hash_words(domain: &str, words: &[u64]) -> [u8; 32] {
@@ -765,7 +780,7 @@ fn extract_saved_basis(
     )
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 struct Term {
     exponents: Vec<u32>,
     coefficient: u64,
@@ -782,7 +797,7 @@ struct CurveRecord {
     generator: Option<Point>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 struct System {
     id: String,
     p: u64,
@@ -841,7 +856,7 @@ struct TargetGroup {
     branches: [ExpectedSystem; 4],
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 struct Relation {
     target: Point,
     p: Point,
@@ -895,6 +910,12 @@ struct DegreeSharingStats {
     common_max_degree_reached: u32,
     secant_cache_entries: usize,
     secant_cache_hits: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    parse_ops: Option<Ops>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    common_normal_form_ops: Option<Ops>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    branch_completion_ops: Option<Ops>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -1045,7 +1066,6 @@ fn solve_system(
     (extraction, stats, Ops::from_f4(build_ops).added(&solve_ops))
 }
 
-#[cfg(test)]
 fn rhs(field: &mut CounterField, a: u64, b: u64, x: u64) -> u64 {
     let xx = field.mul(x, x);
     let xxx = field.mul(xx, x);
@@ -1453,8 +1473,32 @@ fn degree_preserving_failure(
 }
 
 fn run_degree_preserving(group: &TargetGroup) -> (TargetArmRun, DegreeSharingStats) {
+    let (run, mut sharing) = run_degree_preserving_config(group, &[0, 1, 2, 3], true);
+    // The historical schema predates the fresh ablation's stage decomposition.
+    // Keeping these optional fields absent preserves its exact receipt bytes.
+    sharing.parse_ops = None;
+    sharing.common_normal_form_ops = None;
+    sharing.branch_completion_ops = None;
+    (run, sharing)
+}
+
+fn run_degree_preserving_config(
+    group: &TargetGroup,
+    branch_order: &[usize],
+    use_secant_cache: bool,
+) -> (TargetArmRun, DegreeSharingStats) {
     let first = &group.branches[0].system;
     let mut sharing = DegreeSharingStats::default();
+    if branch_order.len() != 4
+        || branch_order.iter().any(|index| *index >= 4)
+        || branch_order.iter().copied().collect::<BTreeSet<_>>().len() != 4
+    {
+        return degree_preserving_failure(
+            "branch order is not a permutation of the four original branches".into(),
+            Ops::default(),
+            sharing,
+        );
+    }
     let (parsed, parse_ops) = with_field_op_counting(|| {
         group
             .branches
@@ -1463,6 +1507,7 @@ fn run_degree_preserving(group: &TargetGroup) -> (TargetArmRun, DegreeSharingSta
             .collect::<Result<Vec<_>, _>>()
     });
     let parse_ops = Ops::from_f4(parse_ops);
+    sharing.parse_ops = Some(parse_ops.clone());
     let parsed = match parsed {
         Ok(parsed) => parsed,
         Err(error) => return degree_preserving_failure(error, parse_ops, sharing),
@@ -1500,6 +1545,7 @@ fn run_degree_preserving(group: &TargetGroup) -> (TargetArmRun, DegreeSharingSta
     let (common, common_ops) =
         with_field_op_counting(|| common_normal_forms(&parsed[0][..2], first.n_vars(), first.p));
     let common_ops = Ops::from_f4(common_ops);
+    sharing.common_normal_form_ops = Some(common_ops.clone());
     let charged_prefix = parse_ops.added(&common_ops);
     let (common_basis, common_stats) = match common {
         Ok(common) => common,
@@ -1519,7 +1565,10 @@ fn run_degree_preserving(group: &TargetGroup) -> (TargetArmRun, DegreeSharingSta
     let mut root_occurrences = 0;
     let mut unsat_systems = 0;
     let mut errors = Vec::new();
-    for (branch, original) in group.branches.iter().zip(parsed.iter()) {
+    let mut branch_completion_ops = Ops::default();
+    for branch_index in branch_order {
+        let branch = &group.branches[*branch_index];
+        let original = &parsed[*branch_index];
         let mut completion = common_basis.clone();
         completion.extend(original.iter().skip(2).cloned());
         sharing.branch_completions += 1;
@@ -1532,8 +1581,9 @@ fn run_degree_preserving(group: &TargetGroup) -> (TargetArmRun, DegreeSharingSta
             branch_ops,
             false,
             branch.system.signs,
-            Some(&mut cache),
+            use_secant_cache.then_some(&mut cache),
         );
+        branch_completion_ops.add_assign(&run.solve_ops);
         solve_ops.add_assign(&run.solve_ops);
         witness_ops.add_assign(&run.witness_ops);
         merge_extraction_stats(&mut stats, &run.extraction);
@@ -1550,8 +1600,13 @@ fn run_degree_preserving(group: &TargetGroup) -> (TargetArmRun, DegreeSharingSta
         roots.extend(run.roots);
         relations.extend(run.relations);
     }
-    sharing.secant_cache_entries = cache.relations.len();
-    sharing.secant_cache_hits = cache.hits;
+    sharing.secant_cache_entries = if use_secant_cache {
+        cache.relations.len()
+    } else {
+        0
+    };
+    sharing.secant_cache_hits = if use_secant_cache { cache.hits } else { 0 };
+    sharing.branch_completion_ops = Some(branch_completion_ops);
     let complete = errors.is_empty();
     (
         TargetArmRun {
@@ -2967,6 +3022,1181 @@ pub fn run_protocol(
     Ok(report)
 }
 
+const FRESH_ARM_NAMES: [&str; 6] = [
+    "same-base-dense",
+    "original-four-branch-secant",
+    "common-fixed-no-cache",
+    "common-reversed-no-cache",
+    "common-fixed-cache",
+    "common-reversed-cache",
+];
+const FRESH_FIXED_ORDER: [usize; 4] = [0, 1, 2, 3];
+const FRESH_REVERSED_ORDER: [usize; 4] = [3, 2, 1, 0];
+
+#[derive(Clone, Debug)]
+struct FreshCurve {
+    record: CurveRecord,
+    points: Vec<Point>,
+    slug: String,
+    selection_ops: Ops,
+    curve_attempts: usize,
+}
+
+#[derive(Clone, Debug)]
+struct FreshGraph {
+    h: Vec<u64>,
+    xs: Vec<u64>,
+    ops: Ops,
+    attempts: Vec<Value>,
+}
+
+fn fresh_word(bytes: &[u8]) -> u64 {
+    u64::from_be_bytes(bytes[..8].try_into().expect("eight digest bytes"))
+}
+
+fn fresh_curve_points(field: &mut CounterField, a: u64, b: u64) -> Vec<Point> {
+    let mut roots = vec![Vec::new(); field.p as usize];
+    for y in 0..field.p {
+        let square = field.mul(y, y);
+        roots[square as usize].push(y);
+    }
+    let mut points = Vec::new();
+    for x in 0..field.p {
+        let value = rhs(field, a, b, x);
+        for y in &roots[value as usize] {
+            points.push([x, *y]);
+        }
+    }
+    points
+}
+
+fn fresh_select_curve(p: u64, seed: u64) -> Result<FreshCurve, String> {
+    let mut field = CounterField::new(p);
+    for attempt in 0..256u64 {
+        let hash = field.hash("prime-split-graph-fresh/v1/curve", &[seed, p, attempt]);
+        let a = 1 + fresh_word(&hash[..8]) % (p - 1);
+        let b = 1 + fresh_word(&hash[8..16]) % (p - 1);
+        let aa = field.mul(a, a);
+        let aaa = field.mul(aa, a);
+        let a4 = field.mul(4, aaa);
+        let bb = field.mul(b, b);
+        let b27 = field.mul(27, bb);
+        let discriminant = field.add(a4, b27);
+        if discriminant == 0 {
+            continue;
+        }
+        let points = fresh_curve_points(&mut field, a, b);
+        let order = points.len() as u64 + 1;
+        if !field.prime(order) || order == p || order < 23 {
+            continue;
+        }
+        let model = json!({"a":a.to_string(),"b":b.to_string(),"field":format!("fp-{p}"),"form":"y^2=x^3+a*x+b","p":p.to_string(),"v":"1"});
+        field.ops.hash_calls += 1;
+        let curve_hash = digest(&serde_json::to_vec(&model).map_err(|e| e.to_string())?);
+        let inverse = field.inv(discriminant);
+        let j_numerator = field.mul(1728 % p, a4);
+        let j = field.mul(j_numerator, inverse);
+        if j == 0 || j == 1728 % p {
+            continue;
+        }
+        let trace = p as i64 + 1 - order as i64;
+        let trace_label = if trace < 0 {
+            format!("tm{}", -trace)
+        } else {
+            format!("t{trace}")
+        };
+        let bits = 64 - p.leading_zeros();
+        return Ok(FreshCurve {
+            record: CurveRecord {
+                p,
+                a,
+                b,
+                group_order: Some(order),
+                generator: points.first().copied(),
+            },
+            points,
+            slug: format!("icv1-fp{bits}-{trace_label}-{}", &curve_hash[..8]),
+            selection_ops: field.ops,
+            curve_attempts: attempt as usize + 1,
+        });
+    }
+    Err(format!("fresh curve attempt cap on F_{p}"))
+}
+
+fn fresh_propose(
+    field: &mut CounterField,
+    curve: &FreshCurve,
+    d: usize,
+    seed: u64,
+    attempt: u64,
+) -> Result<Vec<u64>, String> {
+    let mut order: Vec<_> = curve
+        .points
+        .iter()
+        .map(|point| point[0])
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .map(|x| {
+            let hash = field.hash(
+                "prime-split-graph-fresh/v1/forced",
+                &[
+                    seed,
+                    curve.record.p,
+                    curve.record.a,
+                    curve.record.b,
+                    d as u64,
+                    attempt,
+                    x,
+                ],
+            );
+            (hash, x)
+        })
+        .collect();
+    order.sort_unstable();
+    let forced = order
+        .into_iter()
+        .take(d + 1)
+        .map(|(hash, x)| {
+            let y = low_ordinate(&curve.points, x)?;
+            Ok([
+                x,
+                if hash[31] & 1 == 0 {
+                    y
+                } else {
+                    curve.record.p - y
+                },
+            ])
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    interpolate(field, &forced)
+}
+
+fn fresh_graph(curve: &FreshCurve, d: usize, seed: u64) -> Result<FreshGraph, String> {
+    let mut field = CounterField::new(curve.record.p);
+    let mut seen = BTreeSet::new();
+    let mut attempts = Vec::new();
+    for attempt in 0..512u64 {
+        let h = fresh_propose(&mut field, curve, d, seed, attempt)?;
+        let degree = h.len().saturating_sub(1);
+        let polynomial_sha256 = digest(&serde_json::to_vec(&h).map_err(|e| e.to_string())?);
+        field.ops.hash_calls += 1;
+        if degree != d {
+            attempts.push(json!([
+                attempt,
+                degree,
+                null,
+                "degree_drop",
+                &polynomial_sha256[..16]
+            ]));
+            continue;
+        }
+        if !seen.insert(h.clone()) {
+            attempts.push(json!([
+                attempt,
+                degree,
+                null,
+                "duplicate_polynomial",
+                &polynomial_sha256[..16]
+            ]));
+            continue;
+        }
+        let roots: Vec<u64> = (0..curve.record.p)
+            .filter(|x| {
+                let y = field.eval(&h, *x);
+                let yy = field.mul(y, y);
+                yy == rhs(&mut field, curve.record.a, curve.record.b, *x)
+            })
+            .collect();
+        let status = if roots.len() == 2 * d {
+            "accepted"
+        } else {
+            "residual_nonsplit_or_repeated"
+        };
+        attempts.push(json!([
+            attempt,
+            degree,
+            roots.len(),
+            status,
+            &polynomial_sha256[..16]
+        ]));
+        if roots.len() != 2 * d {
+            continue;
+        }
+        let mut norm = univariate_product(&mut field, &h, &h);
+        for (i, c) in [curve.record.b, curve.record.a, 0, 1]
+            .into_iter()
+            .enumerate()
+        {
+            norm[i] = field.sub(norm[i], c);
+        }
+        let mut expected = membership(&mut field, &roots);
+        let scale = field.mul(*h.last().unwrap(), *h.last().unwrap());
+        for coefficient in &mut expected {
+            *coefficient = field.mul(*coefficient, scale);
+        }
+        if trim(norm) != trim(expected) {
+            return Err("fresh graph factorization identity failed".into());
+        }
+        return Ok(FreshGraph {
+            h,
+            xs: roots,
+            ops: field.ops,
+            attempts,
+        });
+    }
+    Err(format!(
+        "fresh graph attempt cap on F_{} d={d}",
+        curve.record.p
+    ))
+}
+
+fn fresh_control(
+    field: &mut CounterField,
+    curve: &FreshCurve,
+    d: usize,
+    seed: u64,
+    name: &str,
+) -> Result<(Vec<u64>, Vec<u64>), String> {
+    let mut xs: Vec<u64> = curve
+        .points
+        .iter()
+        .map(|point| point[0])
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    if name == "hash-x" {
+        let mut ordered: Vec<_> = xs
+            .into_iter()
+            .map(|x| {
+                (
+                    field.hash(
+                        "prime-split-graph-fresh/v1/control-x",
+                        &[
+                            seed,
+                            curve.record.p,
+                            curve.record.a,
+                            curve.record.b,
+                            d as u64,
+                            x,
+                        ],
+                    ),
+                    x,
+                )
+            })
+            .collect();
+        ordered.sort_unstable();
+        xs = ordered.into_iter().map(|(_, x)| x).collect();
+    }
+    xs.truncate(2 * d);
+    xs.sort_unstable();
+    let points = xs
+        .iter()
+        .map(|x| {
+            let hash = field.hash(
+                &format!("prime-split-graph-fresh/v1/control-y/{name}"),
+                &[
+                    seed,
+                    curve.record.p,
+                    curve.record.a,
+                    curve.record.b,
+                    d as u64,
+                    *x,
+                ],
+            );
+            let y = low_ordinate(&curve.points, *x)?;
+            Ok([
+                *x,
+                if hash[31] & 1 == 0 {
+                    y
+                } else {
+                    curve.record.p - y
+                },
+            ])
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    Ok((interpolate(field, &points)?, xs))
+}
+
+fn fresh_term(poly: &mut BTreeMap<Vec<u32>, u64>, exponents: &[u32], coefficient: i128, p: u64) {
+    let coefficient = coefficient.rem_euclid(p as i128) as u64;
+    let value = (poly.get(exponents).copied().unwrap_or(0) + coefficient) % p;
+    if value == 0 {
+        poly.remove(exponents);
+    } else {
+        poly.insert(exponents.to_vec(), value);
+    }
+}
+
+fn fresh_terms(poly: BTreeMap<Vec<u32>, u64>) -> Vec<Term> {
+    poly.into_iter()
+        .map(|(exponents, coefficient)| Term {
+            exponents,
+            coefficient,
+        })
+        .collect()
+}
+
+fn fresh_member_poly(coefficients: &[u64], slot: usize, n_vars: usize) -> Vec<Term> {
+    coefficients
+        .iter()
+        .enumerate()
+        .filter_map(|(i, coefficient)| {
+            if *coefficient == 0 {
+                return None;
+            }
+            let mut exponents = vec![0; n_vars];
+            exponents[slot] = i as u32;
+            Some(Term {
+                exponents,
+                coefficient: *coefficient,
+            })
+        })
+        .collect()
+}
+
+fn fresh_dense_polynomials(curve: &CurveRecord, member: &[u64], target_x: u64) -> Vec<Vec<Term>> {
+    let mut s3 = BTreeMap::new();
+    let p = curve.p;
+    let a = curve.a as i128;
+    let b = curve.b as i128;
+    let r = target_x as i128;
+    for (exponents, coefficient) in [
+        ([2, 2], 1),
+        ([1, 1], -2 * a - 2 * r * r),
+        ([0, 0], a * a - 4 * b * r),
+        ([2, 1], -2 * r),
+        ([1, 2], -2 * r),
+        ([2, 0], r * r),
+        ([0, 2], r * r),
+        ([1, 0], -2 * a * r - 4 * b),
+        ([0, 1], -2 * a * r - 4 * b),
+    ] {
+        fresh_term(&mut s3, &exponents, coefficient, p);
+    }
+    vec![
+        fresh_member_poly(member, 0, 2),
+        fresh_member_poly(member, 1, 2),
+        fresh_terms(s3),
+    ]
+}
+
+fn fresh_secant_polynomials(
+    curve: &CurveRecord,
+    h: &[u64],
+    member: &[u64],
+    target: Point,
+    signs: [i8; 2],
+    complete_graph: bool,
+) -> Vec<Vec<Term>> {
+    let p = curve.p;
+    let r = target[0] as i128;
+    let s = target[1] as i128;
+    let a = curve.a as i128;
+    let mut g1 = BTreeMap::new();
+    for (exponents, coefficient) in [
+        ([0, 0, 2], 1),
+        ([1, 0, 0], -1),
+        ([0, 1, 0], -1),
+        ([0, 0, 0], -r),
+    ] {
+        fresh_term(&mut g1, &exponents, coefficient, p);
+    }
+    let mut g2 = BTreeMap::new();
+    for (exponents, coefficient) in [
+        ([1, 1, 0], 1),
+        ([0, 0, 2], -r),
+        ([0, 0, 1], -2 * s),
+        ([0, 0, 0], -r * r - a),
+    ] {
+        fresh_term(&mut g2, &exponents, coefficient, p);
+    }
+    let mut out = vec![fresh_terms(g1), fresh_terms(g2)];
+    for (slot, sign) in signs.iter().enumerate() {
+        let mut q = BTreeMap::new();
+        for (i, coefficient) in h.iter().enumerate() {
+            let mut exponents = [0, 0, 0];
+            exponents[slot] = i as u32;
+            fresh_term(
+                &mut q,
+                &exponents,
+                (*sign as i128) * (*coefficient as i128),
+                p,
+            );
+        }
+        let mut mx = [0, 0, 1];
+        mx[slot] = 1;
+        fresh_term(&mut q, &mx, -1, p);
+        fresh_term(&mut q, &[0, 0, 1], r, p);
+        fresh_term(&mut q, &[0, 0, 0], s, p);
+        out.push(fresh_terms(q));
+        if !complete_graph {
+            out.push(fresh_member_poly(member, slot, 3));
+        }
+    }
+    out
+}
+
+fn fresh_slope(field: &mut CounterField, curve: &CurveRecord, p: Point, q: Point) -> u64 {
+    let (numerator, denominator) = if p[0] == q[0] {
+        let xx = field.mul(p[0], p[0]);
+        let triple = field.mul(3, xx);
+        (field.add(triple, curve.a), field.mul(2, p[1]))
+    } else {
+        (field.sub(q[1], p[1]), field.sub(q[0], p[0]))
+    };
+    let inverse = field.inv(denominator);
+    field.mul(numerator, inverse)
+}
+
+#[derive(Clone)]
+struct FreshArm {
+    name: String,
+    h: Vec<u64>,
+    xs: Vec<u64>,
+    points: Vec<Point>,
+    member: Vec<u64>,
+    complete: bool,
+    setup_ops: Ops,
+}
+
+fn fresh_build_cell(
+    spec: &Value,
+    seed_spec: &Value,
+    historical_slugs: &BTreeSet<String>,
+) -> Result<
+    (
+        Vec<TargetGroup>,
+        CurveRecord,
+        Vec<Point>,
+        BTreeMap<String, Ops>,
+        Value,
+        String,
+    ),
+    String,
+> {
+    let cell = spec["cell"]
+        .as_str()
+        .ok_or_else(|| "fresh cell lacks id".to_string())?;
+    let p = spec["p"]
+        .as_u64()
+        .ok_or_else(|| "fresh cell lacks p".to_string())?;
+    let d = spec["d"]
+        .as_u64()
+        .ok_or_else(|| "fresh cell lacks d".to_string())? as usize;
+    if [17, 83, 101, 127].contains(&p) || d < 2 {
+        return Err("fresh cell reuses a historical prime or has invalid degree".into());
+    }
+    let seed_hex = spec["cell_seed_hex"]
+        .as_str()
+        .ok_or_else(|| "fresh cell lacks seed".to_string())?;
+    let seed = u64::from_str_radix(seed_hex.trim_start_matches("0x"), 16)
+        .map_err(|e| format!("fresh cell seed: {e}"))?;
+    if seed_spec["cell"] != spec["cell"]
+        || seed_spec["cell_seed_hex"] != spec["cell_seed_hex"]
+        || seed_spec["p"] != spec["p"]
+        || seed_spec["d"] != spec["d"]
+    {
+        return Err("protocol and seed-manifest cell entries differ".into());
+    }
+    let derived = fresh_word(&hash_words(
+        "prime-split-graph-fresh/v1/cell-seed",
+        &[0x6d3f9a52c71e480b, p, d as u64],
+    ));
+    if derived != seed {
+        return Err(format!("{cell} seed differs from frozen KDF"));
+    }
+    let curve = fresh_select_curve(p, seed)?;
+    if historical_slugs.contains(&curve.slug) {
+        return Err("fresh curve selection collided with a historical curve".into());
+    }
+    let graph = fresh_graph(&curve, d, seed)?;
+    let mut arms = Vec::new();
+    for name in ["candidate", "low-x", "hash-x"] {
+        let complete = name == "candidate";
+        let mut field = CounterField::new(p);
+        let (h, xs) = if complete {
+            (graph.h.clone(), graph.xs.clone())
+        } else {
+            fresh_control(&mut field, &curve, d, seed, name)?
+        };
+        let points = signed_points(&mut field, &xs, &h);
+        let member = membership(&mut field, &xs);
+        field.ops.hash_calls += 2;
+        let mut setup_ops = curve.selection_ops.clone().added(&field.ops);
+        if complete {
+            setup_ops.add_assign(&graph.ops);
+        }
+        arms.push(FreshArm {
+            name: name.into(),
+            h,
+            xs,
+            points,
+            member,
+            complete,
+            setup_ops,
+        });
+    }
+
+    let mut systems = Vec::new();
+    let mut reference_field = CounterField::new(p);
+    for arm in &arms {
+        let mut references: BTreeMap<Point, Vec<(usize, usize, u64)>> = BTreeMap::new();
+        for (i, left) in arm.points.iter().enumerate() {
+            for (j, right) in arm.points.iter().enumerate() {
+                if let Some(target) = point_add(
+                    &mut reference_field,
+                    &curve.record,
+                    Some(*left),
+                    Some(*right),
+                ) {
+                    let slope = fresh_slope(&mut reference_field, &curve.record, *left, *right);
+                    references.entry(target).or_default().push((i, j, slope));
+                }
+            }
+        }
+        let role = if arm.complete { "candidate" } else { "control" };
+        for (target_index, target) in curve.points.iter().copied().enumerate() {
+            let pairs = references.get(&target).cloned().unwrap_or_default();
+            let dense_roots: Roots = pairs
+                .iter()
+                .map(|(i, j, _)| vec![arm.points[*i][0], arm.points[*j][0]])
+                .collect();
+            let id = format!("{}-d{d}-{}-t{target_index}", curve.slug, arm.name);
+            let base = json!({
+                "p": curve.record.p,
+                "a": curve.record.a,
+                "b": curve.record.b,
+                "group_order": curve.record.group_order,
+                "generator": curve.record.generator,
+            });
+            let curve_record: CurveRecord =
+                serde_json::from_value(base).map_err(|e| e.to_string())?;
+            systems.push(System {
+                id: format!("{id}-dense"),
+                p,
+                variables: vec!["x".into(), "z".into()],
+                polynomials: fresh_dense_polynomials(&curve.record, &arm.member, target[0]),
+                curve: curve_record.clone(),
+                target,
+                base_x: arm.xs.clone(),
+                base_points: arm.points.clone(),
+                arm: format!("{role}-dense"),
+                control_name: Some(arm.name.clone()),
+                signs: None,
+                expected_roots: Some(dense_roots.into_iter().collect()),
+                h_low_to_high: Some(arm.h.clone()),
+                target_index: Some(target_index),
+            });
+            for signs in SIGN_BRANCHES {
+                let mut roots = Roots::new();
+                for (i, j, slope) in &pairs {
+                    let left = arm.points[*i];
+                    let right = arm.points[*j];
+                    let hp = reference_field.eval(&arm.h, left[0]);
+                    let hq = reference_field.eval(&arm.h, right[0]);
+                    let yp = if signs[0] == 1 { hp } else { p - hp };
+                    let yq = if signs[1] == 1 { hq } else { p - hq };
+                    if left[1] == yp && right[1] == yq {
+                        roots.insert(vec![left[0], right[0], *slope]);
+                    }
+                }
+                systems.push(System {
+                    id: format!("{id}-secant-{}-{}", signs[0], signs[1]),
+                    p,
+                    variables: vec!["x".into(), "z".into(), "m".into()],
+                    polynomials: fresh_secant_polynomials(
+                        &curve.record,
+                        &arm.h,
+                        &arm.member,
+                        target,
+                        signs,
+                        arm.complete,
+                    ),
+                    curve: curve_record.clone(),
+                    target,
+                    base_x: arm.xs.clone(),
+                    base_points: arm.points.clone(),
+                    arm: format!("{role}-secant"),
+                    control_name: Some(arm.name.clone()),
+                    signs: Some(signs),
+                    expected_roots: Some(roots.into_iter().collect()),
+                    h_low_to_high: Some(arm.h.clone()),
+                    target_index: Some(target_index),
+                });
+            }
+        }
+    }
+    let generated_systems_sha256 =
+        digest(&serde_json::to_vec(&systems).map_err(|e| e.to_string())?);
+    let expected = systems
+        .into_iter()
+        .map(|system| {
+            let expected = system
+                .expected_roots
+                .clone()
+                .unwrap_or_default()
+                .into_iter()
+                .collect();
+            ExpectedSystem { system, expected }
+        })
+        .collect();
+    let groups = group_targets(expected)?;
+    let setup = arms
+        .iter()
+        .map(|arm| (arm.name.clone(), arm.setup_ops.clone()))
+        .collect();
+    let accepted = graph
+        .attempts
+        .iter()
+        .filter(|attempt| attempt[3] == "accepted")
+        .count();
+    let evidence = json!({
+        "fresh": true,
+        "cell_seed_hex": seed_hex,
+        "curve_slug": curve.slug,
+        "curve_attempts": curve.curve_attempts,
+        "curve_selection_operations": curve.selection_ops,
+        "graph_attempts": graph.attempts.len(),
+        "accepted_graph_attempts": accepted,
+        "rejected_graph_attempts": graph.attempts.len() - accepted,
+        "graph_attempt_log": graph.attempts,
+        "graph_construction_operations": graph.ops,
+        "reference_generation_ops_uncharged": reference_field.ops,
+        "generated_systems_sha256": generated_systems_sha256,
+    });
+    Ok((
+        groups,
+        curve.record,
+        curve.points,
+        setup,
+        evidence,
+        generated_systems_sha256,
+    ))
+}
+
+#[derive(Clone, Debug, Serialize)]
+struct FreshTargetRun {
+    geometry: String,
+    target_index: usize,
+    target: Point,
+    #[serde(rename = "same-base-dense")]
+    dense: TargetArmRun,
+    #[serde(rename = "original-four-branch-secant")]
+    original: TargetArmRun,
+    #[serde(rename = "common-fixed-no-cache")]
+    common_fixed_no_cache: TargetArmRun,
+    #[serde(rename = "common-reversed-no-cache")]
+    common_reversed_no_cache: TargetArmRun,
+    #[serde(rename = "common-fixed-cache")]
+    common_fixed_cache: TargetArmRun,
+    #[serde(rename = "common-reversed-cache")]
+    common_reversed_cache: TargetArmRun,
+    #[serde(rename = "common-fixed-no-cache-sharing")]
+    common_fixed_no_cache_sharing: DegreeSharingStats,
+    #[serde(rename = "common-reversed-no-cache-sharing")]
+    common_reversed_no_cache_sharing: DegreeSharingStats,
+    #[serde(rename = "common-fixed-cache-sharing")]
+    common_fixed_cache_sharing: DegreeSharingStats,
+    #[serde(rename = "common-reversed-cache-sharing")]
+    common_reversed_cache_sharing: DegreeSharingStats,
+}
+
+impl FreshTargetRun {
+    fn arms(&self) -> [(&str, &TargetArmRun); 6] {
+        [
+            (FRESH_ARM_NAMES[0], &self.dense),
+            (FRESH_ARM_NAMES[1], &self.original),
+            (FRESH_ARM_NAMES[2], &self.common_fixed_no_cache),
+            (FRESH_ARM_NAMES[3], &self.common_reversed_no_cache),
+            (FRESH_ARM_NAMES[4], &self.common_fixed_cache),
+            (FRESH_ARM_NAMES[5], &self.common_reversed_cache),
+        ]
+    }
+
+    fn sharing(&self, arm: &str) -> Option<&DegreeSharingStats> {
+        match arm {
+            "common-fixed-no-cache" => Some(&self.common_fixed_no_cache_sharing),
+            "common-reversed-no-cache" => Some(&self.common_reversed_no_cache_sharing),
+            "common-fixed-cache" => Some(&self.common_fixed_cache_sharing),
+            "common-reversed-cache" => Some(&self.common_reversed_cache_sharing),
+            _ => None,
+        }
+    }
+}
+
+fn run_fresh_target(group: &TargetGroup) -> FreshTargetRun {
+    let dense = run_one_system(&group.dense, None, true, None);
+    let original = run_original(group);
+    let (common_fixed_no_cache, common_fixed_no_cache_sharing) =
+        run_degree_preserving_config(group, &FRESH_FIXED_ORDER, false);
+    let (common_reversed_no_cache, common_reversed_no_cache_sharing) =
+        run_degree_preserving_config(group, &FRESH_REVERSED_ORDER, false);
+    let (common_fixed_cache, common_fixed_cache_sharing) =
+        run_degree_preserving_config(group, &FRESH_FIXED_ORDER, true);
+    let (common_reversed_cache, common_reversed_cache_sharing) =
+        run_degree_preserving_config(group, &FRESH_REVERSED_ORDER, true);
+    FreshTargetRun {
+        geometry: group.geometry.clone(),
+        target_index: group.target_index,
+        target: group.dense.system.target,
+        dense,
+        original,
+        common_fixed_no_cache,
+        common_reversed_no_cache,
+        common_fixed_cache,
+        common_reversed_cache,
+        common_fixed_no_cache_sharing,
+        common_reversed_no_cache_sharing,
+        common_fixed_cache_sharing,
+        common_reversed_cache_sharing,
+    }
+}
+
+fn fresh_rank_report(
+    run: &FreshTargetRun,
+    columns: usize,
+    modulus: u64,
+    target_logs: &BTreeMap<Point, u64>,
+) -> Result<Value, String> {
+    let mut reports = BTreeMap::new();
+    for (name, arm) in run.arms() {
+        let relations: BTreeSet<Relation> = arm.relations.iter().cloned().collect();
+        let rank = rank_and_recover(&relations, columns, modulus, target_logs)?;
+        reports.insert(
+            name,
+            json!({"rank":rank.rank,"consistent":rank.consistent,"recovered_logs":rank.recovered_logs,"ops":rank.ops}),
+        );
+    }
+    serde_json::to_value(reports).map_err(|e| e.to_string())
+}
+
+fn add_optional_ops(total: &mut Option<Ops>, next: &Option<Ops>) {
+    if let Some(next) = next {
+        total.get_or_insert_with(Ops::default).add_assign(next);
+    }
+}
+
+fn merge_fresh_sharing(total: &mut DegreeSharingStats, next: &DegreeSharingStats) {
+    total.common_f4_runs += next.common_f4_runs;
+    total.branch_completions += next.branch_completions;
+    total.common_basis_polynomials += next.common_basis_polynomials;
+    total.common_max_rows = total.common_max_rows.max(next.common_max_rows);
+    total.common_max_cols = total.common_max_cols.max(next.common_max_cols);
+    total.common_max_degree_reached = total
+        .common_max_degree_reached
+        .max(next.common_max_degree_reached);
+    total.secant_cache_entries += next.secant_cache_entries;
+    total.secant_cache_hits += next.secant_cache_hits;
+    add_optional_ops(&mut total.parse_ops, &next.parse_ops);
+    add_optional_ops(
+        &mut total.common_normal_form_ops,
+        &next.common_normal_form_ops,
+    );
+    add_optional_ops(
+        &mut total.branch_completion_ops,
+        &next.branch_completion_ops,
+    );
+}
+
+fn ops_difference(left: &Value, right: &Value) -> Value {
+    json!({
+        "field_adds": left["field_adds"].as_i64().unwrap_or(0) - right["field_adds"].as_i64().unwrap_or(0),
+        "field_muls": left["field_muls"].as_i64().unwrap_or(0) - right["field_muls"].as_i64().unwrap_or(0),
+        "field_inversions": left["field_inversions"].as_i64().unwrap_or(0) - right["field_inversions"].as_i64().unwrap_or(0),
+        "hash_calls": left["hash_calls"].as_i64().unwrap_or(0) - right["hash_calls"].as_i64().unwrap_or(0),
+        "primality_trial_divisions": left["primality_trial_divisions"].as_i64().unwrap_or(0) - right["primality_trial_divisions"].as_i64().unwrap_or(0),
+        "group_calls": left["group_calls"].as_i64().unwrap_or(0) - right["group_calls"].as_i64().unwrap_or(0),
+        "group_doublings": left["group_doublings"].as_i64().unwrap_or(0) - right["group_doublings"].as_i64().unwrap_or(0),
+    })
+}
+
+fn fresh_cache_identity(
+    reports: &BTreeMap<(String, String), Value>,
+    geometry: &str,
+    order: &str,
+) -> bool {
+    let no_cache = &reports[&(geometry.into(), format!("common-{order}-no-cache"))];
+    let cache = &reports[&(geometry.into(), format!("common-{order}-cache"))];
+    no_cache["setup_ops"] == cache["setup_ops"]
+        && no_cache["solve_ops"] == cache["solve_ops"]
+        && no_cache["rank_ops"] == cache["rank_ops"]
+        && ops_difference(&cache["total_ops"], &no_cache["total_ops"])
+            == ops_difference(&cache["witness_ops"], &no_cache["witness_ops"])
+}
+
+fn run_fresh_cell(
+    spec: &Value,
+    seed_spec: &Value,
+    historical_slugs: &BTreeSet<String>,
+) -> Result<Value, String> {
+    let (groups, curve, points, setup, setup_evidence, generated_systems_sha256) =
+        fresh_build_cell(spec, seed_spec, historical_slugs)?;
+    let targets: BTreeSet<Point> = groups
+        .iter()
+        .map(|group| group.dense.system.target)
+        .collect();
+    let (target_logs, evaluator_fixture_ops) = evaluator_target_logs(&curve, &targets)?;
+    let mut accumulators: BTreeMap<(String, String), ArmAccumulator> = BTreeMap::new();
+    let mut target_records = Vec::new();
+    let mut replay_records = Vec::new();
+    let mut seen_geometries = BTreeSet::new();
+    for group in &groups {
+        let run = run_fresh_target(group);
+        if seen_geometries.insert(group.geometry.clone()) {
+            let replay = run_fresh_target(group);
+            let rank = fresh_rank_report(
+                &run,
+                group.dense.system.base_x.len(),
+                curve.group_order.unwrap(),
+                &target_logs,
+            )?;
+            let replay_rank = fresh_rank_report(
+                &replay,
+                group.dense.system.base_x.len(),
+                curve.group_order.unwrap(),
+                &target_logs,
+            )?;
+            let fingerprint = digest(&serde_json::to_vec(&run).map_err(|e| e.to_string())?);
+            replay_records.push(json!({
+                "geometry": group.geometry,
+                "target_index": group.target_index,
+                "semantic_match": fingerprint == digest(&serde_json::to_vec(&replay).map_err(|e| e.to_string())?),
+                "rank_and_recovery_match": rank == replay_rank,
+                "fingerprint_sha256": fingerprint,
+                "rank_and_recovery": rank,
+            }));
+        }
+        for (arm_name, arm) in run.arms() {
+            let accumulator = accumulators
+                .entry((group.geometry.clone(), arm_name.into()))
+                .or_insert_with(|| ArmAccumulator {
+                    setup_ops: setup.get(&group.geometry).cloned().unwrap_or_default(),
+                    ..ArmAccumulator::default()
+                });
+            accumulator.solve_ops.add_assign(&arm.solve_ops);
+            accumulator.witness_ops.add_assign(&arm.witness_ops);
+            accumulator.root_occurrences += arm.root_occurrences;
+            accumulator.unsat_systems += arm.unsat_systems;
+            accumulator.f4_runs += arm.extraction.f4_runs;
+            accumulator.max_rows = accumulator.max_rows.max(arm.extraction.max_rows);
+            accumulator.max_cols = accumulator.max_cols.max(arm.extraction.max_cols);
+            if let Some(sharing) = run.sharing(arm_name) {
+                merge_fresh_sharing(&mut accumulator.degree_sharing, sharing);
+            }
+            accumulator.relations.extend(arm.relations.clone());
+        }
+        target_records.push(run);
+    }
+
+    let mut arm_reports = BTreeMap::new();
+    for ((geometry, arm_name), accumulator) in accumulators {
+        let system = groups
+            .iter()
+            .find(|group| group.geometry == geometry)
+            .map(|group| &group.dense.system)
+            .ok_or_else(|| "fresh geometry lost its dense system".to_string())?;
+        let sharing = accumulator.degree_sharing.clone();
+        let mut report = finalize_arm(
+            &geometry,
+            &arm_name,
+            accumulator,
+            system,
+            &target_logs,
+            &curve,
+        )?;
+        if arm_name.starts_with("common-") {
+            report["degree_preserving_sharing"] =
+                serde_json::to_value(sharing).map_err(|e| e.to_string())?;
+        }
+        arm_reports.insert((geometry, arm_name), report);
+    }
+    let mut comparisons = Vec::new();
+    for geometry in ["candidate", "low-x", "hash-x"] {
+        let dense = &arm_reports[&(geometry.into(), "same-base-dense".into())];
+        let original = &arm_reports[&(geometry.into(), "original-four-branch-secant".into())];
+        let fixed = &arm_reports[&(geometry.into(), "common-fixed-no-cache".into())];
+        let reversed = &arm_reports[&(geometry.into(), "common-reversed-no-cache".into())];
+        let fixed_cache = &arm_reports[&(geometry.into(), "common-fixed-cache".into())];
+        let reversed_cache = &arm_reports[&(geometry.into(), "common-reversed-cache".into())];
+        let relation_sets_match = FRESH_ARM_NAMES.iter().all(|arm| {
+            arm_reports[&(geometry.into(), (*arm).into())]["relation_set_sha256"]
+                == dense["relation_set_sha256"]
+        });
+        let ordering_identity = fixed["total_ops"] == reversed["total_ops"]
+            && fixed["relation_set_sha256"] == reversed["relation_set_sha256"]
+            && fixed["rank"] == reversed["rank"]
+            && fixed["recovered_logs"] == reversed["recovered_logs"];
+        let fixed_cache_identity = fresh_cache_identity(&arm_reports, geometry, "fixed");
+        let reversed_cache_identity = fresh_cache_identity(&arm_reports, geometry, "reversed");
+        let order_cache_identity = fixed_cache["total_ops"] == reversed_cache["total_ops"]
+            && fixed_cache["relation_set_sha256"] == reversed_cache["relation_set_sha256"];
+        let ratio = |left: &Value, right: &Value| {
+            let denominator = right["charged_field_ops"].as_u64().unwrap();
+            (denominator != 0)
+                .then(|| left["charged_field_ops"].as_u64().unwrap() as f64 / denominator as f64)
+        };
+        comparisons.push(json!({
+            "geometry": geometry,
+            "relation_sets_match": relation_sets_match,
+            "ordering_identity": ordering_identity,
+            "fixed_cache_identity": fixed_cache_identity,
+            "reversed_cache_identity": reversed_cache_identity,
+            "order_cache_identity": order_cache_identity,
+            "common_minus_original_charged_field_ops": fixed["charged_field_ops"].as_i64().unwrap() - original["charged_field_ops"].as_i64().unwrap(),
+            "common_over_original_charged_field_ops": ratio(fixed, original),
+            "common_minus_dense_charged_field_ops": fixed["charged_field_ops"].as_i64().unwrap() - dense["charged_field_ops"].as_i64().unwrap(),
+            "common_over_dense_charged_field_ops": ratio(fixed, dense),
+            "common_strictly_below_original": fixed["charged_field_ops"].as_u64().unwrap() < original["charged_field_ops"].as_u64().unwrap(),
+            "common_strictly_below_dense": fixed["charged_field_ops"].as_u64().unwrap() < dense["charged_field_ops"].as_u64().unwrap(),
+            "cache_minus_no_cache_witness_ops": ops_difference(&fixed_cache["witness_ops"], &fixed["witness_ops"]),
+            "fixed_cache_hits": fixed_cache["degree_preserving_sharing"]["secant_cache_hits"],
+            "reversed_cache_hits": reversed_cache["degree_preserving_sharing"]["secant_cache_hits"],
+        }));
+    }
+    Ok(json!({
+        "cell": spec["cell"],
+        "role": "fresh_independent_replicate",
+        "curve": curve,
+        "curve_point_count": points.len(),
+        "setup_evidence": setup_evidence,
+        "generated_systems_sha256": generated_systems_sha256,
+        "target_count": targets.len(),
+        "target_run_count": target_records.len(),
+        "target_runs": target_records,
+        "replay_records": replay_records,
+        "evaluator_fixture_ops_uncharged": evaluator_fixture_ops,
+        "arms": arm_reports.into_iter().map(|((geometry, arm), report)| (format!("{geometry}/{arm}"), report)).collect::<BTreeMap<_,_>>(),
+        "comparisons": comparisons,
+    }))
+}
+
+/// Execute the preregistered fresh same-arity replication and ablation.
+pub fn run_fresh_protocol(
+    protocol_path: &Path,
+    seed_path: &Path,
+    output_path: &Path,
+) -> Result<Value, String> {
+    let protocol_bytes = fs::read(protocol_path).map_err(|e| e.to_string())?;
+    let protocol: Value = serde_json::from_slice(&protocol_bytes).map_err(|e| e.to_string())?;
+    if protocol["schema"] != "lane1.split-graph-fresh-ablation-protocol/v1"
+        || protocol["frozen_before_outcomes"] != true
+        || protocol["scope"]["summand_count"] != 2
+        || protocol["scope"]["higher_arity"] != "out_of_scope_not_attempted"
+    {
+        return Err("fresh protocol schema or two-summand scope mismatch".into());
+    }
+    let seed_bytes = fs::read(seed_path).map_err(|e| e.to_string())?;
+    if digest(&seed_bytes) != protocol["sources"]["seed_manifest_sha256"] {
+        return Err("fresh seed manifest digest differs from protocol".into());
+    }
+    let seeds: Value = serde_json::from_slice(&seed_bytes).map_err(|e| e.to_string())?;
+    if seeds["study_id"] != protocol["study_id"]
+        || seeds["master_seed_hex"] != "0x6d3f9a52c71e480b"
+    {
+        return Err("fresh seed study or master seed mismatch".into());
+    }
+    let lane_dir = protocol_path
+        .parent()
+        .ok_or_else(|| "protocol has no parent".to_string())?;
+    let predictions = fs::read(lane_dir.join("PREDICTIONS.md")).map_err(|e| e.to_string())?;
+    if digest(&predictions) != protocol["sources"]["predictions_sha256"] {
+        return Err("fresh predictions digest differs from protocol".into());
+    }
+    let cells = protocol["cells"]
+        .as_array()
+        .ok_or_else(|| "fresh protocol lacks cells".to_string())?;
+    let seed_cells = seeds["cells"]
+        .as_array()
+        .ok_or_else(|| "fresh seed manifest lacks cells".to_string())?;
+    if cells.len() != 3 || seed_cells.len() != cells.len() {
+        return Err("fresh replication requires exactly three paired seed cells".into());
+    }
+    let historical_slugs: BTreeSet<String> = protocol["sources"]["historical_curve_slugs"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|slug| slug.as_str().map(str::to_string))
+        .collect();
+    if historical_slugs.len() != 4 {
+        return Err("fresh protocol lacks the four historical curve exclusions".into());
+    }
+    if cells
+        .iter()
+        .filter_map(|cell| cell["cell"].as_str())
+        .collect::<BTreeSet<_>>()
+        .len()
+        != cells.len()
+    {
+        return Err("fresh cell IDs are missing or duplicated".into());
+    }
+    if output_path.exists() {
+        return Err(format!(
+            "refuse output overwrite: {}",
+            output_path.display()
+        ));
+    }
+    let ids: Vec<&str> = cells
+        .iter()
+        .filter_map(|cell| cell["cell"].as_str())
+        .collect();
+    let mut report = json!({
+        "schema": "lane1.split-graph-fresh-ablation-results/v1",
+        "study_id": protocol["study_id"],
+        "protocol_sha256": digest(&protocol_bytes),
+        "seed_manifest_sha256": digest(&seed_bytes),
+        "predictions_sha256": protocol["sources"]["predictions_sha256"],
+        "summand_count": 2,
+        "higher_arity": "out_of_scope_not_attempted",
+        "coordinate_cube_enumeration": false,
+        "pair_table_recovery": false,
+        "degree_preserving_sign_products_formed": false,
+        "cells": [],
+        "summary": {
+            "execution_status": "running",
+            "completed_cell_count": 0,
+            "unattempted_cells": ids.clone(),
+            "timing_qualification": "L0_non_isolated_CPU_diagnostic_only_no_wall_time_claim",
+            "new_pcc_claim": false
+        }
+    });
+    write_receipt(output_path, &report, true)?;
+    let mut cell_reports = Vec::new();
+    for (cell, seed) in cells.iter().zip(seed_cells.iter()) {
+        let cell_id = cell["cell"].as_str().unwrap_or("unknown");
+        eprintln!("split-graph-fresh: starting {cell_id}");
+        let outcome = match run_fresh_cell(cell, seed, &historical_slugs) {
+            Ok(report) => report,
+            Err(error) => json!({
+                "cell": cell["cell"], "status": "cell_error", "error": error,
+                "target_runs": [], "replay_records": [], "arms": {}, "comparisons": []
+            }),
+        };
+        cell_reports.push(outcome);
+        report["cells"] = serde_json::to_value(&cell_reports).map_err(|e| e.to_string())?;
+        report["summary"]["completed_cell_count"] = json!(cell_reports.len());
+        report["summary"]["unattempted_cells"] =
+            json!(ids.iter().skip(cell_reports.len()).collect::<Vec<_>>());
+        write_receipt(output_path, &report, false)?;
+        eprintln!("split-graph-fresh: finished {cell_id}");
+    }
+    let all_cells_executed = cell_reports
+        .iter()
+        .all(|cell| cell["status"] != "cell_error");
+    let all_target_runs_complete = all_cells_executed
+        && cell_reports.iter().all(|cell| {
+            cell["target_runs"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .all(|target| {
+                    FRESH_ARM_NAMES.iter().all(|arm| {
+                        matches!(
+                            target[*arm]["status"].as_str(),
+                            Some("complete" | "complete_unsat")
+                        )
+                    })
+                })
+        });
+    let all_replays_match = all_cells_executed
+        && cell_reports.iter().all(|cell| {
+            cell["replay_records"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .all(|replay| {
+                    replay["semantic_match"] == true && replay["rank_and_recovery_match"] == true
+                })
+        });
+    let all_relation_sets_match = all_cells_executed
+        && cell_reports.iter().all(|cell| {
+            cell["comparisons"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .all(|comparison| comparison["relation_sets_match"] == true)
+        });
+    let all_scalar_replays_pass = all_cells_executed
+        && cell_reports.iter().all(|cell| {
+            cell["arms"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .all(|(_, arm)| arm["scalar_replay_passed"] == true)
+        });
+    let all_ablation_identities = all_cells_executed
+        && cell_reports.iter().all(|cell| {
+            cell["comparisons"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .all(|comparison| {
+                    comparison["ordering_identity"] == true
+                        && comparison["fixed_cache_identity"] == true
+                        && comparison["reversed_cache_identity"] == true
+                        && comparison["order_cache_identity"] == true
+                })
+        });
+    let all_correctness = all_target_runs_complete
+        && all_replays_match
+        && all_relation_sets_match
+        && all_scalar_replays_pass
+        && all_ablation_identities;
+    let target_run_count: usize = cell_reports
+        .iter()
+        .map(|cell| cell["target_run_count"].as_u64().unwrap_or(0) as usize)
+        .sum();
+    let fresh_candidate_below_dense: Vec<bool> = cell_reports
+        .iter()
+        .filter(|cell| cell["status"] != "cell_error")
+        .map(|cell| {
+            cell["comparisons"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|comparison| comparison["geometry"] == "candidate")
+                .is_some_and(|comparison| comparison["common_strictly_below_dense"] == true)
+        })
+        .collect();
+    report["summary"] = json!({
+        "execution_status": if all_cells_executed { "completed" } else { "incomplete" },
+        "completed_cell_count": cell_reports.len(),
+        "target_run_count": target_run_count,
+        "unattempted_cells": [],
+        "all_cells_executed": all_cells_executed,
+        "all_target_runs_complete": all_target_runs_complete,
+        "all_semantic_replays_match": all_replays_match,
+        "all_relation_sets_match": all_relation_sets_match,
+        "all_scalar_replays_pass": all_scalar_replays_pass,
+        "all_ablation_identities_pass": all_ablation_identities,
+        "all_correctness_checks_pass": all_correctness,
+        "fresh_candidate_below_dense_by_cell": fresh_candidate_below_dense,
+        "overall_verdict": if all_correctness { "fresh_same_arity_replication_correct" } else { "invalid_or_incomplete" },
+        "timing_qualification": "L0_non_isolated_CPU_diagnostic_only_no_wall_time_claim",
+        "new_pcc_claim": false
+    });
+    write_receipt(output_path, &report, false)?;
+    Ok(report)
+}
+
+/// CLI wrapper for the fresh replication; all mathematical execution stays in Rust.
+pub fn run_fresh_from_paths(
+    protocol: PathBuf,
+    seeds: PathBuf,
+    output: PathBuf,
+) -> Result<Value, String> {
+    let report = run_fresh_protocol(&protocol, &seeds, &output)?;
+    Ok(json!({
+        "schema_version": 1,
+        "operation": "split-graph-fresh",
+        "status": if report["summary"]["execution_status"] == "completed" { "complete" } else { "error" },
+        "scope": "fresh two-summand public toy exact operation-count replication and ablation; no timing or higher-arity claim",
+        "output": output,
+        "summary": report["summary"],
+        "protocol_sha256": report["protocol_sha256"],
+        "seed_manifest_sha256": report["seed_manifest_sha256"]
+    }))
+}
+
 /// CLI wrapper that keeps all mathematical execution in the Rust suite.
 pub fn run_from_paths(
     run_root: PathBuf,
@@ -3467,5 +4697,104 @@ mod tests {
         let mut field = CounterField::new(17);
         assert!(relation_from_secant_root(&mut field, &system, &[5, 6, 2], Some([1, 1])).is_ok());
         assert!(relation_from_secant_root(&mut field, &system, &[5, 6, 3], Some([1, 1])).is_err());
+    }
+
+    #[test]
+    fn fresh_seed_vectors_match_the_frozen_manifest() {
+        for (p, d, expected) in [
+            (131, 3, 0x627d95d5a3245177),
+            (137, 4, 0xc0e947e5eb65e95c),
+            (149, 3, 0x103c624d0c10e969),
+        ] {
+            let hash = hash_words(
+                "prime-split-graph-fresh/v1/cell-seed",
+                &[0x6d3f9a52c71e480b, p, d as u64],
+            );
+            assert_eq!(fresh_word(&hash), expected);
+        }
+    }
+
+    #[test]
+    fn fresh_polynomial_builder_matches_known_secant_root() {
+        let system = actual_secant_fixture([1, 1]);
+        let mut field = CounterField::new(17);
+        let member = membership(&mut field, &system.base_x);
+        let generated = fresh_secant_polynomials(
+            &system.curve,
+            system.h().unwrap(),
+            &member,
+            system.target,
+            [1, 1],
+            true,
+        );
+        let generated = generated
+            .iter()
+            .map(|terms| terms_to_poly(terms, 3, 17).unwrap())
+            .collect::<Vec<_>>();
+        let saved = parse_saved_polynomials(&system).unwrap();
+        assert_eq!(generated, saved);
+        if let Extraction::Complete(roots) = solve_system(&system, None).0 {
+            for root in roots {
+                for polynomial in &generated {
+                    assert_eq!(eval(polynomial, &root, 17), 0);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn degree_ablation_separates_order_cache_and_stage_counters() {
+        let branches: [ExpectedSystem; 4] = SIGN_BRANCHES.map(|signs| {
+            let system = actual_secant_fixture(signs);
+            let expected = match solve_system(&system, None).0 {
+                Extraction::Complete(roots) => roots,
+                Extraction::Inconsistent => Roots::new(),
+                other => panic!("original fixture failed: {other:?}"),
+            };
+            ExpectedSystem { system, expected }
+        });
+        let group = TargetGroup {
+            geometry: "candidate".into(),
+            target_index: 0,
+            dense: branches[0].clone(),
+            branches,
+        };
+        let (fixed, fixed_stats) = run_degree_preserving_config(&group, &FRESH_FIXED_ORDER, false);
+        let (reversed, reversed_stats) =
+            run_degree_preserving_config(&group, &FRESH_REVERSED_ORDER, false);
+        let (cached, cached_stats) = run_degree_preserving_config(&group, &FRESH_FIXED_ORDER, true);
+        let (reversed_cached, reversed_cached_stats) =
+            run_degree_preserving_config(&group, &FRESH_REVERSED_ORDER, true);
+        assert_eq!(fixed.solve_ops, reversed.solve_ops);
+        assert_eq!(fixed.witness_ops, reversed.witness_ops);
+        assert_eq!(fixed.roots, reversed.roots);
+        assert_eq!(fixed_stats.secant_cache_hits, 0);
+        assert_eq!(reversed_stats.secant_cache_hits, 0);
+        assert_eq!(cached.solve_ops, fixed.solve_ops);
+        if cached_stats.secant_cache_hits == 0 {
+            assert_eq!(cached.witness_ops, fixed.witness_ops);
+        } else {
+            assert!(cached.witness_ops.charged_field_ops() < fixed.witness_ops.charged_field_ops());
+        }
+        assert_eq!(reversed_cached.solve_ops, cached.solve_ops);
+        assert_eq!(reversed_cached.witness_ops, cached.witness_ops);
+        assert_eq!(
+            reversed_cached_stats.secant_cache_hits,
+            cached_stats.secant_cache_hits
+        );
+        for (run, stats) in [
+            (&fixed, &fixed_stats),
+            (&reversed, &reversed_stats),
+            (&cached, &cached_stats),
+            (&reversed_cached, &reversed_cached_stats),
+        ] {
+            let decomposed = stats
+                .parse_ops
+                .clone()
+                .unwrap()
+                .added(stats.common_normal_form_ops.as_ref().unwrap())
+                .added(stats.branch_completion_ops.as_ref().unwrap());
+            assert_eq!(run.solve_ops, decomposed);
+        }
     }
 }
