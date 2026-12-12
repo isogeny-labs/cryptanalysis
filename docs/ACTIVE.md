@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [x] Classify and count involutions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-effective-involutions, PR #2652, follows #2651).
 - [x] Classify the centers of the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-effective-center, PR #2651, follows #2650).
 - [x] Prove the split group structure and conjugation laws for normalized six-vector transformations (Codex, started 2026-12-12, branch codex/chebyshev-effective-group, PR #2650, follows #2649).
 - [x] Normalize six-vector transformations and count distinct fixing maps in Lean (Codex, started 2026-12-12, branch codex/chebyshev-effective-tuples, PR #2649, follows #2648).
