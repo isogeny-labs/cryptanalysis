@@ -1163,6 +1163,7 @@ pub fn solve_coordinate_only(
     };
     let mut totals = SearchTotals::default();
     let mut relations_seen = 0usize;
+    let mut target_source_ops = 0u64;
     for (index, base_point) in setup.base.iter().enumerate() {
         let outcome = search_pair(p, target, *base_point, config)?;
         totals.add(&outcome.totals);
@@ -1174,6 +1175,7 @@ pub fn solve_coordinate_only(
                 &[dependency.a, dependency.b],
                 &[short_target, setup.short_base[index].clone()],
             );
+            target_source_ops += source.mul_calls + source.add_calls + source.neg_calls;
             if source.point != AffinePoint::Infinity {
                 continue;
             }
@@ -1186,6 +1188,7 @@ pub fn solve_coordinate_only(
             let b = dependency.b.rem_euclid(setup.r as i64) as u64;
             let known = ((index + 1) as u128 * b as u128) % setup.r as u128;
             let candidate = ((setup.r as u128 - known) * inverse as u128 % setup.r as u128) as u64;
+            target_source_ops += 1;
             if setup
                 .ec
                 .mul(&setup.short_generator, &BigUint::from(candidate))
@@ -1196,7 +1199,8 @@ pub fn solve_coordinate_only(
                     "candidate": candidate,
                     "coordinate_verified": true,
                     "relations_seen": relations_seen,
-                    "charged_ops": setup.setup_ec_ops + totals.charged_ops(),
+                    "target_source_ops": target_source_ops,
+                    "charged_ops": setup.setup_ec_ops + totals.charged_ops() + target_source_ops,
                 }));
             }
         }
@@ -1206,7 +1210,8 @@ pub fn solve_coordinate_only(
         "candidate": null,
         "coordinate_verified": false,
         "relations_seen": relations_seen,
-        "charged_ops": setup.setup_ec_ops + totals.charged_ops(),
+        "target_source_ops": target_source_ops,
+        "charged_ops": setup.setup_ec_ops + totals.charged_ops() + target_source_ops,
     }))
 }
 
@@ -1238,6 +1243,7 @@ fn evaluate_targets(input: &CheonStudyInput, phase: &str, p: u64) -> Result<Valu
             "coordinate_verified": answer["coordinate_verified"],
             "correct": recovered && candidate == Some(d),
             "relations_seen": answer["relations_seen"],
+            "target_source_ops": answer["target_source_ops"],
             "charged_ops": answer["charged_ops"],
         }));
     }
