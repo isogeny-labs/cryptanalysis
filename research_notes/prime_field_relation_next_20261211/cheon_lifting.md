@@ -1,0 +1,35 @@
+# Cheon/two-torsion prescribed-lift successor (lane 9a continuation)
+
+Date: 2026-12-11. Study: `CHEON-H-XEDN-4A5B50-FIXEDBASE-20261211`.
+All scientific outcomes in these notes are `[pcc:unverified]`.
+
+## Frozen question
+
+Test the materially different H-XEDN-4a5b50 Cheon/two-torsion prescribed-lift family on the source curve `y^2=x(x^2-x+16)`, rather than rerunning lane 9a's `5077.a1` subset sampler. The successor exhausts fixed-base pairs, all four sign arms, the frozen representative and ordinate-shift boxes, and primitive coefficients with infinity norm at most 8. It retains lane 9a's exact source replay, degree-through-three alias span, untouched held-out cells, direct charged-API control and byte replay. Promotion additionally requires a coordinate-only arbitrary-target interface and verified recovery on every held-out finite-control target.
+
+The original H-XEDN-4a5b50 32-pair corpus is identified by the KB, but its current GitHub blobs are VLT1 ciphertext and no plaintext corpus is available in this checkout. This experiment therefore uses the explicitly frozen successor corpus in `input.json`; it does not claim exhaustion or falsification of the original 32 pairs. The published parameters recovered through the KB are preserved: source curve `A=-1,B=16`, primes 31, 43, 59, 83 (plus historical 353), `t_max=64`, four representatives per point, ordinate shifts `[-8,8]`, all four sign arms, and relation bound 8.
+
+## Literature position before outcomes
+
+- Cheon--Lee--Hahn--Chee, *Elliptic Curve Discrete Logarithms and Wieferich Primes*, section 4, constructs integral lifts on `y^2=x(x^2+ax+b)` with prescribed signed-square abscissae. It supplies rank bounds and a p=353 example, not a theorem that two lifted points are dependent. Primary PDF: https://www.math.snu.ac.kr/~jhcheon/publications/2000/JWISC00_CLH.pdf
+- The KB's H-XEDN-0ea2b6 and IDEA-20261016-bf8f49 records describe a conditional signed-square independence obstruction and identify same-sign arms as outside its opposite-sign escape lemma. Removing sufficient independence hypotheses is not evidence of dependence.
+- Mahalanobis, arXiv:2607.09814v2 (10 July / 6 August 2026), gives a finite-field zero-minor/hyperplane-arrangement relation search. It is not a characteristic-zero lift and states that, including probability, it is no better than exhaustive search.
+- Panny--Robert--Sferlazza, ePrint 2026/137 (revised 1 December 2026), Hensel-lifts implicit equations and endomorphisms to compute traces. It does not prescribe global rational points or create Mordell--Weil dependence, so it does not supersede Cheon for this question.
+- Akshima et al., ePrint 2026/3187 (received 3 December, approved 9 December 2026), gives a Boolean-tensor-network index-calculus algorithm. Its relation finder uses randomly hashed factor bases and linear algebra, not a rational prescribed-lift construction. It is important adjacent primary literature but does not supersede Cheon within the requested lifting family.
+- Bounded ePrint searches for `xedni` and `elliptic curve lifting`, arXiv/web searches for 2026 Xedni/prescribed-rational-lift work, and the KB through 2026-11-20 found no additional July--December 2026 primary prescribed-global-lift construction. This is a bounded search result, not proof of absence.
+
+## KB sources checked
+
+Catalog revision `d47bbc4827ae4884b5df841f6110b2f2`, refreshed 2026-11-20.
+
+- `source:05e93dff6321d2f8068626d8f7e02654`, `crypto-autoresearcher:ledger/hypotheses/H-XEDN-4a5b50.yaml`.
+- `source:aef2e2f75f5789b226f0b40b00070f5f`, `crypto-autoresearcher:ledger/hypotheses/H-XEDN-0ea2b6.yaml`.
+- `source:57299e1e361fec0e64e4940cfadf348d`, `crypto-autoresearcher:ledger/proposals/IDEA-20261016-bf8f49.yaml`.
+- `source:93777f878ea9578e31b951b83b110fb7`, `crypto-autoresearcher:knowledge/leads/ecdlp/ic-prime/LEAD-ICP-char0-lifting-xedni-smoothness.yaml`.
+- `source:d41bdedf2869a9746b5f0db4b229c427`, `crypto-autoresearcher:experiments/EXP-XEDN-0c0182/specification.yaml` (eligibility census, not a dependence result).
+- `source:9d6c25a9fa87219860b0bd269ce18095`, `crypto-autoresearcher:ledger/questions/RQ-XEDN-3bfe2e.yaml`.
+- Local primary evidence: `research/prime_field_relation_execution_20261210/lanes/lane9a/{PROTOCOL.md,REPORT.md,replay.rs,summary.json}`.
+
+## Execution state
+
+Protocol, predictions, deterministic seed manifest and input are frozen before outcomes. Rust implementation and results will be appended after the checkpointed run. No benchmark or wall-time claim is planned; the cost comparison uses the frozen charged-API model, so no benchrec timing record is applicable.
