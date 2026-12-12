@@ -144,7 +144,7 @@ point arithmetic, constructs the same fixed base from `G`, and searches pairs
 
 The outer evaluator, separately from the solver, forms `Q=[d]G` for every
 `d=1,...,r-1` in increasing order and compares any returned value with `d`.
-Every failure is retained. The solver may stop at its first verified relation
+Every failure is retained. The solver may stop at its first coordinate-checked relation
 for that target; its attempted work is charged. This is an exhaustive finite
 control, not a cryptographic-scale arbitrary-target algorithm.
 
@@ -174,7 +174,7 @@ when non-alias rank is zero. **Promotion requires all of the following:**
 3. on every held-out cell, lift total is strictly below direct total and lift
    cost per independent non-alias row is strictly below direct cost per
    independent line/conic row;
-4. the coordinate-only interface recovers and verifies every nonzero target
+4. the coordinate-only interface recovers and coordinate-checks every nonzero target
    on every held-out cell.
 
 Otherwise `held_out_promotion=false`. A development-only positive is
