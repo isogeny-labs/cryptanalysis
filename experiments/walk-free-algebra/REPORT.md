@@ -19,7 +19,7 @@ The Rust implementation matched the two frozen Python corpora. It also completed
 
 The full Rust exact output was reproduced byte-for-byte. The Python exact result files also matched the previous local study byte-for-byte for each seed. The Rust unit suite passed nine tests. The Python unit suite passed seven tests. Rust formatting and Clippy with warnings denied passed.
 
-At order 8,191, the powers-of-three fixture yielded 3,015 orbits at arity five, including 1,735 new orbits. Arity six added 279 orbits and completed the union of all 4,095 nonzero sign classes. On the consecutive weights, arity five yielded 40 orbits including six new ones, and the cumulative union reached 55 at arity ten. The exact coefficient count at a given arity was identical across those two fixtures. The full-box identity count, maximum orbit multiplicities, and collision energies are recorded in the exact output.
+At order 8,191, the powers-of-three fixture yielded 3,015 orbits at arity five, including 1,735 new orbits. Arity six added 279 orbits and completed the union of all 4,095 nonzero sign classes. On the consecutive weights, arity five yielded 40 orbits including six new ones, and the cumulative union reached 55 at arity ten. The exact coefficient count at a given arity was identical across those two fixtures. Per-shell identity counts, maximum orbit multiplicities, and collision energies are recorded in the exact output.
 
 ## Integer polynomial evaluation
 
