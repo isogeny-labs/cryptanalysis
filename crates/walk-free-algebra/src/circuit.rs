@@ -58,10 +58,64 @@ enum Node {
     Multiply(usize, usize),
 }
 
+impl Node {
+    fn value(self, x: u64, modulus: u64, values: &[u64]) -> u64 {
+        match self {
+            Self::One => 1,
+            Self::Linear(root) => subtract_mod(x, root, modulus),
+            Self::Multiply(left, right) => multiply_mod(values[left], values[right], modulus),
+        }
+    }
+
+    fn model_bytes(self) -> usize {
+        match self {
+            Self::One => 1,
+            Self::Linear(_) => 9,
+            Self::Multiply(_, _) => 17,
+        }
+    }
+}
+
 pub struct ProductCircuit {
     modulus: u64,
     nodes: Vec<Node>,
     outputs: Vec<usize>,
+}
+
+/// A topological product program whose intermediate value slots can be reused.
+pub struct ProductSchedule {
+    modulus: u64,
+    instructions: Vec<(Node, usize)>,
+    outputs: Vec<usize>,
+    value_slots: usize,
+}
+
+impl ProductSchedule {
+    pub fn evaluate(&self, x: u64) -> Vec<u64> {
+        let x = x % self.modulus;
+        let mut values = vec![0; self.value_slots];
+        for &(node, destination) in &self.instructions {
+            let value = node.value(x, self.modulus, &values);
+            values[destination] = value;
+        }
+        self.outputs.iter().map(|&slot| values[slot]).collect()
+    }
+
+    /// Working value slots. The returned output vector is charged separately.
+    pub fn value_slots(&self) -> usize {
+        self.value_slots
+    }
+
+    /// Model bytes with eight-byte destinations and an eight-byte slot count.
+    pub fn model_bytes(&self) -> usize {
+        4 * 8
+            + 8 * self.outputs.len()
+            + self
+                .instructions
+                .iter()
+                .map(|(node, _)| node.model_bytes() + 8)
+                .sum::<usize>()
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -96,16 +150,55 @@ impl ProductCircuit {
         let x = x % self.modulus;
         let mut values = Vec::with_capacity(self.nodes.len());
         for &node in &self.nodes {
-            let value = match node {
-                Node::One => 1,
-                Node::Linear(root) => subtract_mod(x, root, self.modulus),
-                Node::Multiply(left, right) => {
-                    multiply_mod(values[left], values[right], self.modulus)
-                }
-            };
-            values.push(value);
+            values.push(node.value(x, self.modulus, &values));
         }
         self.outputs.iter().map(|&index| values[index]).collect()
+    }
+
+    /// Compile last uses in the existing topological order.
+    pub fn schedule(&self) -> ProductSchedule {
+        let mut last_use: Vec<_> = (0..self.nodes.len()).collect();
+        for (i, &node) in self.nodes.iter().enumerate() {
+            if let Node::Multiply(left, right) = node {
+                last_use[left] = i;
+                last_use[right] = i;
+            }
+        }
+        for &output in &self.outputs {
+            last_use[output] = self.nodes.len();
+        }
+
+        let mut slots = Vec::with_capacity(self.nodes.len());
+        let mut instructions = Vec::with_capacity(self.nodes.len());
+        let mut free = Vec::new();
+        let mut value_slots = 0;
+        for (i, &node) in self.nodes.iter().enumerate() {
+            let operation = if let Node::Multiply(left, right) = node {
+                if last_use[left] == i {
+                    free.push(slots[left]);
+                }
+                if right != left && last_use[right] == i {
+                    free.push(slots[right]);
+                }
+                Node::Multiply(slots[left], slots[right])
+            } else {
+                node
+            };
+            let destination = free.pop().unwrap_or_else(|| {
+                let slot = value_slots;
+                value_slots += 1;
+                slot
+            });
+            // The instruction reads both inputs before writing the destination.
+            instructions.push((operation, destination));
+            slots.push(destination);
+        }
+        ProductSchedule {
+            modulus: self.modulus,
+            instructions,
+            outputs: self.outputs.iter().map(|&index| slots[index]).collect(),
+            value_slots,
+        }
     }
 
     pub fn size(&self) -> CircuitSize {
@@ -114,17 +207,15 @@ impl ProductCircuit {
         let mut factor_subtractions = 0;
         let mut model_bytes = 3 * 8 + 8 * self.outputs.len();
         for &node in &self.nodes {
-            model_bytes += 1;
+            model_bytes += node.model_bytes();
             let depth = match node {
                 Node::One => 0,
                 Node::Linear(_) => {
                     factor_subtractions += 1;
-                    model_bytes += 8;
                     0
                 }
                 Node::Multiply(left, right) => {
                     multiplications += 1;
-                    model_bytes += 16;
                     1 + usize::max(depths[left], depths[right])
                 }
             };
@@ -174,8 +265,9 @@ mod tests {
 
     #[test]
     fn repeated_factor_and_empty_product_agree_with_horner() {
-        let cases = vec![vec![], vec![2], vec![2; 4]];
+        let cases = vec![vec![], vec![2], vec![2; 4], vec![2]];
         let circuit = ProductCircuit::new(&cases, 17).unwrap();
+        let schedule = circuit.schedule();
         let dense: Vec<_> = cases
             .iter()
             .map(|roots| dense_product(roots, 17).unwrap())
@@ -183,9 +275,18 @@ mod tests {
         for x in 0..17 {
             let reference: Vec<_> = dense.iter().map(|p| horner(p, x, 17).unwrap()).collect();
             assert_eq!(circuit.evaluate(x), reference);
+            assert_eq!(schedule.evaluate(x), reference);
         }
         assert_eq!(circuit.size().multiplications, 2);
         assert_eq!(circuit.size().depth, 2);
+        assert_eq!(schedule.value_slots(), 3);
+    }
+
+    #[test]
+    fn scheduled_circuit_with_no_outputs_needs_no_value_slots() {
+        let schedule = ProductCircuit::new(&[], 17).unwrap().schedule();
+        assert_eq!(schedule.value_slots(), 0);
+        assert!(schedule.evaluate(14).is_empty());
     }
 
     #[test]

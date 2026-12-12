@@ -144,12 +144,14 @@ where
     encoded.split(';').map(list).collect()
 }
 
-fn circuit_row(
+fn check_circuit(
     family: &str,
     modulus: u64,
     factors: &[Vec<u64>],
     expected_dense: Option<&[Vec<u64>]>,
-) -> Result<String> {
+    exact: &mut impl Write,
+    timing: &mut Option<File>,
+) -> Result<()> {
     let dense = factors
         .iter()
         .map(|roots| dense_product(roots, modulus))
@@ -158,18 +160,21 @@ fn circuit_row(
         assert_eq!(dense, expected);
     }
     let circuit = ProductCircuit::new(factors, modulus)?;
+    let schedule = circuit.schedule();
     for x in 0..modulus {
         let reference = dense
             .iter()
             .map(|coefficients| horner(coefficients, x, modulus))
             .collect::<walk_free_algebra::Result<Vec<_>>>()?;
         assert_eq!(circuit.evaluate(x), reference);
+        assert_eq!(schedule.evaluate(x), reference);
     }
     let size = circuit.size();
     let degrees: Vec<_> = factors.iter().map(Vec::len).collect();
     let horner_mults: usize = degrees.iter().sum();
     let dense_bytes = 16 + 8 * dense.iter().map(|p| 1 + p.len()).sum::<usize>();
-    Ok(format!(
+    writeln!(
+        exact,
         "circuit\t{family}\t{modulus}\t{}\t{}\t{horner_mults}\t{}\t{}\t{}\t{}\t{dense_bytes}\t{}",
         csv(&degrees),
         modulus as usize * factors.len(),
@@ -178,10 +183,53 @@ fn circuit_row(
         size.depth,
         size.retained_values,
         size.model_bytes,
-    ))
+    )?;
+    let max_degree = degrees.last().ok_or("missing circuit outputs")?;
+    writeln!(
+        exact,
+        "schedule\t{family}\t{max_degree}\t{}\t{}\t{}\t{}\t{}",
+        modulus as usize * factors.len(),
+        size.retained_values,
+        schedule.value_slots(),
+        size.model_bytes,
+        schedule.model_bytes()
+    )?;
+    if let Some(timing) = timing {
+        let retained = || {
+            (0..modulus)
+                .flat_map(|x| circuit.evaluate(black_box(x)))
+                .sum::<u64>()
+        };
+        let reused = || {
+            (0..modulus)
+                .flat_map(|x| schedule.evaluate(black_box(x)))
+                .sum::<u64>()
+        };
+        let (times_a, times_b) = samples(retained, reused, 6);
+        let (aa, control) = samples(retained, retained, 6);
+        let compile: Vec<_> = (0..6)
+            .map(|_| {
+                let start = Instant::now();
+                let compiled = black_box(circuit.schedule());
+                let elapsed = start.elapsed().as_nanos();
+                assert_eq!(compiled.value_slots(), schedule.value_slots());
+                elapsed
+            })
+            .collect();
+        writeln!(
+            timing,
+            "schedule\t{family}\t{max_degree}\t{}\t{}\t{}\t{}\t{}",
+            csv(&times_a),
+            csv(&times_b),
+            csv(&compile),
+            csv(&aa),
+            csv(&control)
+        )?;
+    }
+    Ok(())
 }
 
-fn replay(path: &Path, exact: &mut impl Write) -> Result<()> {
+fn replay(path: &Path, exact: &mut impl Write, timing: &mut Option<File>) -> Result<()> {
     let mut case = None::<ReplayCase>;
     let (
         mut shells,
@@ -232,15 +280,13 @@ fn replay(path: &Path, exact: &mut impl Write) -> Result<()> {
                 packed += 1;
             }
             ["C", family, modulus, factors, coefficients] => {
-                writeln!(
+                check_circuit(
+                    family,
+                    modulus.parse()?,
+                    &split_rows(factors)?,
+                    Some(&split_rows(coefficients)?),
                     exact,
-                    "{}",
-                    circuit_row(
-                        family,
-                        modulus.parse()?,
-                        &split_rows(factors)?,
-                        Some(&split_rows(coefficients)?)
-                    )?
+                    timing,
                 )?;
                 circuits += 1;
             }
@@ -499,7 +545,7 @@ fn extended(exact: &mut impl Write, timing: &mut Option<File>) -> Result<()> {
         ("disjoint", disjoint),
         ("repeated_block", repeated),
     ] {
-        writeln!(exact, "{}", circuit_row(family, 257, &factors, None)?)?;
+        check_circuit(family, 257, &factors, None, exact, timing)?;
     }
 
     extended_polynomials(exact, timing)?;
@@ -514,7 +560,7 @@ fn main() -> Result<()> {
     }
     let mut exact = Vec::new();
     let mut timings = args.get(2).map(File::create).transpose()?;
-    replay(Path::new(&args[0]), &mut exact)?;
+    replay(Path::new(&args[0]), &mut exact, &mut timings)?;
     extended(&mut exact, &mut timings)?;
     fs::write(&args[1], exact)?;
     println!("Verified Python replay and all extended Rust controls.");
