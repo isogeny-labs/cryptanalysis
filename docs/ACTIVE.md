@@ -1,7 +1,7 @@
 # Active research tasks
 
 ## Active items
-- [ ] Classify labeled Cartesian decompositions of the join graph in Lean (Codex, started 2026-12-12, branch codex/chebyshev-cartesian-decompositions, stacked on PR #2687).
+- [ ] Classify labeled Cartesian decompositions of the join graph in Lean (Codex, started 2026-12-12, branch codex/chebyshev-cartesian-decompositions, PR #2688, follows #2687).
 - [x] Classify and count complementary invariant join partitions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-partition-complements, PR #2687, follows #2686).
 - [x] Count quotient tuples and characterize their projection maps in Lean (Codex, started 2026-12-12, branch codex/chebyshev-quotient-tuples, PR #2686, follows #2685).
 - [x] Prove a Chinese remainder theorem for invariant join classes in Lean (Codex, started 2026-12-12, branch codex/chebyshev-class-intersections, PR #2685, follows #2684).
