@@ -1,7 +1,7 @@
 # Active research tasks
 
 ## Active items
-- [ ] Complete the order-three conjugacy classification of the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-order-three-classes, stacked on PR #2659).
+- [ ] Complete the order-three conjugacy classification of the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-order-three-classes, PR #2660, follows #2659).
 - [x] Classify elements of order three above nonidentity vertex projections in Lean (Codex, started 2026-12-12, branch codex/chebyshev-projected-threes, PR #2659, follows #2658).
 - [x] Prove the involution class-size distributions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-involution-histogram, PR #2658, follows #2657).
 - [x] Determine class sizes and centralizer orders of involutions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-involution-centralizers, PR #2657, follows #2656).
