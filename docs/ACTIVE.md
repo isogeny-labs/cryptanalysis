@@ -2,7 +2,7 @@
 
 ## Active items
 - [x] Launch 2× RTX 5090 RunPod contributor workers for ECC2K-130 DP into the local NAS endpoint (OpenCode, started 2026-12-11, branch ops/runpod-5090-contrib-20261211, PR #2624): runs 40132/40133 on SECURE EUR-IS-2, ~14 B it/s each, KAT 48/48, DP + checkpoints landing in the gateway SQLite and NAS archive; receipt in ecc2k130/runner/research/production/2026-12-11-runpod-5090-contrib-launch.json
-- [ ] Test a precomputation choice for exact polynomial batches on held-out inputs (Codex, started 2026-12-12, branch `codex/walk-free-algebra-rust-20261212`, PR #2622).
+- [x] Test a precomputation choice for exact polynomial batches on held-out inputs (Codex, completed 2026-12-12, branch `codex/walk-free-algebra-rust-20261212`, PR #2622).
 - [x] Walk-free algebra review and native synthetic controls (Codex, completed 2026-12-12, branch `codex/walk-free-algebra-rust-20261212`, PR #2622). Two seeded Python corpora replayed exactly in Rust. Extended shell, circuit, integer-evaluation, and output-buffer results are in `experiments/walk-free-algebra/REPORT.md`.
 - [x] Prove the fixed-vector support enumerator for weighted permutations in Lean (Codex, started 2026-12-11, branch codex/chebyshev-cycle-enumerator, PR #2618, follows #2617).
 - [x] Prove fixed-vector counts for weighted permutations and specialize to six coefficients in Lean (Codex, started 2026-12-11, branch codex/chebyshev-weighted-cycles, PR #2617, follows #2616).

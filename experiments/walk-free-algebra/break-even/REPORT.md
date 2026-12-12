@@ -1,6 +1,6 @@
 # Break-even for compiled Horner and factored Hasse–Taylor
 
-The strongest dense radius-one cases crossed over in both held-out replicates. For three variables at degree 11 per coordinate, Horner was clearly faster at 64 queries and Taylor at 96. For four variables at degree eight, Horner was clearly faster at 80 queries and Taylor at 112. The intermediate observations at 80 and 96 respectively were unresolved under the frozen six-pair rule. Every radius-two fixture still favored Horner for total time at 8,192 queries.
+The strongest dense radius-one cases crossed over in both held-out replicates. For three variables at degree 11 per coordinate, Horner was clearly faster at 64 queries and Taylor at 96. For four variables at degree eight, Horner was clearly faster at 80 queries and Taylor at 112. The intermediate observations at 80 and 96 respectively were unresolved under the frozen six-pair rule. Every radius-two fixture still favored Horner for total time at 8,192 queries. [pcc:unverified]
 
 ## Broad held-out sweep
 
@@ -13,7 +13,7 @@ Both evaluators matched the independent Python integer answers on **524,288 orde
 | 1,024 | 45 | 12 | 7 | 42 | 18 | 4 |
 | 8,192 | 44 | 15 | 5 | 40 | 17 | 7 |
 
-Total time is representation setup plus query time. A clear win requires all six paired ratios in the same direction and a median ratio of at least 1.05 in that direction. An unresolved row can have the faster median in either arm. At 8,192 queries the two independent seeds agreed on the winner in 28 of 32 structural comparisons. They both favored Taylor for seven and Horner for 21.
+Total time is representation setup plus query time. A clear win requires all six paired ratios in the same direction and a median ratio of at least 1.05 in that direction. An unresolved row can have the faster median in either arm. At 8,192 queries the two independent seeds agreed on the winner in 28 of 32 structural comparisons. They both favored Taylor for seven and Horner for 21. [pcc:unverified]
 
 All clear Taylor total-time wins occurred at radius one. At 8,192 queries there were nine dense and six sparse Taylor wins. Twelve fixtures first had a clear Taylor win at 1,024 and four at 8,192. One of the twelve was unresolved at 8,192. Forty-eight fixtures showed no clear Taylor crossover within the tested range.
 

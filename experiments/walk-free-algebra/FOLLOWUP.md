@@ -5,6 +5,7 @@
 - [Compiled multivariate Horner results](HORNER-RESULTS.md)
 - [Mixed-radix interval packing results](PACKING-RESULTS.md)
 - [Held-out Horner/Taylor break-even results](break-even/REPORT.md)
+- [Choosing an evaluator on fresh polynomial batches](selector/REPORT.md)
 
 From the repository root, run `bash experiments/walk-free-algebra/verify.sh`. The verifier creates a unique output directory, regenerates the Python inputs, checks their hash, validates the Rust crate, and checks two exact native replays against the pinned output hash. It does not run timed comparisons. Use the optional output-parent argument to retain evidence at a specific location.
 
