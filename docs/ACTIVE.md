@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [x] Construct normal forms for diagonal conjugacy of involutions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-involution-normal-forms, PR #2654, follows #2653).
 - [x] Classify diagonal conjugacy of involutions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-diagonal-conjugacy, PR #2653, follows #2652).
 - [x] Classify and count involutions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-effective-involutions, PR #2652, follows #2651).
 - [x] Classify the centers of the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-effective-center, PR #2651, follows #2650).
