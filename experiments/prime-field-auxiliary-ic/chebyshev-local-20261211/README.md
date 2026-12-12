@@ -59,6 +59,7 @@ The [triple intersection criterion](JoinTriples.md) distinguishes simultaneous a
 The [triangle extension criterion](JoinExtensions.md) separates coordinate lines from exceptional four-vertex cliques arising from signs.
 The [maximal clique classification](MaximalCliques.md) identifies all maximal and maximum sets of pairwise adjacent joins.
 The [clique counts](CliqueCounts.md) enumerate both maximal and maximum cliques per projected rotation group.
+The [intrinsic line test](IntrinsicLines.md) recovers directions from adjacency and determines how automorphisms permute coordinate labels.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
