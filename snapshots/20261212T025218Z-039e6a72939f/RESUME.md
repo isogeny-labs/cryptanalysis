@@ -1,0 +1,30 @@
+# Resume: cryptanalysis @ research/prime-field-split-graph-sharing-20261211
+
+## Goal
+
+Continue prime-field PDP lane 1 with the exact degree-preserving discriminator: share the common `g1,g2` DRL normal forms and duplicate secant reconstruction/group replay across the four original sign branches without forming `h^2-L^2`. Reuse the frozen F83/d3, F101/d4, F127/d5 cells, the F17 diagnostic, and all 26 historical cap controls. Require exact roots, witnesses, relation rank/recovery and replay, plus strictly lower charged candidate totals than same-base dense at F83 and F101 while retaining the strict F127 gain. Otherwise record the scoped obstruction. Do not promote to higher arity. Deliver lane-local notes, source-linked REPORT.md, editable SVG, combined PDF, raw evidence and a local commit. No PR, research-branch push, PCC claim, paid cloud, or docs/ACTIVE.md edit; the parent owns tracking.
+
+## Lead / hypothesis
+
+The prior lane-1 product arm formed degree-doubling sign-blind equations and lost to dense at F83 and F101 but won at F127. The successor computes one complete common `g1,g2` basis per base/target, completes each original branch separately from that basis and its remaining saved generators, verifies roots against every original generator, and caches secant work only by full `(x,z,m)` after cross-branch metadata equality checks. Predictions are frozen in `research/prime_field_relation_next_20261211/split_graph/PREDICTIONS.md`: exact parity is mandatory; common-work reduction below original is predicted; strict candidate wins over dense at all three prospective cells are predicted but remain an unfalsified acceptance gate. Zero secant cache hits is valid. All results are `[pcc:unverified]`.
+
+## Spec
+
+Frozen protocol: `research/prime_field_relation_next_20261211/split_graph/PROTOCOL.json`. Predictions: `PREDICTIONS.md` beside it, SHA-256 `0503fd30c71f0162ee50853d90a78b77184d32ec0d45eb998605d3a78c4abe22`. Seed manifest: `SEEDS.json`, SHA-256 `653215fc6e64322efa71520ee23c8a561207abecf0b31c9c7e2839792740ede1`; deterministic historical seed 315 is provenance only, with no PRNG or new sampling. Exact input manifest: `inputs.json`, SHA-256 `5c6b83767bc68fa7c41638f51b8dfb5d2a3b0e2a30bedf4d6c99c9335ac7c0dd`, byte-identical to lane 1. Frozen run root: `/tmp/opencode/prime-field-lane1/runs/run-20261031T201044Z`. Prior r3 summary SHA-256 is `5baf3a2cfd78031b0261cdfcc683b74fa6f020f0ff61767040edf52fabe620a7`. Implementation is `suite/src/cryptanalysis/prime_split_graph.rs`; base revision is integrated commit `4243f4d40`.
+
+## State
+
+Completed measured r1 with all frozen acceptance guards passing. Degree-preserving candidate totals versus dense are 739,259 versus 982,449 at F83/d3 (−243,190; 0.752466×), 1,989,350 versus 3,192,250 at F101/d4 (−1,202,900; 0.623181×), and 4,910,984 versus 8,967,524 at F127/d5 (−4,056,540; 0.547641×). The F127 gain is retained. All 972 target runs, exact branch roots, witnesses, relation sets, full ranks, recovered logs, scalar replays and semantic replays pass; all 26/26 historical cap extraction controls complete without rewriting history; r3 candidate accounting parity passes. Natural secant cache hits are zero in every geometry. All results are `[pcc:unverified]`. The raw 12,227,792-byte receipt SHA-256 is `18fcf7fb0865798b56ca9c76d54ac096d4fb64fa3a69df746318908b27534f4b`; it is losslessly represented by `results-r1-summary.json` and 66 deterministic xz shards, all digest/order reconstruction checks passing. Bench record `20261212T0234Z-prime-split-graph-degree-preserving-r1.json` is closed measured and progress files regenerate cleanly. Notes, REPORT.md, editable SVG, six-page combined PDF and VALIDATION.json are written. Twelve lane controls, 14 F4 controls and the CLI control pass; scoped clippy passes; full strict clippy retains 33 unrelated pre-existing errors and zero lane errors. Conductor conflict checks allowed the successor scopes; T-173 attach returned internal errors and no lease is claimed. No research branch or PR was pushed/opened.
+
+## Next steps
+
+1. Review the final diff, verify no generated cache or oversized data file is staged, rerun `git diff --check`, prose lint and `python3 tools/benchrec.py check --local`, then commit all successor-local source, protocol, evidence, notes, visual, PDF, bench record and progress changes locally. Push the final append-only checkpoint and return the SHA, positive scoped outcome and limitations to the parent.
+2. Parent integration should independently replay the frozen receipt before changing verification language. If the lane continues, preregister a same-arity fresh-cell replication and an ablation separating common tail normal forms, branch-completion ordering and secant caching; zero natural cache hits make that separation necessary. Do not promote to higher arity.
+
+## Runs in flight
+
+No process, cloud job, GPU job, or experiment is in flight. The sole measured r1 launcher completed successfully under benchrec; its exact argv and 11.179-second operational duration are in the closed record. The raw output remains at `/tmp/opencode/prime-field-split-graph-sharing-20261211/results-r1.json`, with complete committed summary/shards under the research directory. No rerun is needed or authorized without a new record.
+
+## Stop and success conditions
+
+Success requires all four frozen cells and all 26 cap controls to execute; every arm's roots, witnesses, relation sets, rank, recovered logs and semantic replay to pass; historical r3 candidate accounting controls to match; and degree-preserving candidate charged totals strictly below same-base dense at F83/d3, F101/d4 and F127/d5. Any failure, undetermined case or mismatch invalidates the affected comparison and is retained. If an inequality fails, stop this variant with the exact per-cell/stage obstruction and do not promote it. Stop after notes, SVG, combined PDF, evidence, bench record and local commit are complete and a final checkpoint is pushed. No higher-arity run, operational target, paid cloud, PR/branch push, or PCC claim is authorized.
