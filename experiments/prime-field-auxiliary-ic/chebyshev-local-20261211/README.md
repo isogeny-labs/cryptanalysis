@@ -31,6 +31,7 @@ The [tables of occupied triples](MatchingSpectrum.md) list all possible sizes an
 The [cross-weight classification](SizeCoincidences.md) groups the weights giving the same numerical orbit size or fixing count.
 The [normalized parameters](EffectiveTuples.md) distinguish actual maps and count the distinct maps fixing each vector.
 The [effective group law](EffectiveGroup.md) gives the split projection, conjugation formula and semidirect product isomorphism.
+The [center classification](EffectiveCenter.md) identifies all central maps and the centralizer of the diagonal subgroup.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
