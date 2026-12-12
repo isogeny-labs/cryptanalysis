@@ -1,7 +1,7 @@
 # Active research tasks
 
 ## Active items
-- [ ] Relate two-row determinant updates to voltage transfer in Lean (Codex, started 2026-12-12, branch codex/chebyshev-voltage-transfer, PR #2704, follows #2703).
+- [x] Relate two-row determinant updates to voltage transfer in Lean (Codex, started 2026-12-12, branch codex/chebyshev-voltage-transfer, PR #2704, follows #2703).
 - [x] Determine the rational Green matrix and effective resistances in Lean (Codex, started 2026-12-12, branch codex/chebyshev-green-matrix, PR #2703, follows #2702).
 - [x] Determine every signed cofactor of the rational quotient Laplacian in Lean (Codex, started 2026-12-12, branch codex/chebyshev-laplacian-cofactors, PR #2702, follows #2701).
 - [x] Determine the characteristic polynomial and determinant of the rational quotient operator in Lean (Codex, started 2026-12-12, branch codex/chebyshev-characteristic-polynomial, PR #2701, follows #2700).
