@@ -1,7 +1,7 @@
 # Active research tasks
 
 ## Active items
-- [ ] Package the toy Riemann–Roch norm and Macaulay degree comparison (Codex, started 2026-12-12, branch codex/rr-norm-macaulay-20261212, PR #2621).
+- [x] Package the toy Riemann–Roch norm and Macaulay degree comparison (Codex, started 2026-12-12, branch codex/rr-norm-macaulay-20261212, PR #2621).
 - [x] Prove the fixed-vector support enumerator for weighted permutations in Lean (Codex, started 2026-12-11, branch codex/chebyshev-cycle-enumerator, PR #2618, follows #2617).
 - [x] Prove fixed-vector counts for weighted permutations and specialize to six coefficients in Lean (Codex, started 2026-12-11, branch codex/chebyshev-weighted-cycles, PR #2617, follows #2616).
 - [x] Prove the kernel, extremal orbit sizes and all equality cases in Lean (Codex, started 2026-12-11, branch codex/chebyshev-extremal-symmetries, PR #2616, follows #2615).
