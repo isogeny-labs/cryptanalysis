@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [ ] Classify inverting involutions above three-cycles under centralizer conjugation in Lean (Codex, started 2026-12-12, branch codex/chebyshev-cycle-reversers, stacked on PR #2662).
 - [x] Classify inversion by involutions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-strong-reality, PR #2662, follows #2661).
 - [x] Classify inversion and conjugacy of cyclic order-three subgroups in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-order-three-subgroups, PR #2661, follows #2660).
 - [x] Complete the order-three conjugacy classification of the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-order-three-classes, PR #2660, follows #2659).
