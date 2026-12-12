@@ -5,7 +5,7 @@ are `[pcc:unverified]`.
 
 - **P1 — completeness:** `circuit_blocked` returns exactly the generic and
   direct-enumeration witness sets on both fresh exhaustive controls. Any
-  mismatch is an implementation failure and invalidates the affected cell.
+  mismatch is an implementation failure and invalidates the affected cell. `[pcc:unverified]`
 - **P2 — relaxed exact-miss probe bound:** with `c=ceil(sqrt(B))`, an
   all-positive exact miss uses `c*C(B,3)` target probes, strictly below
   `B*C(B,3)` for every frozen natural/rank B. The signed exhaustive cells use

@@ -17,7 +17,7 @@ on all of the following, not on a hit-only filter:
    `Theta(B^3)`. The pair inventory is `O(B^2)` and the blocked intersection
    has `O(B^(5/2))` triple entries under the frozen block rule. Output, rank
    basis and verification storage are separately charged; an output buffer or
-   rank object that exceeds the stated bound fails rather than being hidden.
+   rank object that exceeds the stated bound fails rather than being hidden. `[pcc:unverified]`
 2. **Exact-miss work gate:** count every target complement hash probe, triple
    emission, candidate check, group operation and verification. The primary
    probe bound is strictly `< B*C(B,3)` per all-positive exact miss. The signed
@@ -136,7 +136,7 @@ counters are separate. The raw run header pins the protocol, inputs and seed
 manifest hashes and the integrated parent commit.
 
 Run serially on the local host with no paid cloud. This is an operation-count
-experiment, not a timing benchmark; no performance tier or speedup is inferred.
+experiment, not a timing benchmark; no performance tier or speedup is inferred. `[pcc:unverified]`
 A deterministic replay is a plumbing check, not an independent replicate.
 Stop after all frozen cells and replay, or preserve an affected cell as
 `timeout`, `oom`, or `implementation_error` with partial evidence. Do not
