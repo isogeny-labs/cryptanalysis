@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [x] Classify diagonal signs and count inverse entries of each sign in Lean (Codex, started 2026-12-12, branch codex/chebyshev-inverse-rows, PR #2699, follows #2698).
 - [x] Determine inverse entries and signs for weighted quotient matrices in Lean (Codex, started 2026-12-12, branch codex/chebyshev-inverse-signs, PR #2698, follows #2697).
 - [x] Determine the rational eigenspace dimensions of quotient graphs in Lean (Codex, started 2026-12-12, branch codex/chebyshev-eigenspace-dimensions, PR #2697, follows #2696).
 - [x] Prove the spectral decomposition of weighted quotient graphs in Lean (Codex, started 2026-12-12, branch codex/chebyshev-spectral-projectors, PR #2696, follows #2695).
