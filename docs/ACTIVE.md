@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [x] Classify the subgroup interval from the rotations to the full fiber join in Lean (Codex, started 2026-12-12, branch codex/chebyshev-fiber-interval, PR #2669, follows #2668).
 - [x] Classify intersections and joins of order-six subgroups sharing a normalizer in Lean (Codex, started 2026-12-12, branch codex/chebyshev-normalizer-joins, PR #2668, follows #2667).
 - [x] Classify the normalizer tower of order-six subgroups above three-cycles in Lean (Codex, started 2026-12-12, branch codex/chebyshev-normalizer-tower, PR #2667, follows #2666).
 - [x] Prove the direct product structure of order-six subgroup normalizers in Lean (Codex, started 2026-12-12, branch codex/chebyshev-normalizer-splitting, PR #2666, follows #2665).

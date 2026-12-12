@@ -49,6 +49,7 @@ The [global order-six classification](SixNormalizers.md) gives subgroup conjugac
 The [normalizer decomposition](NormalizerSplitting.md) identifies the centralizer and gives the internal direct product over every field.
 The [normalizer tower](NormalizerTower.md) recovers rotations from commutators and counts how many subgroups share a normalizer.
 The [central twist classification](NormalizerJoins.md) describes intersections and direct products generated within a normalizer fiber.
+The [subgroup interval](FiberInterval.md) classifies every subgroup between the rotations and the join of the full fiber.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
