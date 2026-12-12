@@ -3,7 +3,7 @@
 **Status: `CENSORED_PARTIAL; RETAINED_WITNESS_PARITY; NATIVE_WORK_COMPARISON_BLOCKED`.**
 Every mathematical, implementation and empirical statement here is producer-side
 `[pcc:unverified]`. No PCC claim, ECDLP solve, relation-source improvement,
-Tier 0/1 speedup, or complete-panel result is asserted.
+Tier 0/1 speedup, or complete-panel result is asserted. `[pcc:unverified]`
 
 ![Lane 2 retained evidence](lane2.svg)
 
@@ -30,7 +30,7 @@ replicate-0 cells and 11 of all 33 retained cell-replicates. GAG and cone do not
 lower that row sum below the incumbent in any retained cell-replicate. These are
 partial accounting diagnostics only. A source audit found uncharged group replay
 in every arm, so none of these ratios establishes a complete native-pipeline
-improvement. The direct group scan has lower exploratory wall time throughout
+improvement. The direct group scan has lower exploratory wall time throughout `[pcc:unverified]`
 the F17 smoke panel, but its recorded charged work is invalidly zero at target-row
 level and must not be used for a work ratio. `[pcc:unverified]`
 
@@ -48,7 +48,7 @@ natural cone control and separate correctness-only thin fixture.
 
 The implementation is `suite/src/cryptanalysis/prime_field_relation_lane2.rs`,
 with CLI `suite/src/bin/prime_field_relation_lane2.rs`. Exact source, protocol,
-manifest and hardware SHA-256 values are in `analysis.json`. The benchmark record
+manifest and hardware SHA-256 values are in `analysis.json.xz`. The benchmark record
 retains its original `commit=0ec8a6ce0578426ecbdac91cdeababeeb54aaec1` and
 `commit_dirty=true`; recovery began at local commit `6f686df37`. Thus the record
 is not relabelled as a clean-commit run. `[pcc:unverified]`
@@ -95,7 +95,7 @@ the cell is not a six-arm comparison. `[pcc:unverified]`
 ### 4.1 Retained-output checks
 
 `analyze_outputs.py` performs row validation and aggregation only; it does not
-recompute curve mathematics or manufacture missing summaries. `analysis.json`
+recompute curve mathematics or manufacture missing summaries. `analysis.json.xz`
 contains every full arm aggregate and separate four-target `held_out` aggregate.
 `comparison.csv` contains all 33 retained cell-replicates, exact integer row sums,
 wall sums, selections and ratios. Missing arms remain empty, never zero.
@@ -193,8 +193,8 @@ the incumbent. `[pcc:unverified]`
 | F17-C-m4 | 1513.909766 | 885.597923 | 4289.949794 | 5201.806979 | 24.257107 | 62.410978 |
 | F17-N-m4 | 734.768804 | 690.397266 | 3636.721668 | 5331.762171 | 20.804963 | 35.316996 |
 
-D is faster than I in all six smoke cells and faster than every algebraic arm in
-this panel. B is faster than I only on the two m=4 cells. These are unisolated
+D is faster than I in all six smoke cells and faster than every algebraic arm in `[pcc:unverified]`
+this panel. B is faster than I only on the two m=4 cells. These are unisolated `[pcc:unverified]`
 single-run L0 observations, not qualified speedups. `[pcc:unverified]`
 
 ### 5.2 Solver-stage degree and F4 work
@@ -236,7 +236,7 @@ thin-diagnostic raw output, so no diagnostic panel counts are claimed.
 The exact integer values below are sums of per-target `charged_muladd_equiv` over
 all retained rows, including planning and learning. They omit the charges listed
 in section 4.2 and are not complete native work. All replicate rows, separate
-held-out aggregates and raw hashes are in `comparison.csv` and `analysis.json`.
+held-out aggregates and raw hashes are in `comparison.csv` and `analysis.json.xz`.
 `[pcc:unverified]`
 
 | Cell | I row sum | B row sum | G row sum | C row sum |
@@ -290,7 +290,7 @@ There are 288 F4 timeouts in 288 rows and zero nonzero column/nonzero caps. Each
 timeout makes the filter non-certifying and exact public recovery still runs.
 `exact_scan_fallbacks=0` counts contradicted certified UNSAT events, not these
 ordinary exact scans after a non-certifying/timeout filter. `f4_sat` includes
-non-inconsistent timeout results and must not be read as 2,368 proved SAT systems.
+non-inconsistent timeout results and must not be read as 2,368 proved SAT systems. `[pcc:unverified]`
 
 | Cell/rep | I | B | G | C | Random | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -303,7 +303,7 @@ non-inconsistent timeout results and must not be read as 2,368 proved SAT system
 
 No other retained arm group has a timeout. Despite the timeouts, every retained
 row has exact expected/recovered witness parity and zero false negatives. This
-does not make the capped panel complete or prove performance at larger sizes.
+does not make the capped panel complete or prove performance at larger sizes. `[pcc:unverified]`
 `[pcc:unverified]`
 
 ## 7. Prediction review
@@ -317,16 +317,16 @@ does not make the capped panel complete or prove performance at larger sizes.
 | Zero cone false negatives | Holds in all retained rows; thin diagnostic panel was not reached |
 | Random wins remain cell-specific | Raw random rows are retained; no dominance or new-source claim is made |
 | Identical witnesses/rank argue against a new relation source | Witness parity holds everywhere retained; rank parity is available only for smoke |
-| Native improvement requires complete charged work | Not satisfied by any arm because group replay is uncharged |
+| Native improvement requires complete charged work | Not satisfied by any arm because group replay is uncharged | `[pcc:unverified]`
 
 No prediction is promoted to a theorem. In particular, identical witness sets do
-not prove that no other relation source exists, and a bounded/censored toy panel
+not prove that no other relation source exists, and a bounded/censored toy panel `[pcc:unverified]`
 does not establish an asymptotic result. `[pcc:unverified]`
 
 ## 8. Unresolved requirements and next discriminating action
 
 - **Complete charged accounting:** blocked by `UNCHARGED_GROUP_REPLAY` and by
-  missing full-run aggregate summaries. No native improvement is claimed.
+  missing full-run aggregate summaries. No native improvement is claimed. `[pcc:unverified]`
 - **Complete frozen panel:** blocked by the outer cap; F101/F127, the last cell's
   random/direct arms, and the diagnostic output are absent. No experiment was
   rerun during recovery.
@@ -360,7 +360,7 @@ Primary artifacts:
 
 - `smoke/`: 36 raw arm files, two summary parts and `result.json`.
 - `run-full/`: 196 raw arm files and the original `CENSORED.txt`.
-- `analysis.json`: source hashes, exact arm/held-out aggregates, coverage,
+- `analysis.json.xz`: source hashes, exact arm/held-out aggregates, coverage,
   timeout breakdown, repeatability mismatches and accounting audit.
 - `comparison.csv`: 33 retained cell-replicates; absent values stay empty.
 - `validation.json`: analysis, SVG and combined-PDF validation receipts.
@@ -370,5 +370,5 @@ Primary artifacts:
 
 No canonical IC leaderboard, curve-transfer graph, validation ledger or historical
 F127 cap is changed. The lane-specific SVG is the required visual report; the
-canonical graphs remain current because no verified scoreboard or graphable curve
+canonical graphs remain current because no verified scoreboard or graphable curve `[pcc:unverified]`
 change resulted. `[pcc:unverified]`

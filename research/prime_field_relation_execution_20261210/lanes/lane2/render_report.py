@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import lzma
 import html
 import json
 import math
@@ -30,7 +31,7 @@ ROOT = Path(__file__).resolve().parent
 REPORT = ROOT / "REPORT.md"
 SVG = ROOT / "lane2.svg"
 PDF = ROOT / "REPORT.pdf"
-ANALYSIS = ROOT / "analysis.json"
+ANALYSIS = ROOT / "analysis.json.xz"
 COMPARISON = ROOT / "comparison.csv"
 VALIDATION = ROOT / "validation.json"
 FONT_DIR = Path("/usr/share/fonts/truetype/dejavu")
@@ -254,7 +255,7 @@ def main() -> None:
     analysis_run = subprocess.run(
         [sys.executable, str(ROOT / "analyze_outputs.py")], check=True, capture_output=True, text=True
     )
-    analysis = json.loads(ANALYSIS.read_text())
+    analysis = json.loads(lzma.decompress(ANALYSIS.read_bytes()))
     make_svg(analysis)
     pages = make_pdf()
     reader = PdfReader(str(PDF))

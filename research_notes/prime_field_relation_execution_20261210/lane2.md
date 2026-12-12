@@ -1,6 +1,6 @@
 # Lane 2: GAG / balanced root-slope / cone replay
 
-## Do presentation planning, balanced merges or learned refutation cones improve identical-base prime-field relation search?
+## Do presentation planning, balanced merges or learned refutation cones improve identical-base prime-field relation search? `[pcc:unverified]`
 
 ### Takeaway
 
@@ -18,8 +18,8 @@ The retained evidence does not establish a native improvement or new relation so
 
 ### Inferences
 
-- Charging every GAG candidate and the cone cold-learning panel erases the selected-presentation advantage in the retained incomplete row-sum model. This supports the frozen planning-cost prediction but does not prove an asymptotic obstruction.
-- Balanced root-slope remains worth a corrected solver-stage study because some row sums and F17-C-m4 F4 operations fall. The uncharged group replay and missing full summaries block promotion to a pipeline improvement.
+- Charging every GAG candidate and the cone cold-learning panel erases the selected-presentation advantage in the retained incomplete row-sum model. This supports the frozen planning-cost prediction but does not prove an asymptotic obstruction. `[pcc:unverified]`
+- Balanced root-slope remains worth a corrected solver-stage study because some row sums and F17-C-m4 F4 operations fall. The uncharged group replay and missing full summaries block promotion to a pipeline improvement. `[pcc:unverified]`
 - Exact witness parity across presentations is evidence against a changed relation distribution on these retained targets. It is not proof that no other relation source exists, and it does not supply the missing full rank check.
 
 ### Gaps and next discriminating action

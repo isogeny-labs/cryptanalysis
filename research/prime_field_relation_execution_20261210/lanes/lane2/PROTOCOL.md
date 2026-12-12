@@ -9,13 +9,13 @@ Compare presentation changes on identical public prime-field point-decomposition
 
 1. **Incumbent:** dense membership + `S_3` for two summands; left-comb `RAW_Chain_S3` for three/four summands.
 2. **Balanced root-slope:** the four-sign split-graph secant for two summands; balanced merge tree with two root-slope quadratics for three/four summands.
-3. **GAG-selected:** all merge-tree presentations in the frozen candidate family are constructed and solved on four natural training targets per cell. The selected presentation minimizes total charged training work, with semantic parity required and ties broken by candidate index. Every candidate, training query, X candidate, miss and witness is charged.
+3. **GAG-selected:** all merge-tree presentations in the frozen candidate family are constructed and solved on four natural training targets per cell. The selected presentation minimizes total charged training work, with semantic parity required and ties broken by candidate index. Every candidate, training query, X candidate, miss and witness is charged. `[pcc:unverified]`
 4. **Cone-replay:** the GAG-selected presentation is learned once with the existing two-point `MinimalConeSLP` compiler. A complete cold learning panel first identifies up to eight inconsistent natural targets; every one of those cold calls is charged. The first successful generic UNSAT pair is compiled. Replay certifies UNSAT only when its guards accept. Every `NeedsFallback` runs cold F4 and then exact public witness recovery. A replay `CertifiedUnsat` contradicted by the independent group reference is a false negative and also triggers exact recovery. GAG planning and learning work are charged. Replay rows are not called fresh holdouts when the target also appeared in the cold learning panel.
-5. **Matched random-presentation:** one candidate from the same ordered family is selected by the frozen per-cell/per-replicate stream. Candidate construction and all evaluation work are charged; no training solves are hidden.
+5. **Matched random-presentation:** one candidate from the same ordered family is selected by the frozen per-cell/per-replicate stream. Candidate construction and all evaluation work are charged; no training solves are hidden. `[pcc:unverified]`
 
 A sixth, non-headline **direct public group scan** is the best exact native reference. It performs no F4 and no polynomial evaluation. This prevents a comparison against only a deliberately weaker algebraic baseline.
 
-A solver-stage reduction is retained only as engineering unless the complete charged native pipeline also improves. A new relation source requires fewer unique targets/queries per independent row or a changing witness/rank growth law, not merely smaller matrices, degree, field operations or wall time.
+A solver-stage reduction is retained only as engineering unless the complete charged native pipeline also improves. A new relation source requires fewer unique targets/queries per independent row or a changing witness/rank growth law, not merely smaller matrices, degree, field operations or wall time. `[pcc:unverified]`
 
 ## 2. Exact systems and semantic bridge
 
@@ -73,7 +73,7 @@ Replicate 0 is the deterministic operation-count panel on every cell. Replicates
 
 Primary observables per cell/arm/replicate are: unique targets and solver queries; F4 degree, Macaulay rows, peak columns and field operations; cone active rows, certified misses, fallbacks and false negatives; X/sign candidates, polynomial-zero and extra fibers; exact witnesses and independent rank; charged native work; and wall time. Report ratios as `incumbent/candidate` and `direct-scan/candidate`, with per-cell values and no pooled cherry-picking.
 
-Resource limits: serial Rust, one pinned exposed CPU where available, `RAYON_NUM_THREADS=1`, 2 seconds per cold F4 call, 200,000 columns, 20,000,000 nonzeros, and a 20-minute outer cap for each complete panel invocation. Every timeout/cap is retained and triggers exact recovery. Wall results are **L0 exploratory diagnostics**, not Tier 0/1 speedups. No paid backend, GPU, cloud compute, Sage, Python mathematical prototype, or external target is used.
+Resource limits: serial Rust, one pinned exposed CPU where available, `RAYON_NUM_THREADS=1`, 2 seconds per cold F4 call, 200,000 columns, 20,000,000 nonzeros, and a 20-minute outer cap for each complete panel invocation. Every timeout/cap is retained and triggers exact recovery. Wall results are **L0 exploratory diagnostics**, not Tier 0/1 speedups. No paid backend, GPU, cloud compute, Sage, Python mathematical prototype, or external target is used. `[pcc:unverified]`
 
 Stop after all frozen cells/replicates or the outer cap. A capped panel is partial and cannot support a complete-panel performance claim. Failed semantic parity, a false certified UNSAT, or a missed witness invalidates the affected arm until exact fallback repairs the final output; the original failure remains in the ledger.
 
