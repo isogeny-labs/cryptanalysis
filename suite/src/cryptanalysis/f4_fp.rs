@@ -43,6 +43,8 @@
 //! the descent systems of the coordinate thread can be timed at `m = 3`.
 
 use std::collections::{BTreeMap, HashSet};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering as AtomicOrdering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use rayon::prelude::*;
@@ -55,11 +57,72 @@ pub use super::groebner_f4::Ordering;
 /// non-zero coefficients, sorted with the leading term first.
 pub type Poly = Vec<(Vec<u32>, u64)>;
 
+/// Exact mathematical field-operation counts for one explicitly scoped computation.
+///
+/// Counting is intended for deterministic algorithmic diagnostics, not timing: the
+/// atomics and the serialization lock deliberately make a counted region unsuitable
+/// for a performance comparison. An inversion contributes one `field_inversions`
+/// marker and its exponentiation multiplications are counted independently.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FieldOpCounts {
+    pub field_adds: u64,
+    pub field_muls: u64,
+    pub field_inversions: u64,
+}
+
+static FIELD_OP_COUNTING: AtomicBool = AtomicBool::new(false);
+static FIELD_OP_LOCK: Mutex<()> = Mutex::new(());
+static FIELD_ADDS: AtomicU64 = AtomicU64::new(0);
+static FIELD_MULS: AtomicU64 = AtomicU64::new(0);
+static FIELD_INVERSIONS: AtomicU64 = AtomicU64::new(0);
+
+#[inline(always)]
+fn note_adds(n: u64) {
+    if FIELD_OP_COUNTING.load(AtomicOrdering::Relaxed) {
+        FIELD_ADDS.fetch_add(n, AtomicOrdering::Relaxed);
+    }
+}
+
+#[inline(always)]
+fn note_muls(n: u64) {
+    if FIELD_OP_COUNTING.load(AtomicOrdering::Relaxed) {
+        FIELD_MULS.fetch_add(n, AtomicOrdering::Relaxed);
+    }
+}
+
+#[inline(always)]
+fn note_mul_adds(n: u64) {
+    note_muls(n);
+    note_adds(n);
+}
+
+/// Run one computation with exact field-operation accounting.
+///
+/// Counted regions are serialized so their counters cannot be merged with another
+/// counted region. Callers must not launch unrelated F4 work in the same process
+/// while a region is active. The CLI experiment is deliberately single-threaded.
+pub fn with_field_op_counting<T>(f: impl FnOnce() -> T) -> (T, FieldOpCounts) {
+    let _guard = FIELD_OP_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    FIELD_ADDS.store(0, AtomicOrdering::Relaxed);
+    FIELD_MULS.store(0, AtomicOrdering::Relaxed);
+    FIELD_INVERSIONS.store(0, AtomicOrdering::Relaxed);
+    FIELD_OP_COUNTING.store(true, AtomicOrdering::Relaxed);
+    let value = f();
+    FIELD_OP_COUNTING.store(false, AtomicOrdering::Relaxed);
+    let counts = FieldOpCounts {
+        field_adds: FIELD_ADDS.load(AtomicOrdering::Relaxed),
+        field_muls: FIELD_MULS.load(AtomicOrdering::Relaxed),
+        field_inversions: FIELD_INVERSIONS.load(AtomicOrdering::Relaxed),
+    };
+    (value, counts)
+}
+
 // ── Field arithmetic ───────────────────────────────────────────────
 
 /// `(a + b) mod p` for residues `a, b < p`, without overflow for any `p < 2⁶⁴`.
 #[inline(always)]
-fn addmod(a: u64, b: u64, p: u64) -> u64 {
+pub fn addmod(a: u64, b: u64, p: u64) -> u64 {
+    note_adds(1);
     let (s, carry) = a.overflowing_add(b);
     if carry || s >= p {
         s.wrapping_sub(p)
@@ -68,12 +131,17 @@ fn addmod(a: u64, b: u64, p: u64) -> u64 {
     }
 }
 
-fn mulmod(a: u64, b: u64, p: u64) -> u64 {
+pub fn mulmod(a: u64, b: u64, p: u64) -> u64 {
+    note_muls(1);
     ((a as u128 * b as u128) % p as u128) as u64
 }
 
-fn invmod(a: u64, p: u64) -> u64 {
-    // p prime, a != 0
+pub fn invmod(a: u64, p: u64) -> u64 {
+    // p prime, a != 0. The final-square omission matches the historical
+    // split-graph ladder's Field::pow operation convention exactly.
+    if FIELD_OP_COUNTING.load(AtomicOrdering::Relaxed) {
+        FIELD_INVERSIONS.fetch_add(1, AtomicOrdering::Relaxed);
+    }
     let mut r = 1u64;
     let mut base = a % p;
     let mut e = p - 2;
@@ -81,8 +149,10 @@ fn invmod(a: u64, p: u64) -> u64 {
         if e & 1 == 1 {
             r = mulmod(r, base, p);
         }
-        base = mulmod(base, base, p);
         e >>= 1;
+        if e > 0 {
+            base = mulmod(base, base, p);
+        }
     }
     r
 }
@@ -323,6 +393,9 @@ pub struct F4Report {
     pub steps: usize,
     pub max_rows: usize,
     pub max_cols: usize,
+    /// `(pair degree, matrix columns)` for every processed F4 level.
+    /// The historical global `max_cols` remains the maximum of these values.
+    pub level_max_cols: Vec<(u32, usize)>,
     pub ms: f64,
     pub timed_out: bool,
     /// Pairs dropped because their lcm degree exceeded the bound: `> 0`
@@ -355,33 +428,44 @@ fn eliminate(row: &mut [u64], pivot: &[u64], col: usize, fp: Barrett) {
     }
     let p = fp.p;
     let neg = p - f;
+    note_adds(1);
     row[col] = 0;
     let row = &mut row[col + 1..];
     let pivot = &pivot[col + 1..];
     if !fp.wide {
+        let mut updates = 0u64;
         for (x, &y) in row.iter_mut().zip(pivot) {
             if y != 0 {
                 *x = fp.reduce(*x + neg * y);
+                updates += 1;
             }
         }
+        note_mul_adds(updates);
     } else if p < 1 << 63 && row.len() >= 8 {
         // Shoup reduction, as in the C dense row update. With a fixed
         // multiplier, the quotient estimate is at most one too small.
         // The unreduced product residue is below 2p, so it fits a u64.
         let reciprocal = (((neg as u128) << 64) / p as u128) as u64;
+        let mut updates = 0u64;
         for (x, &y) in row.iter_mut().zip(pivot) {
             if y != 0 {
                 let q = ((y as u128 * reciprocal as u128) >> 64) as u64;
                 let r = y.wrapping_mul(neg).wrapping_sub(q.wrapping_mul(p));
                 *x = addmod(*x, if r >= p { r - p } else { r }, p);
+                updates += 1;
             }
         }
+        // addmod above accounts for the addition.
+        note_muls(updates);
     } else {
+        let mut updates = 0u64;
         for (x, &y) in row.iter_mut().zip(pivot) {
             if y != 0 {
                 *x = fp.muladd_wide(*x, neg, y);
+                updates += 1;
             }
         }
+        note_mul_adds(updates);
     }
 }
 
@@ -409,6 +493,7 @@ fn rref(rows: &mut Vec<Vec<u64>>, fp: Barrett, deadline: Option<Instant>) -> Opt
         if row[c] != 1 {
             let inv = invmod(row[c], p);
             row[c] = 1;
+            let mut scalings = 0u64;
             for x in &mut row[c + 1..] {
                 if *x != 0 {
                     *x = if fp.wide {
@@ -416,8 +501,10 @@ fn rref(rows: &mut Vec<Vec<u64>>, fp: Barrett, deadline: Option<Instant>) -> Opt
                     } else {
                         fp.reduce(*x * inv)
                     };
+                    scalings += 1;
                 }
             }
+            note_muls(scalings);
         }
         let (head, tail) = rows.split_at_mut(pr + 1);
         let prow = &head[pr];
@@ -469,6 +556,7 @@ pub fn f4(input: &[Poly], n_vars: usize, p: u64, opts: &F4Options) -> F4Report {
     let mut alive: Vec<bool> = Vec::new();
     let mut pairs: Vec<Pair> = Vec::new();
     let mut pairs_above_bound = 0usize;
+    let mut level_max_cols = Vec::new();
     // `learned` is (solving_degree_max, max_cols_to_solution, steps_to_solution).
     let report = |basis: &[Poly],
                   alive: &[bool],
@@ -480,7 +568,8 @@ pub fn f4(input: &[Poly], n_vars: usize, p: u64, opts: &F4Options) -> F4Report {
                   mc,
                   to,
                   pab,
-                  learned: (u32, usize, usize)| {
+                  learned: (u32, usize, usize),
+                  levels: &[(u32, usize)]| {
         let b: Vec<Poly> = if inconsistent {
             vec![vec![(vec![0; n_vars], 1)]]
         } else {
@@ -502,6 +591,7 @@ pub fn f4(input: &[Poly], n_vars: usize, p: u64, opts: &F4Options) -> F4Report {
             steps,
             max_rows: mr,
             max_cols: mc,
+            level_max_cols: levels.to_vec(),
             ms: t0.elapsed().as_secs_f64() * 1e3,
             timed_out: to,
             pairs_above_bound: pab,
@@ -560,7 +650,7 @@ pub fn f4(input: &[Poly], n_vars: usize, p: u64, opts: &F4Options) -> F4Report {
             continue;
         }
         if total_degree(&f[0].0) == 0 {
-            return report(&basis, &alive, true, 0, 0, 0, 0, 0, false, 0, (0, 0, 0));
+            return report(&basis, &alive, true, 0, 0, 0, 0, 0, false, 0, (0, 0, 0), &level_max_cols);
         }
         add(
             f,
@@ -599,6 +689,7 @@ pub fn f4(input: &[Poly], n_vars: usize, p: u64, opts: &F4Options) -> F4Report {
                     true,
                     pairs_above_bound,
                     learned,
+                    &level_max_cols,
                 );
             }
         }
@@ -700,6 +791,7 @@ pub fn f4(input: &[Poly], n_vars: usize, p: u64, opts: &F4Options) -> F4Report {
         }
         max_rows = max_rows.max(sparse.len());
         max_cols = max_cols.max(n_cols);
+        level_max_cols.push((d, n_cols));
         steps += 1;
         // The reducer rows of symbolic preprocessing have distinct leading
         // columns, none of them an lcm: they are already an echelon form.
@@ -731,17 +823,24 @@ pub fn f4(input: &[Poly], n_vars: usize, p: u64, opts: &F4Options) -> F4Report {
                 }
                 acc[c] = 0;
                 let neg = p - f;
+                note_adds(1);
                 if fp.wide {
+                    let mut updates = 0u64;
                     for &(cc, v) in &reducers[reducer_at[c] as usize][1..] {
                         let x = &mut acc[cc as usize];
                         *x = fp.muladd_wide(*x, neg, v);
+                        updates += 1;
                     }
+                    note_mul_adds(updates);
                     continue;
                 }
+                let mut updates = 0u64;
                 for &(cc, v) in &reducers[reducer_at[c] as usize][1..] {
                     let x = &mut acc[cc as usize];
                     *x = fp.reduce(*x + neg * v);
+                    updates += 1;
                 }
+                note_mul_adds(updates);
             }
             let row: Vec<u64> = free_cols.iter().map(|&c| acc[c]).collect();
             Some(row)
@@ -777,6 +876,7 @@ pub fn f4(input: &[Poly], n_vars: usize, p: u64, opts: &F4Options) -> F4Report {
                 true,
                 pairs_above_bound,
                 learned,
+                &level_max_cols,
             );
         };
         // new polynomials: rows whose pivot column is not an input leading monomial
@@ -804,6 +904,7 @@ pub fn f4(input: &[Poly], n_vars: usize, p: u64, opts: &F4Options) -> F4Report {
                     false,
                     pairs_above_bound,
                     (learned.0.max(d), max_cols, steps),
+                    &level_max_cols,
                 );
             }
             new_polys.push(poly);
@@ -855,6 +956,7 @@ pub fn f4(input: &[Poly], n_vars: usize, p: u64, opts: &F4Options) -> F4Report {
         steps,
         max_rows,
         max_cols,
+        level_max_cols,
         ms: t0.elapsed().as_secs_f64() * 1e3,
         timed_out: false,
         pairs_above_bound,
@@ -918,6 +1020,7 @@ fn reduce_skipping(f: &Poly, basis: &[Poly], skip: usize, p: u64, ord: Ordering)
             // `g` is monic: `mono − c·m·g` cancels the leading term (already
             // removed from `work`) and adds the shifted tail
             let neg = p - c;
+            note_adds(1);
             for (e, gc) in &g[1..] {
                 let em: Vec<u32> = e
                     .iter()
@@ -1034,15 +1137,17 @@ fn roots_univariate(coeffs: &[(u32, u64)], p: u64) -> Vec<u64> {
         .collect()
 }
 
-fn powmod(mut a: u64, mut e: u64, p: u64) -> u64 {
+pub fn powmod(mut a: u64, mut e: u64, p: u64) -> u64 {
     let mut r = 1u64;
     a %= p;
     while e > 0 {
         if e & 1 == 1 {
             r = mulmod(r, a, p);
         }
-        a = mulmod(a, a, p);
         e >>= 1;
+        if e > 0 {
+            a = mulmod(a, a, p);
+        }
     }
     r
 }
@@ -1340,6 +1445,8 @@ mod tests {
         assert_eq!(r.solving_degree_max, 8);
         assert!(r.max_cols_to_solution <= r.max_cols);
         assert!(r.steps_to_solution <= r.steps);
+        assert_eq!(r.max_cols, r.level_max_cols.iter().map(|(_, cols)| *cols).max().unwrap_or(0));
+        assert!(r.level_max_cols.iter().all(|(degree, _)| *degree > 0));
     }
 
     #[test]

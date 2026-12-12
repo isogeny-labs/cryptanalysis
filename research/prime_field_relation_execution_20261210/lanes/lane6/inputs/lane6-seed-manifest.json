@@ -1,0 +1,52 @@
+{
+  "schema": "isogeny-labs/experiment-seeds/v1",
+  "study_id": "cryptanalysis-prime-field-relation-lane-6-20261210",
+  "protocol": "research/prime_field_relation_execution_20261210/lanes/lane6/PROTOCOL.md",
+  "protocol_version": "v1",
+  "status": "frozen-before-outcomes",
+  "parent_manifest": {
+    "path": "crypto:research/prime_field_new_leads_execution_20261210/seed-manifest.json",
+    "sha256": "0fc23f222e0c9fe2aa2ebb9b0f711eef9e596cf531b1fd8816d6d496ff98bf01",
+    "master_seed": "05f5cb1c267f5c7280e6d05a496b1ca0473e5b135e870a573fa0f737fb25600f",
+    "derivation": "SHA-256(domain || 0x00 || master32 || lane u8 || split u8 || replicate u16 || case u32 || stream u16), fixed-width big-endian identifiers; derived u64 is the first eight digest bytes interpreted big-endian"
+  },
+  "new_randomness": "none; the parent streams are reused exactly",
+  "selected_seed_file": {
+    "path": "research/prime_field_relation_execution_20261210/lanes/lane6/inputs/selected-seeds.json",
+    "sha256": "53e751fee5c610793579dd5c5d5291a09efbb5618ab737909785a8712ab74c25",
+    "source_path": "crypto:research/prime_field_new_leads_execution_20261210/derived-seeds.jsonl",
+    "source_sha256": "f9626d936b73b851cae98121f0f33b04594498dd75324df6a1826b1cdc5020b5",
+    "filter": "lane == 5 and stream in {2,3,4}; all loader fields and values preserved; compact JSON array encoding used because artifact-store credentials are unavailable",
+    "rows": 771
+  },
+  "logical_streams": {
+    "lane": 5,
+    "target": 2,
+    "uniform": 3,
+    "randomized_section": 4,
+    "pairing": "all arms share each target; uniform and randomized section seeds are independent; A/A intentionally reuses the uniform seed"
+  },
+  "cohorts": {
+    "development": {"replicates": [1, 2, 3], "cases_per_replicate": 64, "total_cases": 192},
+    "holdout": {"replicates": [101, 102], "cases_per_replicate": 32, "total_cases": 64},
+    "replay": {"replicates": [201], "cases_per_replicate": 1, "total_cases": 1}
+  },
+  "implementation_prng": {
+    "name": "SplitMix64",
+    "library": "lane-local Rust implementation copied from crypto:examples/prime_lead_section.rs; no external PRNG library",
+    "seed_width_bits": 64,
+    "state_initialization": "state = frozen seed_u64",
+    "output_rule": "state += 0x9e3779b97f4a7c15 modulo 2^64; z=state; z=(z xor (z>>30))*0xbf58476d1ce4e5b9; z=(z xor (z>>27))*0x94d049bb133111eb; output=z xor (z>>31)",
+    "arm_mapping": "u = first output mod p; v = second output mod p; w = -(x_R^2 + u*x_R + v*y_R) mod p",
+    "target_mapping": "scalar = 1 + target_seed mod (r-1); target = [scalar]G; scalar remains evaluator-side fixture material"
+  },
+  "duplicate_policy": "Intentional A/A reuse is declared. Any duplicate seed across distinct logical stream identities is an error. Repeated full-panel replay is a repeatability check, not an independent replicate.",
+  "sidecar_custody": "The selected-section functions receive only public curve data and target coordinates. Known target scalars are used only to construct public fixtures and are not supplied to selection, recovery, or rank code.",
+  "dependency_pins": {
+    "crypto_checkout": "157d2bce8d61b18648c6dcf04930090ede4d3d28",
+    "selected_section_source_commit": "630c0f9fe5c4ffea917469a52d0608c7a3aac529",
+    "prime_radical_root_rs_sha256": "a77f6b155dc44f9558c7ff995b062d8b13f2c1e386cf6bb42c51cc4d47f190e0",
+    "residual_walk_rs_sha256": "4e54e030cebfc873f9288e25c83153841724d1cc0d8c79417288aa9e74f507c9"
+  },
+  "resume": "Persist logical split/replicate/case/stream IDs, source and output hashes, deterministic counters, and exact commands. Scheduling and worker identity do not affect inputs."
+}

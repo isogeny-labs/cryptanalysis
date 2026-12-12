@@ -1,0 +1,34 @@
+{
+  "schema": "isogeny-labs/experiment-seeds/v1",
+  "study_id": "LANE9A-XEDNI-RANK3-20261210",
+  "master_seed": "0x4c414e4539414445",
+  "seed_width_bits": 64,
+  "seed_encoding": "fixed public hexadecimal label; child seeds are 32-byte SHA-256 digests in hexadecimal",
+  "randomized": true,
+  "prng": {
+    "algorithm": "ChaCha8Rng",
+    "library": "rand_chacha",
+    "version": "0.3.1",
+    "rand_version": "0.8.5",
+    "sha2_version": "0.10.9",
+    "initialization": "ChaCha8Rng::from_seed(child_sha256_bytes); SliceRandom::shuffle then Rng::gen_range for two distinct origin positions"
+  },
+  "child_stream_derivation": "SHA256(UTF8(\"0x4c414e4539414445|LANE9A-XEDNI-RANK3-20261210|natural-subset-v1|\" + base_id + \"|\" + lift_index)); streams are keyed only by base and lift so global point indices are paired across primes",
+  "streams": [
+    {"base_id": "dev14", "lift_index": 0, "child_seed": "b4f35ee8b59fa9675b2627d39cf2dc9483b896a964e5b2417fdfda5db68f9ca8", "sharing": "paired across development primes"},
+    {"base_id": "dev14", "lift_index": 1, "child_seed": "8d08dc269436f21046f2a19b7a1b10bb7073aed0b96cddc6789138c333a6a4ef", "sharing": "paired across development primes"},
+    {"base_id": "heldout10", "lift_index": 0, "child_seed": "9a83def6065515f4b682c88901c29017feae2c9caebf37f30184dae9aca52d93", "sharing": "paired across held-out primes; untouched base"},
+    {"base_id": "heldout10", "lift_index": 1, "child_seed": "23ee061d80bfb511460847df1b8da9d040ff8325204bb334c51b99d9aaeaec3b", "sharing": "paired across held-out primes; untouched base"},
+    {"base_id": "heldout12", "lift_index": 0, "child_seed": "26616f083029e00604c551576cff2632df6d94a232d65fa17bd21b90e76f8fdb", "sharing": "paired across held-out primes; untouched base"},
+    {"base_id": "heldout12", "lift_index": 1, "child_seed": "544871448ad817d5e8ff39df49b695919cefdbaf03adc0fd7a23fbe306e62fde", "sharing": "paired across held-out primes; untouched base"}
+  ],
+  "panel": [
+    {"phase": "development", "prime_range": [1000, 1999], "valid_primes": 2, "bases": ["dev14"], "lifts_per_cell": 2},
+    {"phase": "held_out", "prime_range": [2000, 5000], "valid_primes": 2, "bases": ["heldout10", "heldout12"], "lifts_per_cell": 2}
+  ],
+  "materialization": "All six cells and all twelve sampled lifts are generated before any relation extraction. Development cells run before held-out cells. No reroll or post-outcome replacement is allowed.",
+  "replay": "One complete second execution intentionally reuses every stream for byte-identical repeatability; it is not an independent replicate.",
+  "target_custody": "The coordinate-only replay target is reduced global point 1. Public toy scalar logs are computed after relation extraction only as certificates; no secret or challenge scalar exists.",
+  "input_path": "research/prime_field_relation_execution_20261210/lanes/lane9a/input.json",
+  "protocol_path": "research/prime_field_relation_execution_20261210/lanes/lane9a/PROTOCOL.md"
+}

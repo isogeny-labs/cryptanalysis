@@ -412,3 +412,56 @@ fn run_with_gray_code_fes_solver() {
     ]);
     assert_eq!(v["verified"], true, "FES-solved analogue did not verify");
 }
+
+#[test]
+fn split_graph_cli_exposes_frozen_input_contract() {
+    let help = icx().args(["split-graph", "--help"]).output().unwrap();
+    assert!(help.status.success());
+    let text = String::from_utf8_lossy(&help.stdout);
+    for flag in ["--run-root", "--protocol", "--seed-manifest", "--output"] {
+        assert!(text.contains(flag), "split-graph help lacks {flag}");
+    }
+    let missing = icx().arg("split-graph").output().unwrap();
+    assert!(!missing.status.success());
+}
+
+#[test]
+fn split_graph_fresh_and_verify_cli_expose_frozen_contracts() {
+    let fresh = icx()
+        .args(["split-graph-fresh", "--help"])
+        .output()
+        .unwrap();
+    assert!(fresh.status.success());
+    let fresh_text = String::from_utf8_lossy(&fresh.stdout);
+    for flag in ["--protocol", "--seed-manifest", "--output"] {
+        assert!(
+            fresh_text.contains(flag),
+            "split-graph-fresh help lacks {flag}"
+        );
+    }
+    assert!(!icx()
+        .arg("split-graph-fresh")
+        .output()
+        .unwrap()
+        .status
+        .success());
+
+    let verify = icx()
+        .args(["split-graph-verify", "--help"])
+        .output()
+        .unwrap();
+    assert!(verify.status.success());
+    let verify_text = String::from_utf8_lossy(&verify.stdout);
+    for flag in ["--replay-protocol", "--output"] {
+        assert!(
+            verify_text.contains(flag),
+            "split-graph-verify help lacks {flag}"
+        );
+    }
+    assert!(!icx()
+        .arg("split-graph-verify")
+        .output()
+        .unwrap()
+        .status
+        .success());
+}

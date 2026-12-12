@@ -1,0 +1,90 @@
+{
+  "schema": "lane4.six_term.inputs.v1",
+  "study_id": "prime-field-relation-lane-4-six-term-20261211",
+  "parent_commit": "4243f4d4080ea2eba3ee2d27eeb45791501ba3df",
+  "public_toy_only": true,
+  "candidate": {
+    "name": "circuit_blocked",
+    "d2": "ordered signed pairs (i,j,s_j,P_i+s_j P_j), i<j; one sign in all-positive mode and two in signed mode",
+    "g": "ordered base columns; branch k>j evaluates P_i+s_j P_j+s_k P_k, emitting each distinct-index triple once",
+    "w": "residual affine x-coordinate, with an explicit infinity key",
+    "block_count_rule": "ceil(sqrt(B))",
+    "block_size_rule": "ceil(N/c), N=C(B,3) all-positive or 4*C(B,3) signed",
+    "outer_signs": "1 all-positive; 2 signed",
+    "forbidden_objects": ["dense D3/triple eliminant coefficients", "K_(k,l,w)(U,V) pair-pair grid", "small-x filter"],
+    "all_positive_probe_bound": "c*C(B,3) < B*C(B,3)",
+    "signed_unscaled_probe_bound": "8*c*C(B,3) < B*C(B,3); expected false on B8/B9 and retained as a failure"
+  },
+  "fresh_exhaustive_a": {
+    "p": 101,
+    "n": 109,
+    "a": 98,
+    "b": 6,
+    "g": [1, 2],
+    "base_size": 9,
+    "base_rule": "FactorBase::build: increasing canonical x, canonical smaller y, nonzero y",
+    "residual_rule": "every [delta]G for delta=1..108; delta is evaluator-only fixture construction",
+    "sign_mode": "signed_distinct_six"
+  },
+  "fresh_exhaustive_b": {
+    "generator": "cryptanalysis_suite::cryptanalysis::residual_walk::generate_instance",
+    "bits": 12,
+    "curve_seed": "0x4c06000000000011",
+    "base_size": 8,
+    "base_rule": "FactorBase::build",
+    "residual_rule": "every [delta]G for delta=1..n-1; delta is evaluator-only fixture construction",
+    "sign_mode": "signed_distinct_six",
+    "target_scalar_custody": "Instance.d remains evaluator-only and is not passed to either locator"
+  },
+  "affine_rank": {
+    "p": 101,
+    "n": 109,
+    "a": 98,
+    "b": 6,
+    "g": [1, 2],
+    "q_scalar_for_fixture_only": 17,
+    "base_size": 35,
+    "base_rule": "FactorBase::build",
+    "sign_mode": "all_positive_distinct_six",
+    "residuals_in_order": [
+      {"residual_log_for_fixture_only": 3, "alpha": 95, "beta": 1},
+      {"residual_log_for_fixture_only": 21, "alpha": 96, "beta": 2},
+      {"residual_log_for_fixture_only": 56, "alpha": 5, "beta": 3}
+    ],
+    "prefixes": [1, 2, 3]
+  },
+  "natural_panel": {
+    "generator": "cryptanalysis_suite::cryptanalysis::residual_walk::generate_instance",
+    "bits": 12,
+    "curve_seeds": [
+      "0x4c06000000000001",
+      "0x4c06000000000002",
+      "0x4c06000000000003"
+    ],
+    "base_sizes": [12, 20, 28],
+    "residuals_per_cell": 8,
+    "sign_mode": "all_positive_distinct_six",
+    "target_scalar_custody": "Instance.d remains in evaluator/main scope; natural headers omit it and no locator or analyzer receives it"
+  },
+  "special_collision_panel": {
+    "p": 101,
+    "n": 109,
+    "a": 98,
+    "b": 6,
+    "g": [1, 2],
+    "q_scalar_for_fixture_only": 17,
+    "base_size": 12,
+    "residual_count": 24,
+    "stream_id": "six-term-collision-p101-b12-r24",
+    "sign_mode": "all_positive_distinct_six",
+    "reroll": false
+  },
+  "arms": ["generic_full", "circuit_blocked"],
+  "resource_policy": {
+    "threads": 1,
+    "paid_cloud": false,
+    "wall_time_claim": false,
+    "benchmark_record": false,
+    "timeout_seconds_per_command": 300
+  }
+}

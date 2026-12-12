@@ -1,0 +1,61 @@
+{
+  "schema": "isogeny-labs/experiment-seeds/v1",
+  "study_id": "prime-field-relation-lane-4-20261210",
+  "master_seed_hex": "000000000000000000000000000000000000000000000000202612100004",
+  "master_seed_bytes": 32,
+  "byte_order": "big-endian display; only the final six bytes are nonzero and the final eight bytes are interpreted as u64 0x0000202612100004 for stream derivation",
+  "prngs": {
+    "curve_and_target": {
+      "library": "rand 0.8.8 / rand_chacha 0.3.1 / rand_core 0.6.4 (suite Cargo.lock)",
+      "algorithm": "StdRng (ChaCha12), StdRng::seed_from_u64",
+      "initialization": "existing generate_instance(bits, curve_seed) uses StdRng::seed_from_u64(curve_seed XOR 0x5EED_C0DE), then its frozen curve/target loop",
+      "seed_width_bits": 64
+    },
+    "residuals": {
+      "algorithm": "SplitMix64, source included in prime_coordinate_locator_lane4.rs",
+      "seed_width_bits": 64,
+      "initialization": "state=derived_seed; each next() first adds 0x9E3779B97F4A7C15 modulo 2^64, then applies the SplitMix64 finalizer",
+      "alpha": "1 + next() mod (n-1)",
+      "beta": "1 + next() mod (n-1)",
+      "draw_order": "alpha then beta for residual index 0..K-1"
+    }
+  },
+  "child_stream_derivation": {
+    "function": "derived_seed = SplitMix64_next(state = master_low64 XOR domain_tag XOR curve_seed XOR ((base_size as u64) << 32) XOR residual_count), where SplitMix64_next first adds the gamma constant as defined below",
+    "master_low64": "0x0000202612100004",
+    "domain_tags": {
+      "natural_residual": "0x4c04000100000000",
+      "special_collision": "0x4c04000200000000"
+    },
+    "natural_curve_seed_for_collision_panel": "0x0000000000000065 (decimal 101, domain separation only; no curve generation)",
+    "pairing": "one materialized residual sequence per curve/base/cell is shared verbatim by all three arms; arm labels never enter workload seeds",
+    "scheduling": "serial fixed order curve seed, base size, residual index, then generic_full/cascade_full/cascade_smallx; scheduling cannot change inputs",
+    "duplicate_policy": "duplicate residual coordinates are retained and are the intended unselected special-collision observation; duplicate seeds or stream IDs are rejected"
+  },
+  "explicit_streams": [
+    {"stream_id": "natural-c1-b12-r8", "curve_seed": "0x4c04000000000001", "base_size": 12, "residual_count": 8, "domain": "natural_residual"},
+    {"stream_id": "natural-c1-b20-r8", "curve_seed": "0x4c04000000000001", "base_size": 20, "residual_count": 8, "domain": "natural_residual"},
+    {"stream_id": "natural-c1-b28-r8", "curve_seed": "0x4c04000000000001", "base_size": 28, "residual_count": 8, "domain": "natural_residual"},
+    {"stream_id": "natural-c2-b12-r8", "curve_seed": "0x4c04000000000002", "base_size": 12, "residual_count": 8, "domain": "natural_residual"},
+    {"stream_id": "natural-c2-b20-r8", "curve_seed": "0x4c04000000000002", "base_size": 20, "residual_count": 8, "domain": "natural_residual"},
+    {"stream_id": "natural-c2-b28-r8", "curve_seed": "0x4c04000000000002", "base_size": 28, "residual_count": 8, "domain": "natural_residual"},
+    {"stream_id": "natural-c3-b12-r8", "curve_seed": "0x4c04000000000003", "base_size": 12, "residual_count": 8, "domain": "natural_residual"},
+    {"stream_id": "natural-c3-b20-r8", "curve_seed": "0x4c04000000000003", "base_size": 20, "residual_count": 8, "domain": "natural_residual"},
+    {"stream_id": "natural-c3-b28-r8", "curve_seed": "0x4c04000000000003", "base_size": 28, "residual_count": 8, "domain": "natural_residual"},
+    {"stream_id": "collision-p101-b12-r24", "curve_seed": "0x0000000000000065", "base_size": 12, "residual_count": 24, "domain": "special_collision"}
+  ],
+  "deterministic_controls": {
+    "exhaustive": "no PRNG; all 108 residuals",
+    "affine_rank": "no PRNG; fixed public F_101 fixture and three fixed residual representations"
+  },
+  "replicates": {
+    "independent_curve_seeds": 3,
+    "repeatability": "one deterministic replay of the complete panel is a plumbing check, not an independent replicate",
+    "performance_claim": false
+  },
+  "state_and_replay": {
+    "state_persistence": "all streams are regenerated from this manifest; no hidden mutable PRNG state",
+    "input_hash_rule": "raw run header records SHA-256 of PROTOCOL.md, INPUTS.json and this manifest",
+    "comparison_rule": "semantic witness-set equality after sorting exact six indices and six signs; timing is not compared"
+  }
+}

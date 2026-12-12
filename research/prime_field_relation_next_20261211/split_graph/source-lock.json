@@ -1,0 +1,102 @@
+{
+  "schema": "lane1.degree-preserving-execution-source-lock/v1",
+  "source_revision": "4243f4d4080ea2eba3ee2d27eeb45791501ba3df",
+  "worktree": "/home/adamburan/work/wt-prime-field-split-graph-sharing-20261211",
+  "branch": "research/prime-field-split-graph-sharing-20261211",
+  "binary": {
+    "build_command": "cargo build --release --bin ca-icx",
+    "build_working_directory": "suite",
+    "path": "suite/target/release/ca-icx",
+    "sha256": "293d3ceecfeacd22140d6ad5d1c8f81e9c19ecf7df6f7d1bd273be90c72526a3"
+  },
+  "toolchain": {
+    "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+  },
+  "checks": [
+    {
+      "command": "cargo test --release --lib cryptanalysis::prime_split_graph::tests -- --test-threads=1",
+      "status": "passed",
+      "tests": 12,
+      "controls": "exact common-basis completion versus original roots/relations, changed-g1 rejection, positive secant-cache reuse, prior product union, triangular/FGLM extraction, group mutation and rank recovery"
+    },
+    {
+      "command": "cargo test --release --lib cryptanalysis::f4_fp::tests -- --test-threads=1",
+      "status": "passed",
+      "tests": 14
+    },
+    {
+      "command": "cargo test --release --test icx split_graph_cli_exposes_frozen_input_contract -- --test-threads=1",
+      "status": "passed",
+      "tests": 1
+    },
+    {
+      "command": "cargo clippy --release --lib --bin ca-icx --test icx -- -D warnings -A clippy::precedence -A clippy::large_enum_variant -A clippy::manual_memcpy -A clippy::manual_is_multiple_of -A clippy::manual_div_ceil -A clippy::wrong_self_convention -A clippy::unnecessary_sort_by -A clippy::manual_checked_ops -A clippy::collapsible_match -A clippy::unnecessary_map_or -A clippy::unnecessary_cast -A clippy::doc_lazy_continuation -A clippy::let_and_return -A clippy::collapsible_if -A clippy::needless_bool",
+      "status": "passed_with_only_preexisting_lint_categories_allowed"
+    },
+    {
+      "command": "cargo clippy --release --lib --bin ca-icx --test icx -- -D warnings",
+      "status": "failed_preexisting_errors",
+      "preexisting_errors": 33,
+      "lane_errors": 0,
+      "note": "The 33 errors are in unrelated pre-existing files and match the prior lane's categories; no unrelated source was changed. This is not represented as a full strict-clippy pass."
+    },
+    {
+      "command": "python3 -m py_compile research/prime_field_relation_next_20261211/split_graph/shard_results.py research/prime_field_relation_next_20261211/split_graph/render_report.py research/prime_field_relation_next_20261211/split_graph/render_visual.py research/prime_field_relation_next_20261211/split_graph/validate_evidence.py",
+      "status": "passed_storage_and_presentation_only"
+    },
+    {
+      "command": "python3 research/prime_field_relation_next_20261211/split_graph/validate_evidence.py /tmp/opencode/prime-field-split-graph-sharing-20261211/results-r1.json research/prime_field_relation_next_20261211/split_graph/results-r1-summary.json research/prime_field_relation_next_20261211/split_graph/VALIDATION.json",
+      "status": "passed_exact_reconstruction_and_digest_checks",
+      "shards": 66
+    },
+    {
+      "command": "python3 tools/pcc/pcc.py lint-prose research/prime_field_relation_next_20261211/split_graph/REPORT.md research_notes/prime_field_relation_next_20261211/split_graph.md",
+      "status": "passed",
+      "note": "The frozen PREDICTIONS.md was not edited after outcomes to add lint tags; its two improvement-word findings remain disclosed by the tool run rather than changing its pinned hash."
+    },
+    {
+      "command": "pypdf text extraction and xml.etree SVG parse",
+      "status": "passed",
+      "pdf_pages": 6,
+      "note": "Required report text and all candidate totals were found. Raster visual inspection was unavailable because pdftoppm, pypdfium2 and rlPyCairo are not installed; SVG XML and PDF text were checked instead."
+    }
+  ],
+  "preserved_development_failures": [
+    "Initial test build failed on two Option<f64> to serde_json::Value conversions; both were serialized explicitly before the rerun.",
+    "The first common-basis unit fixture treated an intentionally inconsistent original branch as a panic; the control was corrected to require an empty historical root set for UNSAT, not to weaken root equality.",
+    "The first scoped clippy pass found needless_option_as_deref in the new cache dispatch; it was fixed and the scoped pass then succeeded.",
+    "The first evidence validator compared shard-ordered targets directly with raw geometry order and failed; restoring the frozen target/replay order made exact reconstruction pass without changing any result bytes."
+  ],
+  "execution_qualification": "L0 non-isolated CPU exact operation-count diagnostic; no wall-time claim; GPU devices []",
+  "input_archive_sha256": "dce970f8e8808f35e19ba8a13082d0ed0486dd34b8018e48868bbc763cfa27b2",
+  "source_files": {
+    "research/prime_field_relation_next_20261211/split_graph/PROTOCOL.json": "b6b93fcaa7d41c4b2900ed8ac380b9531b5fc3da7904dc7aeb87f8c2a25fc88a",
+    "research/prime_field_relation_next_20261211/split_graph/PREDICTIONS.md": "0503fd30c71f0162ee50853d90a78b77184d32ec0d45eb998605d3a78c4abe22",
+    "research/prime_field_relation_next_20261211/split_graph/SEEDS.json": "653215fc6e64322efa71520ee23c8a561207abecf0b31c9c7e2839792740ede1",
+    "research/prime_field_relation_next_20261211/split_graph/inputs.json": "5c6b83767bc68fa7c41638f51b8dfb5d2a3b0e2a30bedf4d6c99c9335ac7c0dd",
+    "research/prime_field_relation_next_20261211/split_graph/hardware.json": "76f78e2b9d5b842645d23fced4131b893892003b6a899799f424f26412b8ff9d",
+    "research/prime_field_relation_next_20261211/split_graph/shard_results.py": "88dc1b000d515c32fdf6d90d1894986100cb7c89780940fe2d925e05404bc17f",
+    "research/prime_field_relation_next_20261211/split_graph/render_report.py": "6a80ae5caa8f9f17d36c3e9152f842f130a1d95ec2c270992b46208484c42f32",
+    "research/prime_field_relation_next_20261211/split_graph/render_visual.py": "56dd5bc26cb8d07b0a8236eeec0c136712acb37e609a7b154670b23f8a3d22d2",
+    "research/prime_field_relation_next_20261211/split_graph/validate_evidence.py": "552f56f0395a2f37d97db448dc347248f2977154c776e26d4d120602c0cd4883",
+    "suite/src/cli/tools/icx.rs": "ae39b7a23bbb80edf4c5454b406539f8c973dffbea330d29ccad29d67c8a2417",
+    "suite/src/cryptanalysis/f4_fp.rs": "b1f398861d449520ca1bc1962fab17ac2f6fb1a3b1fe6bd3536be1c12b1a8b52",
+    "suite/src/cryptanalysis/prime_split_graph.rs": "a4ea936366a70317db45bdddc4aaaf695aa8dc44f7db0ddf60c125395223ff28",
+    "suite/tests/icx.rs": "b8734bf5b5943ed3fbf97b996e96bc60b82a93891af019469e8d05ab37634c8c"
+  },
+  "artifacts": {
+    "research/prime_field_relation_next_20261211/split_graph/REPORT.md": "242751b93c42478b912b28b8467d6a8710cc2fb1614a82481cd3b2a10b839b2b",
+    "research/prime_field_relation_next_20261211/split_graph/REPORT.pdf": "1cb5fa76c66f2418cb10f1ec3178f5c6b5b7022705501f2d688588832804ebf8",
+    "research/prime_field_relation_next_20261211/split_graph/split_graph.svg": "1b8805acb779b5916af52ae854abb5870ba51e22769dd80b337143bcde35f3c7",
+    "research/prime_field_relation_next_20261211/split_graph/VALIDATION.json": "527d3f1c71d5eaeda221370912aae376744ab3e152c17e8657f39b15061b5e50",
+    "benchmarks/records/20261212T0234Z-prime-split-graph-degree-preserving-r1.json": "3d62fa5766e3c866a59d3ec47c6201d7e539656251e28172750e9329733fe72f"
+  },
+  "conductor": {
+    "task": "T-173",
+    "conflict_check": "allow for the successor source, notes, report, benchmark-record and progress scopes",
+    "attachment": "coord_start_work(attach_to=T-173) returned internal errors; no active lease is claimed",
+    "docs_active_edited": false,
+    "research_branch_pushed": false
+  }
+}

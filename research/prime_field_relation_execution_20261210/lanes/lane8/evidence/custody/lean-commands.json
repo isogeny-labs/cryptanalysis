@@ -1,0 +1,62 @@
+{
+  "schema": "prime-field-relation-search.lane8.lean-command-custody/v1",
+  "fast_ecdlp": {
+    "commit": "d1deb5abe008e981206ed58cbd83012b6afc3740",
+    "checkout": "/tmp/opencode/lane8-fast-ecdlp",
+    "F1_cache": {
+      "command": "cd /tmp/opencode/lane8-fast-ecdlp/lean && lake exe cache get",
+      "exit": 0,
+      "log": "evidence/raw/F1-v1-cache-get.txt"
+    },
+    "F1_initial_build": {
+      "command": "cd /tmp/opencode/lane8-fast-ecdlp/lean && nice -n 19 lake build",
+      "exit": 143,
+      "reason": "terminated only for mandatory artifact-root correction",
+      "log": "evidence/raw/F1-v1-lake-build.txt.xz"
+    },
+    "F1B": {
+      "commands": [
+        "cd /tmp/opencode/lane8-fast-ecdlp/lean && nice -n 19 lake build",
+        "cd /tmp/opencode/lane8-fast-ecdlp/lean && lake env lean Verify.lean",
+        "cd /tmp/opencode/lane8-fast-ecdlp/lean && lake env lean Solution.lean"
+      ],
+      "status": "passed",
+      "build_jobs": 9599,
+      "verify_axiom_lines": 42,
+      "axioms": ["propext", "Classical.choice", "Quot.sound"],
+      "logs": ["evidence/raw/F1B-v1-lake-build.txt.xz", "evidence/raw/F1B-v1-Verify.txt", "evidence/raw/F1B-v1-Solution.txt"]
+    },
+    "F1V2": {
+      "commands": [
+        "cd /tmp/opencode/lane8-fast-ecdlp/v2/lean && nice -n 19 lake build",
+        "cd /tmp/opencode/lane8-fast-ecdlp/v2/lean && lake env lean Verify.lean"
+      ],
+      "status": "passed",
+      "build_jobs": 9645,
+      "verify_axiom_lines": 18,
+      "axioms": ["propext", "Classical.choice", "Quot.sound"],
+      "logs": ["evidence/raw/F1V2-v2-lake-build.txt.xz", "evidence/raw/F1V2-v2-Verify.txt"]
+    }
+  },
+  "bochum": {
+    "commit": "de03d4b7e49c94086d2132d87af71a3fbb7b528d",
+    "checkout": "/tmp/opencode/lane8-subexponential-ecdl",
+    "F2": {
+      "commands": [
+        "cd /tmp/opencode/lane8-subexponential-ecdl/lean && lake exe cache get",
+        "cd /tmp/opencode/lane8-subexponential-ecdl/lean && nice -n 19 lake build"
+      ],
+      "status": "cache_failed_before_build",
+      "cache_exit": 1,
+      "error": "Disk quota exceeded while cloning Mathlib",
+      "log": "evidence/raw/F2-bochum-cache-get.txt",
+      "F2B_status": "passed",
+      "F2B_cache_exit": 0,
+      "F2B_build_exit": 0,
+      "F2B_build_jobs": 2476,
+      "F2B_axiom_guard": "ECDLog.Verify built successfully; #guard_msgs requires propext, Classical.choice and Quot.sound for the main declarations",
+      "F2B_logs": ["evidence/raw/F2B-bochum-cache-get.txt", "evidence/raw/F2B-bochum-lake-build.txt"]
+    }
+  },
+  "verification_boundary": "Local rebuild and axiom output only; no human review, second-kernel comparator or PCC verdict."
+}

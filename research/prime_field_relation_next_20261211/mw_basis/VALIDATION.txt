@@ -1,0 +1,107 @@
+Lane 9b MW-basis successor validation receipt
+=============================================
+Study: LANE9B-MW-BASIS-20261211
+Base: 4243f4d4080ea2eba3ee2d27eeb45791501ba3df
+All mathematical results: [pcc:unverified]
+
+Frozen inputs
+-------------
+PROTOCOL.md, PREDICTIONS.md, AMENDMENT-20261211-A1.md, seed-manifest.json and
+inputs.json were written and checkpointed before the first mathematical run.
+Amendment A1 was also checkpointed before any run. The study is deterministic;
+no PRNG, random target, sampling, A/B comparison, timing claim, Sage job, cloud
+job, or benchmark record applies.
+
+Rust build and exact replay
+---------------------------
+Commands from the repository root:
+
+rustc --edition=2021 -O \
+  research/prime_field_relation_next_20261211/mw_basis/mw_basis.rs \
+  -o /tmp/opencode/lane9b-mw-basis
+/tmp/opencode/lane9b-mw-basis \
+  research/prime_field_relation_next_20261211/mw_basis/results.json
+/tmp/opencode/lane9b-mw-basis \
+  research/prime_field_relation_next_20261211/mw_basis/results-replay.json
+cmp results.json results-replay.json
+
+The final build receipt build-final.txt is empty and rustc exited 0. Both runs
+exited 0; cmp exited 0. Final hashes:
+
+mw_basis.rs:
+742b0799fe863f7fa72233cbac4316198943da8bc13ddb52c30964d689415c83
+binary:
+afb5440a4cd9ae036af217a09fdc8f32bf2dfa94388eacf9ecdc8f9da394a235
+results.json and results-replay.json:
+15818dcfb0663e2b200178c50a68a4a3d2b7c0897818a4b717b8437013d6e0fb
+
+Semantic assertions checked with Python json parsing (non-arithmetic glue):
+18 sections; heights 1/2 counts 6/12; rank 3; determinant 1; certified=false;
+all integral coordinate and group replays=true; height scaling=true; 89 relations;
+global and specialized replays=true; mutation control=true; aux rank=15;
+augmented rank=15; independent_target=false; candidate=null;
+coordinate_check=false; arbitrary_public_promotion=false; interpolation/mutation
+and exact order-31/subgroup controls=true; max coefficient=1; max L2 squared=2.
+
+Invalid/defect history retained
+-------------------------------
+results-invalid-v1.json and run-invalid-v1.txt retain the omitted-factor-degree
+pole accounting defect and invalid rank-14 Gram. results-invalid-v2.json and
+run-invalid-v2.txt retain the self-coefficient overwrite defect. Diagnostic runs
+1-4 preserve the localization evidence. results-pre-controls.json and its replay
+retain the valid run before the explicit public-control fields were added. No
+invalid selector or recovery value is cited as a mathematical result.
+
+Lean pins and proof boundary
+----------------------------
+Lean: leanprover/lean4:v4.35.0
+Mathlib: cfc55fc58714a59dc06e6e79edc6d1d95140d3c2
+Shared crypto-lean checkout: d3eb3b2a661637f7ee708cb247935cafb0fb10e6
+No crypto-lean file was edited. The pinned original Construction.lean and
+Interface.lean were also directly elaborated with the same toolchain; both exited
+0. Their #print axioms outputs are construction-replay.txt and
+interface-replay.txt.
+
+Direct elaboration/module production:
+
+ELAN_TOOLCHAIN=leanprover/lean4:v4.35.0 \
+  lake --dir /home/adamburan/work/crypto-lean env lean \
+  -o research/prime_field_relation_next_20261211/mw_basis/Bounds.olean \
+  research/prime_field_relation_next_20261211/mw_basis/Bounds.lean
+
+Exit code 0. lean-build.txt reports only propext, Classical.choice and Quot.sound
+for Lane9bMwBasis.no_two_section_relation_of_height_eq_sq_add_sq. A source/receipt
+grep found no sorry, admit or sorryAx token. The theorem explicitly assumes the
+height identity and h(0)=0; it does not formalize geometry, a full MW basis,
+target independence or scalar recovery.
+
+Fresh kernel replay command:
+
+ELAN_TOOLCHAIN=leanprover/lean4:v4.35.0 \
+  lake --dir /home/adamburan/work/crypto-lean env bash -c \
+  'export LEAN_PATH=research/prime_field_relation_next_20261211/mw_basis:$LEAN_PATH; leanchecker --fresh Bounds'
+
+Receipt: leanchecker-bounds.txt. The attempt exceeded the frozen 600-second
+budget, was terminated, and the harness reported exit code 143 (SIGTERM). The
+receipt is empty; fresh kernel verification is therefore NOT established. Direct
+Lean elaboration passed, but no fresh-checker success is claimed.
+
+Report and visual validation
+----------------------------
+Typst 0.14.2 at /tmp/opencode/lane9b-tools/typst, invoked through
+make_report_pdf.py. REPORT.pdf has five pages, PDF header/EOF markers, extractable
+report text including the full-basis obstruction and Lean theorem name, and a
+final "Interface diagram" page. mapping.svg parses as XML. inputs.json,
+seed-manifest.json, results.json and results-replay.json parse as JSON. First and
+last pages were rendered with PyMuPDF and visually inspected: the report is
+readable and the diagram shows the rank obstruction and equal selector ranks.
+The model's direct PDF input was unavailable; this limitation is explicit.
+
+Scope
+-----
+Only the successor notes/report paths and gitignored .resume/RESUME.md were
+edited. Original lane 9b sources are read-only. conductor_check_conflicts
+returned allow; two coord_start_work(attach_to=T-173) attempts returned internal
+error 500, so no lease is claimed. No docs/ACTIVE.md edit, PR, ordinary research
+branch push, PCC claim, paid cloud job, or Sage job was made. Checkpoint pushes
+used only the append-only checkpoint Git ref.

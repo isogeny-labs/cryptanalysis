@@ -1,0 +1,77 @@
+{
+  "schema": "pfrs-lane5-next-seed-manifest/v1",
+  "study_id": "PFRS-L5-PQND-NEXT-v1",
+  "frozen_before_outcomes": true,
+  "integrated_base_commit": "4243f4d40",
+  "parent": {
+    "study_id": "PFRS-L5-PQND-v1",
+    "producer_commit": "59f8631b602e532eb79caf5d1dc645e6986c677b",
+    "master_seed_hex": "5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed",
+    "restore_prefix": "research/prime_field_relation_execution_20261210/lanes/lane5",
+    "files": {
+      "fixtures_private.json": "15d8db387ae9ff3d8022b3614efe6bf89df693102afb060f365a908b31741aaf",
+      "fixtures_public.json": "a858e8f7fa6e9403b7f18aa8cc1ca9f02e46de28ed5df4cbd62cd0d6cf9deb0c",
+      "derived_seeds.json": "cdeb5bf1667da92152cce93a16621944844185679f798be16bb671ebebcf67d3",
+      "results.json": "e26735632ce5b041a5706b9b6d2ff4462859e9b9283b107eaeeed1669ce26077"
+    }
+  },
+  "main_panel": {
+    "fixture_regeneration": false,
+    "cells": [
+      {"cell_id":"k2B12","k":2,"m":3,"B":12},
+      {"cell_id":"k2B18","k":2,"m":3,"B":18},
+      {"cell_id":"k2B24","k":2,"m":3,"B":24},
+      {"cell_id":"k3B12","k":3,"m":4,"B":12},
+      {"cell_id":"k3B18","k":3,"m":4,"B":18},
+      {"cell_id":"k3B24","k":3,"m":4,"B":24},
+      {"cell_id":"k4B10","k":4,"m":5,"B":10},
+      {"cell_id":"k4B14","k":4,"m":5,"B":14},
+      {"cell_id":"k4B18","k":4,"m":5,"B":18}
+    ],
+    "replicate_ids": ["r00","r01","r02","r03","r04","r05","r06","r07"],
+    "target_ids": ["t00","t01","t02","t03"],
+    "arms": ["jet","random"],
+    "decoders": ["exhaustive","pqnd","pqnd_gray_fresh","pqnd_pivot_reuse","projective_stern"]
+  },
+  "successor_child_kdf": {
+    "algorithm": "BLAKE3-256",
+    "domain": "PFRS-L5-PQND-NEXT-v1",
+    "encoding": "ASCII domain followed by NUL, raw 32-byte parent master seed, then UTF-8 stream_id",
+    "stream_id_grammar": "study=PFRS-L5-PQND-NEXT-v1/cell=<cell_id>/replicate=<id>/target=<tNN>/arm=<jet|random>/phase=<pqnd-gray-schedule|stern-schedule>/attempt=0",
+    "pairing": "fixture, target, and original PQND decoder seed are shared; each successor algorithm has its own domain-separated schedule stream",
+    "derived_seed_receipt": "derived_seeds.json is generated and hashed before the measured successor decode"
+  },
+  "prng": {
+    "algorithm": "BLAKE3 XOF counter stream with rejection sampling",
+    "library": "Rust blake3 crate",
+    "version": "1.8.7",
+    "seed_width_bits": 256,
+    "counter_encoding": "unsigned 64-bit little-endian, starting at zero",
+    "block_encoding": "ASCII PFRS-L5-PQND-v1/prng followed by NUL, 32-byte derived seed, then counter; the existing lane-5 byte stream is reused",
+    "integer_encoding": "each accepted 8-byte block is one unsigned 64-bit little-endian integer",
+    "uniform_below": "for n>0 reject x >= 2^64-(2^64 mod n), otherwise return x mod n",
+    "accounting": "count every BLAKE3 refill block and every uniform_below call, including rejection and GCD redraws"
+  },
+  "holdout": {
+    "gate": "run only under PROTOCOL.md Larger-B validation gate",
+    "study_id_for_fixture_generator": "PFRS-L5-PQND-v1",
+    "master_seed_hex": "73086abe9c2cfb784fff33d5a3fe45d26bcce866f23ec655943c27d8ba64207c",
+    "fresh_streams": true,
+    "cells": [
+      {"cell_id":"k2B30","k":2,"m":3,"B":30},
+      {"cell_id":"k2B36","k":2,"m":3,"B":36},
+      {"cell_id":"k3B30","k":3,"m":4,"B":30},
+      {"cell_id":"k3B36","k":3,"m":4,"B":36},
+      {"cell_id":"k4B22","k":4,"m":5,"B":22},
+      {"cell_id":"k4B26","k":4,"m":5,"B":26}
+    ],
+    "replicate_ids": ["v00","v01","v02","v03"],
+    "target_ids": ["t00","t01","t02","t03"],
+    "arms": ["jet","random"],
+    "fixture_attempt_limit": 512,
+    "selection_or_tuning_after_main": false
+  },
+  "replay": "one representative per k, arm, and decoder; exact mathematical output and all counters",
+  "custody": "public toy/synthetic data only; evaluator witnesses are never passed to decoders",
+  "analysis_randomness": "none; exact pooled ratios and per-case minimum/median/maximum"
+}

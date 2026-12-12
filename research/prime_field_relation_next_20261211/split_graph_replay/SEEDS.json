@@ -1,0 +1,51 @@
+{
+  "schema": "isogeny-labs/experiment-seeds/v1",
+  "study_id": "PRIME-FIELD-SPLIT-GRAPH-FRESH-ABLATION-20261212",
+  "master_seed_hex": "0x6d3f9a52c71e480b",
+  "seed_width_bits": 64,
+  "seed_encoding": "unsigned big-endian hexadecimal",
+  "randomized_experiment": true,
+  "prng": {
+    "algorithm": "SHA-256 counter-free keyed domain separation; no stateful PRNG",
+    "library": "Rust sha2 0.10",
+    "version": "suite Cargo.lock pinned dependency",
+    "initialization": "hash_words(domain, words) hashes domain bytes, one zero byte, then each u64 as eight big-endian bytes"
+  },
+  "instance_generation": {
+    "kind": "fresh_public_toy_cells",
+    "new_curve_or_target_sampling": true,
+    "cell_seed_derivation": "cell_seed = first eight big-endian bytes of hash_words(\"prime-split-graph-fresh/v1/cell-seed\", [master_seed,p,d])",
+    "curve_stream": "for attempt=0..255, a,b come from the first two u64 words of hash_words(\"prime-split-graph-fresh/v1/curve\", [cell_seed,p,attempt]), reduced as 1+word mod (p-1)",
+    "graph_stream": "for attempt=0..511, order and signs come from hash_words(\"prime-split-graph-fresh/v1/forced\", [cell_seed,p,a,b,d,attempt,x])",
+    "control_streams": "low-x uses sorted curve abscissae; hash-x orders by hash_words(\"prime-split-graph-fresh/v1/control-x\", [cell_seed,p,a,b,d,x]); ordinate signs use hash_words(\"prime-split-graph-fresh/v1/control-y/<name>\", [cell_seed,p,a,b,d,x])",
+    "target_policy": "all affine points of each selected fresh curve in curve-enumeration order; no target subsampling or rerolling",
+    "historical_exclusion": "p=17,83,101,127 and every historical curve/cell are forbidden; selected curve identity must differ from all four historical curves"
+  },
+  "cells": [
+    {"cell":"fresh-p131-d3","p":131,"d":3,"replicate":"fresh-0","cell_seed_hex":"0x627d95d5a3245177","cell_seed_sha256":"627d95d5a324517774e3309e84c82cd3fcf212ccaffbb055aef906c9f9221ff1"},
+    {"cell":"fresh-p137-d4","p":137,"d":4,"replicate":"fresh-1","cell_seed_hex":"0xc0e947e5eb65e95c","cell_seed_sha256":"c0e947e5eb65e95c1c8b9652b1a3a2829f844aed24f8c29e4c437ff1f461e58b"},
+    {"cell":"fresh-p149-d3","p":149,"d":3,"replicate":"fresh-2","cell_seed_hex":"0x103c624d0c10e969","cell_seed_sha256":"103c624d0c10e969b6038264d322586633707f2d0adcba808e7124e653b9578c"}
+  ],
+  "logical_streams": [
+    {"stream":"f4-deterministic","derivation":"DRL normal strategy, fixed polynomial input order, maximum pair degree 32; no PRNG","sharing":"identical generated inputs for every paired arm"},
+    {"stream":"univariate-cantor-zassenhaus","derivation":"deterministic shifts 1,2,...,4096","sharing":"paired across every arm"},
+    {"stream":"branch-order","derivation":"fixed=[0,1,2,3] for (++),(+-),(-+),(--); reversed=[3,2,1,0]","sharing":"frozen ablation labels; no scheduling randomness"},
+    {"stream":"execution-order","derivation":"cell manifest order, then candidate,low-x,hash-x, then target index; within each target dense,original,common-fixed-no-cache,common-reversed-no-cache,common-fixed-cache,common-reversed-cache","sharing":"exact deterministic comparison; one worker"},
+    {"stream":"replay","derivation":"repeat the first target of each geometry under the identical generated input and streams","sharing":"repeatability only, not an independent replicate"}
+  ],
+  "replicates": {
+    "independent": 3,
+    "repeatability_replays": 1,
+    "reason": "three independently derived fresh cell streams with complete finite target populations; exact counts need no timing inference"
+  },
+  "state_and_replay": {
+    "prng_state": "not_applicable_counter_free_hash_streams",
+    "input_hashes": "the receipt records canonical generated-system SHA-256 for every cell; regeneration from this manifest and protocol must match exactly",
+    "semantic_replay": "root sets, ordered witness sets, rank, recovered logs, ablation diagnostics and all operation counters must match exactly; wall clocks need not match",
+    "tolerances": "none"
+  },
+  "custody": {
+    "challenge_scalars": "none; all curves are newly generated public toys",
+    "target_scalars": "evaluator-only multiples of each public generator used for rank RHS and recovery checks; withheld from solver inputs"
+  }
+}

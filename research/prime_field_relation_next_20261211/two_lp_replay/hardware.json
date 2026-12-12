@@ -1,0 +1,91 @@
+{
+  "schema": "track26.hardware-execution-manifest/v1",
+  "captured_before_experiment": true,
+  "capture_time_utc": "2026-12-12T02:15:40Z",
+  "qualification": "L0_non_isolated_CPU_diagnostic_only; exact counters and correctness are primary; wall ratios are exploratory",
+  "host": {
+    "hostname": "wrx90",
+    "virtualization": "none (systemd-detect-virt)",
+    "kernel": "Linux 7.0.0-48-generic x86_64",
+    "os": "Ubuntu 26.04.1 LTS",
+    "dmi": "not independently captured in this manifest"
+  },
+  "cpu": {
+    "vendor": "AuthenticAMD",
+    "model": "AMD Ryzen Threadripper PRO 9975WX 32-Cores",
+    "family": 26,
+    "model_number": 8,
+    "stepping": 1,
+    "microarchitecture": "not independently named",
+    "architecture": "x86_64",
+    "sockets": 1,
+    "physical_cores": 32,
+    "logical_cpus": 64,
+    "threads_per_core": 2,
+    "frequency_boost": "enabled",
+    "frequency_governance": "not fixed; lscpu scaling 82 percent at capture",
+    "cache": {
+      "L1d_per_core": "48K",
+      "L1i_per_core": "32K",
+      "L2_per_core": "1024K",
+      "L3_shared": "32768K",
+      "lscpu_totals": "L1d 1.5 MiB, L1i 1 MiB, L2 32 MiB, L3 128 MiB"
+    }
+  },
+  "memory": {
+    "mem_total_kib": 95821552,
+    "mem_available_kib_at_capture": 11603652,
+    "technology": "unknown",
+    "speed": "unknown",
+    "channels": "unknown",
+    "note": "DIMM properties were not inferred from the CPU model"
+  },
+  "numa": {
+    "nodes": [0],
+    "node0_cpus": "0-63",
+    "allowed_memory_nodes": [0],
+    "selected_memory_policy": "default",
+    "observed_page_placement": "not qualified per measured process; one exposed node only",
+    "locality_comparison": "not applicable; one exposed node"
+  },
+  "cpuset_and_cgroups": {
+    "cgroup": "/user.slice/user-1000.slice/session-5.scope",
+    "cgroup_version": 2,
+    "allowed_cpus": "0-63",
+    "isolated_cpus": "",
+    "selected_affinity": "0-11 for every measured process",
+    "cpu_max": "max 100000 (no quota)",
+    "memory_max": "max",
+    "cpu_nr_periods_preflight": 0,
+    "cpu_nr_throttled_preflight": 0,
+    "cpu_throttled_usec_preflight": 0,
+    "reservation": "none; affinity does not reserve cores from co-runners"
+  },
+  "execution": {
+    "worker_cap": 12,
+    "environment": {
+      "OMP_NUM_THREADS": "12"
+    },
+    "warmups": 0,
+    "arm_order": "counterbalanced by curve parity per PROTOCOL.md",
+    "compiler": "gcc 15.2.0 (Ubuntu 15.2.0-16ubuntu1)",
+    "cmake": "4.2.3",
+    "python": "3.14.4",
+    "c_flags": "-O3 -Wall -Wextra -Werror -pthread -ffp-contract=off (harness); original -O3 -Wall -Wextra -Werror -pthread",
+    "gpu_devices": [
+      {"name": "NVIDIA RTX PRO 4500 Blackwell", "uuid": "GPU-4cc74164-f513-a1f4-a882-8855ebf91435", "memory_mib": 32623, "used": false},
+      {"name": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition", "uuid": "GPU-2a3fcb64-a6bc-2987-4f58-7b8bcbc0341f", "memory_mib": 97887, "used": false}
+    ],
+    "device_status": "CPU-only frozen C/pthread measurement; no GPU claim",
+    "paid_cloud": false
+  },
+  "limits": {
+    "fresh_cell_timeout_s": 300,
+    "historical_replay_timeout_s": 3600,
+    "address_space_gib": 12,
+    "co_runners": "not controlled; host is shared",
+    "interrupts_and_steal": "not qualified",
+    "wall_time_use": "L0 operational/exploratory diagnostics only",
+    "primary_evidence": "deterministic mathematical counters and coordinate-only scalar checks, with counter-coverage gaps stated"
+  }
+}

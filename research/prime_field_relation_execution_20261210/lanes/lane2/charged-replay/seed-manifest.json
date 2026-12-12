@@ -1,0 +1,64 @@
+{
+  "schema": "experiment-seed-manifest/v1",
+  "study_id": "prime-field-relation-lane-2-20261210-v1",
+  "successor_study_id": "prime-field-lane2-charged-replay-20261212-v1",
+  "original_seed_manifest_sha256": "e695b3bed3c481db2a8fbac8ea5d9e01ef409f759bed99d3b5bef81799b3dac1",
+  "reuse_policy": "Fresh successor manifest frozen before corrected outcomes; original streams are intentionally reused for exact paired accounting and repeatability, not independent sampling.",
+  "master_seed_hex": "20261210a17e2c0e",
+  "seed_width_bits": 64,
+  "seed_encoding": "exact-width lowercase hexadecimal; derived seeds are the first 8 digest bytes interpreted big-endian",
+  "prng": {
+    "algorithm": "SplitMix64",
+    "implementation": "cryptanalysis::p256_cuberoot_refutation_cone_ic::SplitMix64",
+    "source_sha256": "d0996124ccec37704178d8889405148f968855854e055308726c1e26dfff8e94",
+    "initialization": "SplitMix64::new(derived_seed XOR cell_key_hash); no wall-clock, PID, host, entropy or language-randomized hash input"
+  },
+  "child_stream_kdf": {
+    "algorithm": "SHA-256",
+    "encoding": "study_id UTF-8 || 0x00 || logical_stream UTF-8 || 0x00 || replicate_u32_BE || cell_key_UTF-8",
+    "truncation": "first 8 digest bytes, big-endian u64",
+    "cell_key": "literal global for the manifest panel; per-cell keys are p=<p>,d=<d>,m=<m>,base=<base>",
+    "cell_key_hash": "first 8 bytes of SHA-256(cell_key), big-endian u64",
+    "worker_rule": "serial; scheduling and physical worker identity never enter a stream"
+  },
+  "replicate_ids": [0, 1, 2],
+  "logical_streams": {
+    "fixture-ladder": {
+      "seed_hex": "000000000000013b",
+      "reuse": "intentional reuse of frozen source ladder seed 315 for fixture identity; not an independent sample",
+      "sharing": "shared by every arm"
+    },
+    "schedule": {
+      "derived_global_seeds_hex": ["f9b5b58ee6507b98", "d70fffa97fe1a01d", "cfd1e78e483805ab"],
+      "sharing": "original arm order retained; no new scheduling randomness"
+    },
+    "random-presentation": {
+      "derived_global_seeds_hex": ["613ce3f2f54faa11", "e6d37a18c448e6e9", "1123dd202ed49687"],
+      "sharing": "original independent per-cell/per-replicate selections reused exactly; evaluation systems otherwise paired"
+    },
+    "planner-training": {
+      "derived_global_seeds_hex": ["76e958c7b04c62fd", "18d65f7e103bd58f", "91c16d5c73b5c630"],
+      "sharing": "reserved; frozen first four targets are not rerolled"
+    },
+    "cone-learning": {
+      "derived_global_seeds_hex": ["fa642658ad2e19a2", "e634227b6a9b3822", "6bd11683c132fec1"],
+      "sharing": "original deterministic learning order retained"
+    },
+    "replay": {
+      "derived_global_seeds_hex": ["955eb768550efa2b", "1399bee2ae0b9206", "aac9e9f4e4406ff6"],
+      "sharing": "representative semantic replay only; not an independent natural-target sample"
+    }
+  },
+  "randomness_inventory": {
+    "curve_and_graph_generation": "source SHA-256 ladder with seed 315; rejected attempts retained",
+    "targets": "deterministic first eight natural affine points; all finite points in independent reference; no random or planted targets",
+    "factor_base": "frozen candidate and F17 matched nongraph control",
+    "presentation_selection": "original random-presentation stream only",
+    "solver": "deterministic WF4 and cone compiler/replay; existing fixed internal Cantor-Zassenhaus seed",
+    "schedule": "fixed original arm order",
+    "analysis": "no resampling or post-outcome seed selection"
+  },
+  "pairing": "identical curve, base, targets, candidate family, resource limits and upstream hashes across arms; repeated seeds are repeatability checks, not independent replicates",
+  "custody": "public toy fixtures only; no challenge scalar or private witness material exists",
+  "duplicate_policy": "all original stream reuse is intentional for the corrected paired panel; no seed is rerolled"
+}

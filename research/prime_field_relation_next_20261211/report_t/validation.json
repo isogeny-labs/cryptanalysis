@@ -1,0 +1,123 @@
+{
+  "base_commit": "4243f4d4080ea2eba3ee2d27eeb45791501ba3df",
+  "benchrec_record": null,
+  "checkpoint_transport": "separate append-only Git checkpoint ref; not research-branch publication",
+  "checks": [
+    {
+      "command": "cargo fmt --check",
+      "exit_code": 0
+    },
+    {
+      "command": "cargo clippy --offline --all-targets -- -D warnings",
+      "exit_code": 0
+    },
+    {
+      "command": "cargo test --offline --release",
+      "exit_code": 0,
+      "result": "5 passed; 0 failed"
+    },
+    {
+      "command": "cargo run --offline --release -- inputs.json seed_manifest.json evidence.json",
+      "exit_code": 0,
+      "result": "NEGATIVE_COST_RPT_EXACT_OUTPUTS; initial signed-coefficient failure retained in DEVIATIONS.md"
+    },
+    {
+      "command": "cargo run --offline --release -- inputs.json seed_manifest.json evidence.replay.json && cmp -s evidence.json evidence.replay.json",
+      "exit_code": 0,
+      "result": "bitwise identical; repeatability, not independent replication"
+    },
+    {
+      "command": "cd /home/adamburan/work/crypto-lean && lake env lean /home/adamburan/work/wt-prime-field-report-t-20261211/research/prime_field_relation_next_20261211/report_t/ReportTProductTree.lean",
+      "exit_code": 0,
+      "result": "10 exported theorems; each reports only propext, Classical.choice, Quot.sound"
+    },
+    {
+      "command": "python3 render_report.py",
+      "exit_code": 0,
+      "result": "5-page combined report and visual"
+    },
+    {
+      "command": "XML parse REPORT.svg; pypdf text/page assertion REPORT.pdf",
+      "exit_code": 0,
+      "result": "svg_xml=ok pdf_pages=5 pdf_text=ok; pdfinfo executable was unavailable and was not used"
+    },
+    {
+      "command": "python3 tools/pcc/pcc.py lint-prose research/prime_field_relation_next_20261211/report_t/REPORT.md research_notes/prime_field_relation_next_20261211/report_t.md research/prime_field_relation_next_20261211/report_t/DEVIATIONS.md",
+      "exit_code": 0,
+      "result": "0 findings"
+    }
+  ],
+  "conductor": "conductor_check_conflicts=allow; coord_start_work attachment to T-173 failed twice with internal 500; no lease claimed",
+  "coverage": {
+    "direct_hit_with_nonzero_resultant": 0,
+    "eight_label_unique_rows": {
+      "held": 2,
+      "residual": 1
+    },
+    "empty_planted_controls_inconclusive": 0,
+    "empty_planted_controls_passed": 6,
+    "full_hits": {
+      "signed_pair": 50,
+      "translated_held": 17,
+      "translated_residual": 18
+    },
+    "scalar_euclidean_resultant_mismatches": 0,
+    "signed_prefix_sizes": [
+      2,
+      3,
+      4,
+      6,
+      8,
+      12,
+      16,
+      24
+    ],
+    "strict_o_n_squared": false,
+    "translated_prefix_sizes_per_target": [
+      2,
+      3,
+      4,
+      6,
+      8,
+      12,
+      16
+    ]
+  },
+  "docs_active_edited": false,
+  "environment": {
+    "cargo": "1.100.1 (3acc79c0c 2026-11-05)",
+    "cpu": "AMD Ryzen Threadripper PRO 9975WX 32-Cores; 64 exposed logical CPUs; one exposed NUMA node",
+    "execution_class": "local deterministic correctness and operation counts; no wall-time benchmark, affinity claim or isolation tier",
+    "lean": "4.35.0 (eb6cafb7290e8bd5f2937522d8d804f58f02bafc)",
+    "os": "Linux 7.0.0-48-generic x86_64 GNU/Linux",
+    "rustc": "1.100.1 (20ddd0171 2026-11-25)"
+  },
+  "evidence_replay_sha256": "83a784b92b62a462f318e0956d35be8c1029b2fd719095846987ed802f904c32",
+  "evidence_sha256": "83a784b92b62a462f318e0956d35be8c1029b2fd719095846987ed802f904c32",
+  "frozen": {
+    "inputs_sha256": "8f61a5e2f005064f4a702951c1cfce32e1ca0423f4933dde73a49691da5828ea",
+    "predictions_sha256": "02f84b4eef81c03740eefc6dd4f4428b06527e08b2563a7e0beb5955cadc3d0a",
+    "protocol_sha256": "1ffbd814c7f3ff5a22031b4504e624d9f66a3d3938a5e7e589fc77e21eaeec59",
+    "seed_manifest_sha256": "8cb1f8518e9ac155264fb59241c5c0e69cea77d766aa1d807d2f405510c78993"
+  },
+  "new_supply_census": false,
+  "paid_cloud": false,
+  "pcc_claim": false,
+  "protocol_commit": "62df12ed2f4531ad6b1d8e6acfb3aaa96f5e1a33",
+  "report_md_sha256": "86f9580d616aaf78593eafc475bc731196fe62dc6e53ca9f62f5e332c7099b6f",
+  "report_pdf_pages": 5,
+  "report_pdf_sha256": "5e1012c8fc7b4a508ac1c988a877a3e40ae21b5b82fac5b7765f689203601596",
+  "report_svg_sha256": "b61aa51398038cd1f77a46df130156041fed67d092c18669aee5b79c4afb8171",
+  "research_branch_pushed": false,
+  "schema": "lane3-rpt-validation/v1",
+  "source": {
+    "cargo_lock_sha256": "1322afab7cc3ad492fe6979ca4919905e35ff5df2f7339781bf9b043a162a022",
+    "cargo_toml_sha256": "d2aa4809fe1f719054e73290290cfd7e664b602d9efc3a5cab476b87a8f9a950",
+    "lean_receipt_sha256": "e0b41a0e2cd7b4e5aa1f4673474f5753c020728e334f06078b4408683315082b",
+    "lean_sha256": "f5b935da6b1d0e056ff22eb2ca17875f7b9d4ab236ae93836e016a25a16e79d8",
+    "main_rs_sha256": "d03cd16031b37f6a6380addbe5ad640fc2bc67580841a09dc6198b7d407c8797"
+  },
+  "standing": "pcc:unverified",
+  "status": "NEGATIVE_COST_RPT_EXACT_OUTPUTS",
+  "wall_time_benchmark": false
+}

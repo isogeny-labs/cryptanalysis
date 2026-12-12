@@ -1,0 +1,160 @@
+{
+  "schema": "lane1.split-graph-shared-elimination-protocol/v1",
+  "study_id": "PRIME-FIELD-RELATION-LANE1-20261210",
+  "frozen_before_outcomes": true,
+  "date": "2026-12-10",
+  "objective": "Implement the smallest exact two-summand discriminator that shares elimination across all four ordinate-sign branches, recovers every rational root and signed group witness without coordinate-cube or pair-table search, and compares fully charged natural-relation work with the saved dense, original four-branch, and nongraph arms.",
+  "scope": {
+    "summand_count": 2,
+    "higher_arity": "out_of_scope_not_attempted",
+    "boolean_offset_successor": "out_of_scope_not_attempted",
+    "inputs": "public historical toy fixtures only",
+    "new_pcc_claim": false,
+    "performance_claim": "exact deterministic operation-count comparison only; no wall-time speedup, asymptotic, leaderboard, or ECDLP claim"
+  },
+  "sources": {
+    "archive_sha256": "dce970f8e8808f35e19ba8a13082d0ed0486dd34b8018e48868bbc763cfa27b2",
+    "input_manifest": "research/prime_field_relation_execution_20261210/lanes/lane1/inputs.json",
+    "input_manifest_sha256": "5c6b83767bc68fa7c41638f51b8dfb5d2a3b0e2a30bedf4d6c99c9335ac7c0dd",
+    "seed_manifest": "research/prime_field_relation_execution_20261210/lanes/lane1/SEEDS.json",
+    "seed_manifest_sha256": "df33ac37119f6e9eaf33aa2bdc6790eb56be71b7cf51adb68df98223ba3972ed",
+    "primary_files": [
+      "crypto:research/prime_factor_base_degree_20261031/SECANT_GRAPH.md",
+      "crypto:research/prime_factor_base_degree_20261031/parallel_20261031/RESULTS.md",
+      "crypto-autoresearcher:knowledge/leads/ecdlp/ic-prime/LEAD-ICP-split-graph-secant-presentation.yaml"
+    ]
+  },
+  "cells": [
+    {
+      "id": "toy-p17-d2",
+      "role": "fixed_fixture_diagnostic",
+      "targets": "all 18 affine targets",
+      "base_geometries": ["candidate", "control"],
+      "construction": "donated historical fixture; setup is reported separately and is not used for the prospective construction decision"
+    },
+    {
+      "id": "fp83-d3",
+      "role": "prospective",
+      "targets": "all 78 affine targets",
+      "base_geometries": ["candidate", "low-x", "hash-x"]
+    },
+    {
+      "id": "fp101-d4",
+      "role": "prospective",
+      "targets": "all 96 affine targets",
+      "base_geometries": ["candidate", "low-x", "hash-x"]
+    },
+    {
+      "id": "fp127-d5",
+      "role": "prospective_and_historical_cap_panel",
+      "targets": "all 138 affine targets",
+      "base_geometries": ["candidate", "low-x", "hash-x"],
+      "historical_caps": "the exact 26 cases pinned in inputs.json remain censored in the historical panel; the new extractor receives separate extraction-test statuses and never rewrites those records"
+    }
+  ],
+  "arms": [
+    {
+      "id": "same-base-dense",
+      "systems_per_base_target": 1,
+      "model": "saved dense membership plus S3",
+      "setup": "the same base construction as the corresponding geometry, including graph search and rejected proposals for the candidate base"
+    },
+    {
+      "id": "original-four-branch-secant",
+      "systems_per_base_target": 4,
+      "model": "saved secant systems for signs (++),(+-),(-+),(--), with all misses and duplicate witnesses charged"
+    },
+    {
+      "id": "shared-sign-blind-elimination",
+      "systems_per_base_target": 1,
+      "model": "g1,g2 together with h(x)^2-(m(x-r)-s)^2 and h(z)^2-(m(z-r)-s)^2; explicit base membership is retained for nongraph controls",
+      "reference": "the union of all four saved branch root sets; witnesses are recovered from the secant line and independently group-replayed"
+    }
+  ],
+  "algebra": {
+    "solver": "existing suite degree-bounded F4 over F_p, DRL order x,z[,m], with no early staircase stop",
+    "maximum_pair_degree": 32,
+    "root_extraction": "recursive triangular specialization; every univariate polynomial is split by gcd with X^p-X and deterministic Cantor-Zassenhaus gcd splitting, never by scanning field elements or coordinate tuples",
+    "missing_univariate": "use exact quotient-staircase FGLM projection; if its certified prerequisites fail, return undetermined and never use a coordinate-enumeration fallback",
+    "fglm_projection": "standard-monomial cap 256; multiplication by x on the quotient; Faddeev-LeVerrier characteristic polynomial with explicit annihilation check; repeated coordinate projections are allowed and each rational root is specialized triangularly",
+    "cantor_zassenhaus_shifts": "integers 1 through 4096 in that order; exhaustion is undetermined rather than a nonexistence proof",
+    "root_verification": "evaluate every original generator at every returned root and require equality with the saved historical root set or the union of saved branch sets",
+    "witness_recovery": "for secant roots use y=m(x-r)-s; for dense roots try only the at-most-two square roots of x+z+r and accept line signs belonging to the supplied base; no pair table or quadratic assignment search",
+    "group_verification": "every returned witness must satisfy P+Q=R with the independent affine group-law implementation"
+  },
+  "natural_relation_pipeline": {
+    "population": "all finite targets in each frozen base cell; identity remains outside this finite-target panel",
+    "misses": "UNSAT systems and rejected root specializations remain in the charged arm totals",
+    "deduplication": "ordered witness key (target,P,Q); entries, duplicates removed, and distinct unordered pairs are recorded separately",
+    "rank": "exact incremental row collection followed by full RREF over the prime group-order modulus, with one sign-folded column per base abscissa and evaluator-only known target scalars as right-hand sides",
+    "recovery": "when rank equals the column count, read base logarithms from RREF and check every relation; independent scalar multiplication replay is reported as an uncharged correctness check",
+    "evaluator_custody": "target scalar multiples are constructed only in the evaluator from the public toy generator, never supplied to F4 or root extraction; fixture construction and scalar replay are outside charged candidate work"
+  },
+  "cost_accounting": {
+    "primary_metric": "charged_field_ops = field_adds + field_muls + field_inversions",
+    "inversion_rule": "one inversion marker plus every multiplication in its exponentiation chain, matching the historical ladder counter convention",
+    "charged_stages": [
+      "curve selection and graph construction including every rejected proposal, using the frozen historical counters",
+      "per-base assembly and control interpolation replay, checked in aggregate against the frozen historical counters",
+      "F4 elimination and triangular root extraction, including misses",
+      "per-root line/sign recovery and group replay before deduplication",
+      "relation RREF and logarithm recovery"
+    ],
+    "separate_counters": [
+      "hash_calls",
+      "group_calls",
+      "group_doublings",
+      "primality_trial_divisions",
+      "dedup_entries",
+      "duplicates_removed",
+      "F4 calls and matrix maxima"
+    ],
+    "uncharged_correctness": "target-fixture scalar generation and independent scalar-multiplication replay are reported separately and never silently added to or removed from a claimed total",
+    "ratios": "charged_field_ops per distinct ordered relation and per independent RREF row; missing rank makes a per-independent-row value null, never zero",
+    "timing": "shared-host clocks, if emitted, are L0 CPU diagnostics only and decide nothing"
+  },
+  "controls": {
+    "positive": "the fixed F17 known tangent/secant fixtures and all saved expected root sets must pass",
+    "negative": "a unit mutation must make root-set or group-witness verification fail; nongraph low-x and hash-x arms retain explicit membership",
+    "replay": "one representative arm per geometry is repeated under the same manifest and must have identical mathematical outputs, witnesses, rank, recovered logs, and operation counts",
+    "historical_caps": "all 26 saved reduced bases are extraction tests; their original capped results stay immutable"
+  },
+  "predictions": {
+    "root_recovery": "the triangular extractor will recover the exact saved root set on every previously capped case or return an explicit undetermined status; no capped case is presumed solvable",
+    "sharing": "one shared elimination will cost less than the sum of the original four branch eliminations on the same base and target",
+    "dense_comparison": "the shared arm is not predicted a priori to beat same-base dense: squaring the two ordinate equations raises input degree and may offset the four-to-one branch reduction",
+    "rank": "all geometries in one base cell are expected to reproduce their own arm-consistent relation rank; no rank value is predicted"
+  },
+  "decision_rules": {
+    "correctness_gate": "zero false roots, zero missing roots, zero group replay failures, and no hidden enumeration in any completed arm; otherwise the affected comparison is invalid",
+    "shared_vs_original": "compare total charged_field_ops on identical base/target populations",
+    "shared_vs_dense": "a prospective cell supports lower cost only when shared charged_field_ops is strictly below same-base dense charged_field_ops after every charged stage and all correctness checks pass",
+    "overall": "an advance requires strict shared-versus-dense reductions on all three prospective cells; otherwise report the exact per-cell negative or inconclusive scope",
+    "nongraph": "report low-x and hash-x separately; no pooling with the candidate geometry",
+    "higher_arity": "no outcome in this two-summand study advances or closes higher arity"
+  },
+  "execution": {
+    "backend": "local CPU only; no paid cloud",
+    "threads": 1,
+    "environment": {
+      "RAYON_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1"
+    },
+    "outer_timeout_seconds": 3600,
+    "memory_limit_bytes": 4294967296,
+    "benchmark_record": "one bench.record/v1 with raw output, hardware manifest, exact command, source revision, and L0/non-isolated diagnostic label",
+    "output": "research/prime_field_relation_execution_20261210/lanes/lane1/lane1-results-r3.json",
+    "failure_retention": "any undetermined, mismatch, timeout, or unattempted case is retained in raw output and the report"
+  },
+  "planned_command": "python3 tools/benchrec.py run <RECORD> -- timeout --signal=TERM --kill-after=5s 3600s bash -c 'ulimit -v 4194304; exec env RAYON_NUM_THREADS=1 OMP_NUM_THREADS=1 suite/target/release/ca-icx split-graph --run-root /tmp/opencode/prime-field-lane1/runs/run-20261031T201044Z --protocol research/prime_field_relation_execution_20261210/lanes/lane1/PROTOCOL.json --seed-manifest research/prime_field_relation_execution_20261210/lanes/lane1/SEEDS.json --output research/prime_field_relation_execution_20261210/lanes/lane1/lane1-results-r3.json'",
+  "amendments": [
+    "research/prime_field_relation_execution_20261210/lanes/lane1/AMENDMENT-20261211.md"
+  ],
+  "reporting": {
+    "notes": "research_notes/prime_field_relation_execution_20261210/lane1.md",
+    "report": "research/prime_field_relation_execution_20261210/lanes/lane1/REPORT.md",
+    "editable_visual": "research/prime_field_relation_execution_20261210/lanes/lane1/lane1.svg",
+    "combined_pdf": "research/prime_field_relation_execution_20261210/lanes/lane1/REPORT.pdf",
+    "canonical_graphs": "no canonical scoreboard or attack graph changes; this component study has no eligible priced-pipeline result"
+  }
+}

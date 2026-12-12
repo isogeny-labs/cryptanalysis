@@ -1,96 +1,24 @@
-# Resume: cryptanalysis @ feat/supersingular-vectorization-20261211
+# Resume: cryptanalysis @ research/prime-field-relation-search-20261210
 
 ## Goal
-Implement the HyperSolver paper's (Panny–Rueger–Sferlazza–Udovenko, Dec 2026)
-§4 "vectorization" phase in Rust: the second Delfs–Galbraith phase that finds
-the horizontal F_p-isogeny path between two oriented supersingular curves via
-the paper's optimized meet-in-the-middle over action boxes (Definition 4.1 /
-Algorithm 3). The (2,3)-ladder search phase is already merged (PR #2587,
-#2597); this completes the attack's path-recovery stage at the j-invariant
-level. Tracking: PR #2599, branch
-`feat/supersingular-vectorization-20261211`, Conductor task T-185.
+Chase the eight prime-field PDP relation-finding lanes in parallel and pursue classical and recent lifting strategies as a ninth lane. The objective is a coordinate-defined relation and witness locator with exact independent-rank output and fully charged cold cost. Public benchmark, published challenge, toy, and synthetic instances only. Draft PR #2592. All scientific and performance results remain `[pcc:unverified]` unless signed PCC standing says otherwise.
 
 ## Lead / hypothesis
-The action box of reachable j-invariants, built by repeatedly applying the
-F_p-rational ℓ-isogeny neighbourhood (roots of Φ_ℓ(X, j) in F_p — the j-level
-superset of the paper's oriented ideal actions), meets in the middle when two
-boxes are grown from the two endpoints to half the connecting degree.
-Hypothesis (confirmed): on toy instances the meet-in-the-middle finds a
-genuine isogeny path every time, verified step-by-step by
-Φ_ℓ(path_i, path_{i+1}) = 0.
+The prior assessment `research/prime_field_pdp_relations_20261210/REPORT.md` separates high-upside missing algorithms from executable solver work and alternative relation sources. The nine lanes are: (1) split-graph extraction; (2) GAG, balanced splitting, and cone replay; (3) translation-stable `Report_T`; (4) six-term coordinate locator; (5) Wronskian sparse-circuit decoding; (6) selected generalized-Jacobian sections; (7) isogeny transport; (8) fixed-m and tensor/BTN audits; (9) classical Xedni and recent global/function-field lifting. The lifting lane must test recent literature rather than assume that older negative results cover new constructions.
 
 ## Spec
-`research/hypersolver-vectorization-20261211/REPORT.md` (exploratory:
-protocol and results published together). Scope: general Φ_ℓ via q-series
-linear solve in `suite/src/cryptanalysis/modular_polynomial.rs`, action boxes
-+ MITM + path verification in
-`suite/src/cryptanalysis/supersingular_ladder/vectorization.rs`, demo in
-` suite/examples/hypersolver_vectorization_demo.rs`. Out of scope (recorded
-in REPORT.md): class-group/ideal bookkeeping (oriented ideal actions proper),
-ladder→vectorization end-to-end wiring, CUDA (§5), quaternion
-post-processing (§6), levels > 17 (need CRT/p-adic lifting), incremental
-alternating box growth.
+Common acceptance contract: arbitrary targets are accepted only by public curve coordinates; planted decompositions are correctness controls, never natural-yield estimates. Every lane must freeze a protocol, predictions, exact inputs, seed manifest and logical child streams before outcomes, and push its own resume checkpoint before any experiment. Pair compatible arms on identical public inputs. Retain all failures, timeouts, censored cells, and replay evidence. Use existing Rust arithmetic first and add Rust unit controls for missing capabilities. Charge setup, misses, witness recovery, independent rank, linear algebra, target descent, memory, and verification. Each lane writes a source-linked report, editable SVG and combined PDF under `research/prime_field_relation_execution_20261210/lanes/<lane>/` and notes under `research_notes/prime_field_relation_execution_20261210/`.
 
 ## State
-- DONE and committed on this branch (see git log): Φ_ℓ machinery
-  (`phi_prime`, exact Z verification; Φ_2/Φ_3 reproduce the shipped tables,
-  Φ_5/Φ_7 compute and verify), `phi_table` generalised to any prime level
-  (cached), `vectorization.rs` (fp_l_neighbours, action-box BFS with
-  per-prime budgets, `mitm_path`, `verify_path`, seeded `random_fp_walk`
-  fixture), demo example, research note, 17 new tests (7 vectorization +
-  10 modular_polynomial) all passing.
-- Key bug found and fixed en route: `solve_moduli` computed `2 << 521 =
-  2^522` (composite!) instead of `2^521 − 1`; over a composite modulus the
-  Fermat inverses are invalid, so kernel/rank were garbage while the
-  no-inverse sanity check was correct. Now `(1 << 521) − 1` and
-  `(1 << 607) − 1` (Mersenne primes).
-- Demo prime: p = 999983 (≡ 11 mod 12; j = 1728 supersingular, rich
-  F_p-rational (2,3)-graph). The ladder demo's p = 1000003 cannot host an
-  F_p-rational walk from 1728 (no F_p 3-neighbour there) — scan evidence in
-  REPORT.md.
-- Gates: my files clippy-clean under `-D warnings` (the tree's 34 remaining
-  findings are pre-existing in untouched files under rustc 1.100); my files
-  fmt-clean (tree has pre-existing fmt findings in untouched files); demo
-  runs and verifies.
-- Full lib suite: 4091+ passing; the only failures are the KNOWN pre-existing
-  regression `highgenus::plane_trigonal::…genus_four_plane…` (bisected to
-  66aae4523, see `problems/highgenus-plane-trigonal-seed-regression.md`) and
-  a load-flaky `koblitz_symmetrised::gate_tests::gate_bench_…` (passes
-  standalone).
-- Remaining: push the branch (one ACTIVE.md commit was held for T-183's
-  ACTIVE.md claim — it has released), update the PR body (pcc lint-prose),
-  mark PR #2599 ready, `gh pr merge 2599 --auto --merge`, track to merge,
-  `coord_finish_work` for T-185.
+Task branch `research/prime-field-relation-search-20261210` and draft PR #2592 are committed and pushed. Lane worktrees were created from commit `0ec8a6ce0`; each lane commits locally without pushing or opening another PR, and the parent cherry-picks reviewed commits into the integrated branch. Lane 7 is integrated at parent commit `d2fc773f5`: its bounded archival source-native gate stayed closed, so no transport panel ran; its six-page report, protocol, visual, hashes and prose checks passed. The baseline inventory is integrated at `24ec4a9a7`, with mechanical prose-tag cleanup completed at `10e75afef`; its four-page PDF, SVG and prose checks now pass. Lane 3 is integrated through `19ee634bd`: exact explicit and translated `Report_T` controls plus a scoped APB(w) lower bound. Independent Rust tests/clippy, bitwise evidence replay, Lean build and `#print axioms` passed; no fresh lean4checker pass is asserted. Lane 4 is integrated through `c67ed46e2`: no exact sub-cubic locator, hit-only small-x filtering, three-descriptor rank control and a natural special collision; independent tests and a regenerated byte-identical replay passed after a documented protocol-digest amendment. Lane 9a is integrated through `85e144723`: all 432 rank-three lift relations were direct mod-p line aliases with zero non-alias yield. Its independent replay is byte-identical at SHA-256 `b094700b35e19a413107e3b025a1e946a2c435e10be58799c8fe15ce1883263f`, and the complete evidence validator and six-page PDF checks pass. Lane 5 is integrated through `4f3ea3ee3`: PQND gives a finite counted-cost improvement with no jet-specific separation. Large raw evidence is pinned to producer commit `59f8631b`; the compact manifest and nine-page PDF are below repository limits. Independent Rust tests, Lean, prose, and semantic/exact-count replay all pass after a documented freeze-receipt amendment. Lane 9b is integrated through `114f2dd0f`: a uniform coordinate-only interpolated family with exact specialization, but no scalar-recovery algorithm. Direct Lean builds and axiom reports pass; fresh kernel replay is being rerun after explicitly generating the module oleans. Lane 6 is integrated through `8a69ecbce`: all 257 frozen cases per S59 fixture completed, no holdout cohort met the frequency-excess criterion, rank equaled splitting, and selected evaluation was much costlier than uniform. Prose, structural, SVG, PDF and full hash-manifest checks pass; raw S59 files remain untracked and checkpoint-preserved. Lane 1 is integrated through `b837bc95c`: exact shared extraction on 972 target runs and all 26 historical caps, but the frozen all-three improvement rule fails because only F127 gains. Prose, PDF, benchrec, all 10 split-graph controls and all 21 CLI integration tests pass. Lane 8 is integrated through `4243f4d40`: fixed-m/Bochum Lean rebuilds and forced recursive controls pass, while the public root_u>0 native-source/native-width requirement remains explicitly blocked. Prose, JSON, SVG, PDF and compressed-log checks pass. Lane 2 is integrated through `2d732c567`: the recovered six-page report preserves 288 F4 timeouts and the uncharged `ToyCurve::sum` accounting blocker; its censored bench record, compressed analysis, prose, SVG/PDF and regenerated progress report pass. A next round has been launched from integrated commit `4243f4d40` under `research/prime_field_relation_next_20261211/`: degree-preserving split-graph sharing, cross-cell Report_T certificates, circuit-aware six-term intersection, projective Stern/pivot-reuse PQND, fixed-m/native obligations, Cheon/two-torsion lifting, certified low-height MW bases, and independent 2-LP replay. Each successor has a separate worktree and must freeze its protocol/seeds and checkpoint before experiments. Integrated next-round results: Report_T at `661ecba5e` (exact but quadratic), six-term at `c47b6c84d` (exact but fails cost gates), split-graph at `4a7019a3d` (all three frozen cells improve over dense), MW basis at `e288ab993` (rank-3 submodule but dependent target), and 2-LP replay at `8b8617e7d` (fresh slopes about 0.75, cold IC/rho about 49.37x). The PQND successor is integrated at `ea538efa1`: pivot reuse and projective Stern lose to original PQND, so no larger holdout was generated; all 576 targets, replay, prose, PDF and benchrec checks pass. Current `origin/main` is merged at `21ec49bf6`, with all other ACTIVE lines preserved. The integrated draft report, editable SVG and five-page combined PDF are `research/prime_field_relation_execution_20261210/INTEGRATED_REPORT.{md,svg,pdf}`. The Cheon prescribed-lifting successor is integrated through `4fbe11a63`: 18 exact unplanted dependencies are all direct line aliases, non-alias rank is zero, coordinate-only recovery is incomplete at held-out p83, and lift/direct charged ratios are 15.88--150.51x, so promotion fails. The fixed-m/tensor successor is integrated through `f9dfdb8aa`: conditional DilationNondeg and FactorBaseVar Lean bridges replay with standard axioms, while general Semaev/dilation witnesses, Weil budget, Schoof/factorization and sparse-LA remain open. Forced native and rho panels are censored, no source-admitted root_u>0 regime or complete pricing is established, and 221/221 native tests plus 49 structural checks pass. The independent split-graph replay/fresh-cell ablation is integrated through `13b6b58b6`: the 972-run receipt is byte-identical, the independent Rust validator passes all 26 caps and 66 shards, and three fresh cells complete 1326 runs with candidate/dense ratios 0.870769, 0.725403 and 0.943587 and zero natural cache hits. The counted lane-2 successor is integrated through `84dca95c6`: exact counted-replay controls pass, 475502 expected/recovered witnesses and zero rank mismatches are retained, but the fresh full panel remains censored at 197/378 arms with F101/F127 untouched. Previous unrelated checkpoint preserved at `/tmp/opencode/RESUME-prime-mitm-before-relation-search.md`.
 
 ## Next steps
-1. `scripts/checkpoint.sh push` (this file included).
-2. Commit the working tree (vectorization.rs, modular_polynomial.rs,
-   supersingular_ladder/{mod,modular}.rs, demo, research note) and push.
-3. PR #2599: body update with evidence (tests, demo output, deviations),
-   mark ready, auto-merge, track to merge.
-4. Conductor: renew checkpoint while working, `coord_finish_work` with the
-   merge commit.
-
-Commands (from `suite/`):
-- `cargo test --release --lib supersingular_ladder::vectorization`
-- `cargo test --release --lib modular_polynomial`
-- `cargo run --release --example hypersolver_vectorization_demo`
-- `cargo clippy --release --lib --examples -- -D warnings` (tree-level
-  findings are pre-existing; check only my files)
-- `cargo fmt --check` (same caveat)
+1. All first-round lanes and successor commits are integrated. Preserve the fixed-m conditional bridges and censored native/rho boundary, Cheon alias-only result, split-graph fresh replication, and lane-2 censored coverage.
+2. Finish final prose/link/SVG/PDF, Rust and benchrec checks on the merged branch; do not edit frozen prediction bytes merely to satisfy prose lint.
+3. Update the PR body with the integrated evidence and run report, tick the PR #2592 line in `docs/ACTIVE.md`, mark the PR ready, enable auto-merge, and track it to merge.
 
 ## Runs in flight
-None. (All runs were short local cargo runs on this host; results are in the
-PR body and REPORT.md.)
+No successor session or parent cloud job is running. All lane checkpoints have been pushed; the parent checkpoint is refreshed after each integration.
 
 ## Stop and success conditions
-Success criteria (a)–(c) all met: (a) phi_prime reproduces the shipped
-Φ_2/Φ_3 coefficient-for-coefficient and passes exact q-series verification
-for ℓ = 5, 7; (b) on seeded toy fixtures the MITM returns a path whose every
-step satisfies Φ_ℓ = 0 with the fixture endpoints; (c) my files clippy/fmt
-clean, PR ready and merging. Stop condition not triggered.
-
-## Open questions
-None blocking. Follow-ups recorded in REPORT.md: oriented ideal actions
-(class-group arithmetic), live ladder→MITM endpoint wiring, CUDA layer,
-levels > 17.
+Stop a lane at its frozen kill criterion, at a proved scoped obstruction, or when its authorized resource limit is exhausted; record negative and inconclusive outcomes rather than converting them to impossibility claims. A component success requires exact witnesses and lower fully charged cost against the named same-instance baseline. An ECDLP improvement requires complete cold single-target recovery, independent rank and replay, growing sizes, and matched optimized rho. The integrated task is complete when all nine lanes have evidence-backed dispositions, source-linked visual reports, and a checked integrated report and PDF in PR #2592.

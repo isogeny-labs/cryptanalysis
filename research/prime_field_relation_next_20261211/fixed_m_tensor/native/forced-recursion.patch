@@ -1,0 +1,195 @@
+diff --git a/crates/hashed-ecdl-tensor/src/contraction.rs b/crates/hashed-ecdl-tensor/src/contraction.rs
+index cf9b17193db..110cc08089b 100644
+--- a/crates/hashed-ecdl-tensor/src/contraction.rs
++++ b/crates/hashed-ecdl-tensor/src/contraction.rs
+@@ -59,6 +59,9 @@ pub struct Counter {
+     /// Skip only input blocks proved to fail an input-independent constraint.
+     /// Disable to retain the original exhaustive functional leaf control.
+     pub functional_pruning: bool,
++    /// Deliberately force the small non-source-admitted research root. This is
++    /// never enabled by default and does not establish the source asymptotic regime.
++    pub(crate) forced_non_source_admitted: bool,
+     /// Actual work diagnostics.
+     pub statistics: Statistics,
+ }
+@@ -68,6 +71,7 @@ impl Default for Counter {
+             functional_leaves: true,
+             functional_witnesses: true,
+             functional_pruning: true,
++            forced_non_source_admitted: false,
+             statistics: Statistics::default(),
+         }
+     }
+@@ -100,6 +104,18 @@ fn advance_functional(
+ }
+ 
+ impl Counter {
++    /// Enable the explicitly non-source-admitted forced recursive research cell.
++    /// Every count takes one active packet/mode root with exact direct children.
++    /// Functional count and witness shortcuts are disabled so no fallback-only
++    /// execution can be mistaken for this cell. The source admission guards and
++    /// their asymptotic interpretation are deliberately bypassed.
++    pub fn enable_forced_non_source_admitted_recursion(&mut self) {
++        self.forced_non_source_admitted = true;
++        self.functional_leaves = false;
++        self.functional_witnesses = false;
++        self.functional_pruning = false;
++    }
++
+     /// Count all satisfying edge assignments, after fixing optional edge bits.
+     /// The result is an exact nonnegative integer, not a decision approximation.
+     pub fn count(
+@@ -123,6 +139,39 @@ impl Counter {
+             .checked_mul(2)
+             .ok_or_else(|| overflow("bipartite subdivision"))?;
+         let setup = recursive::Setup::new(edges.max(2), network.maximum_degree().max(2), meter)?;
++        if self.forced_non_source_admitted {
++            self.statistics.last_backend = Some(Backend::Recursive);
++            let precision = network.edge_count() + 1;
++            let degree = setup
++                .lambda
++                .checked_mul(4)
++                .ok_or_else(|| overflow("residue field degree"))?;
++            let ring = Ring::new(degree, precision, meter)?;
++            let graph = Bipartite::from_boolean(network, pins, precision, meter)?;
++            let answer = recursive::contract_forced_non_source_admitted_root(
++                &graph,
++                &ring,
++                &mut self.statistics,
++                meter,
++            )?;
++            if answer.coordinates().iter().skip(1).any(|c| !c.is_zero()) {
++                return Err(integrity(
++                    "Boolean contraction did not return to the base coefficient ring",
++                ));
++            }
++            let value = answer.coordinates()[0].clone();
++            if value > (BigUint::one() << network.edge_count()) {
++                return Err(integrity("Boolean count exceeds assignment space"));
++            }
++            eprintln!(
++                "forced_count={} recursive_calls={} meter_steps={} value={}",
++                self.statistics.contractions,
++                self.statistics.recursive_calls,
++                meter.used,
++                value
++            );
++            return Ok(value);
++        }
+         if setup.parameters(edges, 0)?.is_none() || edges <= setup.leaf_size {
+             if self.functional_leaves && network.model.is_some() {
+                 self.statistics.last_backend = Some(Backend::Functional);
+diff --git a/crates/hashed-ecdl-tensor/src/contraction/packing.rs b/crates/hashed-ecdl-tensor/src/contraction/packing.rs
+index d9187feaca1..6a04be06ec3 100644
+--- a/crates/hashed-ecdl-tensor/src/contraction/packing.rs
++++ b/crates/hashed-ecdl-tensor/src/contraction/packing.rs
+@@ -255,6 +255,22 @@ pub(super) fn pack(
+     pack_labels(graph, parameters, rows, columns, true, meter)
+ }
+ 
++/// Conditional-expectation labels without the source variance, packet-count,
++/// port-balance or shrink admission bounds. Used only by the explicitly forced
++/// non-source-admitted research root; never selected by the default algorithm.
++pub(super) fn pack_forced_non_source_admitted(
++    graph: &Bipartite,
++    parameters: &Parameters,
++    meter: &mut Meter,
++) -> Result<Packing> {
++    let labels = parameters
++        .radix
++        .checked_pow(parameters.a as u32)
++        .ok_or_else(|| overflow("vertex labels"))?;
++    let (rows, columns) = conditional_labels(graph, labels, meter)?;
++    pack_labels(graph, parameters, rows, columns, false, meter)
++}
++
+ pub(super) fn pack_labels(
+     graph: &Bipartite,
+     parameters: &Parameters,
+diff --git a/crates/hashed-ecdl-tensor/src/contraction/recursive.rs b/crates/hashed-ecdl-tensor/src/contraction/recursive.rs
+index ebc92678072..9cf21d77b36 100644
+--- a/crates/hashed-ecdl-tensor/src/contraction/recursive.rs
++++ b/crates/hashed-ecdl-tensor/src/contraction/recursive.rs
+@@ -482,6 +482,37 @@ fn active(
+     recover(&jets, edges, parameters, ring, meter)
+ }
+ 
++/// One deliberately forced active root for the non-source-admitted research
++/// cell. The small alternative parameters bypass every source size/shrink
++/// admission guard. Exact direct contraction is used at each child; this is not
++/// a claimed execution of the source's asymptotic recursive regime.
++pub(super) fn contract_forced_non_source_admitted_root(
++    graph: &Bipartite,
++    ring: &Ring,
++    statistics: &mut Statistics,
++    meter: &mut Meter,
++) -> Result<Element> {
++    event(&mut statistics.recursive_calls, "forced recursive root count")?;
++    let parameters = Parameters {
++        radix: 2,
++        u: 1,
++        a: 2,
++        length: 4,
++        array: 16,
++    };
++    let packing = packing::pack_forced_non_source_admitted(graph, &parameters, meter)?;
++    active(
++        graph,
++        ring,
++        &parameters,
++        &packing,
++        false,
++        usize::MAX,
++        &mut |child, child_ring, work| brute_tensor(child, child_ring, statistics, work),
++        meter,
++    )
++}
++
+ pub(super) fn contract(
+     graph: &Bipartite,
+     ring: &Ring,
+diff --git a/crates/hashed-ecdl-tensor/src/lib.rs b/crates/hashed-ecdl-tensor/src/lib.rs
+index da1046e33b4..850f2e22d0c 100644
+--- a/crates/hashed-ecdl-tensor/src/lib.rs
++++ b/crates/hashed-ecdl-tensor/src/lib.rs
+@@ -59,6 +59,7 @@ pub mod width;
+ mod witness_policy;
+ 
+ pub use num_bigint::{BigInt, BigUint};
++use std::collections::BTreeMap;
+ 
+ /// Invalid input, exhausted resources, or a failed internal consistency check.
+ #[derive(Debug, Clone, PartialEq, Eq)]
+@@ -116,6 +117,9 @@ pub struct Meter {
+     pub curve_additions: u64,
+     /// Square-root extraction requests, counted once per `SquareRootContext::root` call.
+     pub square_roots: u64,
++    /// Weighted charge calls by their exact source label. This is the frozen
++    /// native-meter/v1 abstract price, not a calibrated bit-operation count.
++    pub by_label: BTreeMap<String, u64>,
+ }
+ impl Meter {
+     /// Start an operation with explicit bounds.
+@@ -125,6 +129,7 @@ impl Meter {
+             used: 0,
+             curve_additions: 0,
+             square_roots: 0,
++            by_label: BTreeMap::new(),
+         }
+     }
+     /// Charge before doing work; limits never wrap or become successful results.
+@@ -132,6 +137,14 @@ impl Meter {
+         if phase == "curve addition" {
+             self.curve_additions = self.curve_additions.saturating_add(n);
+         }
++        let label_total = self
++            .by_label
++            .get(phase)
++            .copied()
++            .unwrap_or(0)
++            .checked_add(n)
++            .ok_or_else(|| Error::Limit(format!("{phase}: label counter overflow")))?;
++        self.by_label.insert(phase.into(), label_total);
+         crate::metrics::work(n)?;
+         self.used = self
+             .used

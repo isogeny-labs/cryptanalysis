@@ -1,0 +1,62 @@
+Lane 9b validation receipt
+==========================
+Frozen study: prime-field-relation-lane-9b-20261210
+Validation completed: 2026-12-11 after provider-account resume.
+
+Lean pins
+---------
+Lean: leanprover/lean4:v4.35.0
+Mathlib: cfc55fc58714a59dc06e6e79edc6d1d95140d3c2
+Shared crypto-lean checkout: d3eb3b2a661637f7ee708cb247935cafb0fb10e6
+No crypto-lean file was edited.
+
+Direct elaboration and module production
+---------------------------------------
+From the lane9b directory:
+
+ELAN_TOOLCHAIN=leanprover/lean4:v4.35.0 lake --dir /home/adamburan/work/crypto-lean env lean -o Construction.olean Construction.lean
+ELAN_TOOLCHAIN=leanprover/lean4:v4.35.0 lake --dir /home/adamburan/work/crypto-lean env lean -o Interface.olean Interface.lean
+
+Both exited 0. construction-build.txt and lean-build.txt retain the #print
+axioms output. No declaration reports sorryAx or a custom research axiom.
+Construction reports only propext/Quot.sound or no axioms, as listed in
+REPORT.md. Interface reports propext, Classical.choice and Quot.sound.
+
+Fresh kernel replay
+-------------------
+From the lane9b directory, with the same toolchain:
+
+ELAN_TOOLCHAIN=leanprover/lean4:v4.35.0 lake --dir /home/adamburan/work/crypto-lean env bash -c 'export LEAN_PATH=.:$LEAN_PATH; leanchecker --fresh Interface'
+ELAN_TOOLCHAIN=leanprover/lean4:v4.35.0 lake --dir /home/adamburan/work/crypto-lean env bash -c 'export LEAN_PATH=.:$LEAN_PATH; leanchecker --fresh Construction'
+
+Both background commands completed with exit code 0. stdout/stderr were empty,
+so leanchecker-interface.txt and leanchecker-construction.txt are intentional
+zero-byte success receipts. The exit codes are recorded by the OpenCode
+background-result notifications.
+
+Report and diagram
+------------------
+Typst: 0.14.2 (b33de9de), invoked as:
+python3 make_report_pdf.py /tmp/opencode/lane9b-tools/typst
+
+REPORT.pdf validation with pypdf:
+- 10 pages after compact CI repackaging; report and visual content retained;
+- report text includes "Explicit coordinate-to-section family" and
+  "target_scalar_unique_iff_not_mem_range";
+- final page is "Interface diagram" and contains the SVG text;
+- PDF header and EOF markers present.
+The first and final pages were also rendered with PyMuPDF and visually read.
+mapping.svg parsed as valid XML. inputs.json and seed-manifest.json parsed as
+valid JSON. All relative local links in lane9b.md and REPORT.md resolve.
+A source grep found no sorry, sorryAx or admit token in the Lean sources or
+build receipts. git diff --check passed before commit.
+
+Scope boundary
+--------------
+The checks prove the coordinate interpolation identities, u=0 point/coefficient
+specialization, the public F_43 coordinate/inverse checks, and the linear
+scalar-uniqueness iff target-column-independence criterion. They do not prove
+scalar recovery, a global MW relation, Shioda--Tate, height bounds, generalized
+Jacobians, canonical lifts, toy point order 31, or the archived scalar 14.
+No numerical benchmark, randomized experiment, Sage job, cloud job, PCC claim,
+PR, or ordinary research-branch push was performed.

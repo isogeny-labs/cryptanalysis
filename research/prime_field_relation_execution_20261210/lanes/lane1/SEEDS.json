@@ -1,0 +1,58 @@
+{
+  "schema": "isogeny-labs/experiment-seeds/v1",
+  "study_id": "PRIME-FIELD-RELATION-LANE1-20261210",
+  "master_seed_hex": "0x000000000000013b",
+  "seed_width_bits": 64,
+  "seed_encoding": "unsigned big-endian hexadecimal; historical value 315 is provenance only",
+  "randomized_experiment": false,
+  "prng": {
+    "algorithm": "none",
+    "library": "none",
+    "version": "not_applicable",
+    "initialization": "not_applicable"
+  },
+  "instance_generation": {
+    "kind": "frozen_public_historical_inputs",
+    "new_curve_or_target_sampling": false,
+    "input_manifest_sha256": "5c6b83767bc68fa7c41638f51b8dfb5d2a3b0e2a30bedf4d6c99c9335ac7c0dd",
+    "historical_construction_seed": 315,
+    "historical_seed_status": "preserved as source metadata; no new historical seed is invented"
+  },
+  "logical_streams": [
+    {
+      "stream": "f4-deterministic",
+      "derivation": "no random stream; DRL normal strategy, fixed input order, maximum pair degree 32",
+      "sharing": "identical saved inputs for compatible arms"
+    },
+    {
+      "stream": "univariate-cantor-zassenhaus",
+      "derivation": "deterministic shifts 1,2,...,4096; no PRNG and no arm-dependent stream",
+      "sharing": "paired across every arm"
+    },
+    {
+      "stream": "execution-order",
+      "derivation": "fixed cell order toy-p17-d2,fp83-d3,fp101-d4,fp127-d5; then candidate,low-x,hash-x as applicable; then target index; then dense,original-four-branch,shared",
+      "sharing": "exact deterministic comparison; no scheduling randomness"
+    },
+    {
+      "stream": "replay",
+      "derivation": "repeat the first candidate, first low-x, and first hashx target in each cell under the identical frozen input and deterministic streams",
+      "sharing": "repeatability check only, not an independent replicate"
+    }
+  ],
+  "replicates": {
+    "independent": 0,
+    "repeatability_replays": 1,
+    "reason": "complete finite deterministic toy populations and exact operation counts; no statistical performance or timing inference"
+  },
+  "state_and_replay": {
+    "prng_state": "not_applicable",
+    "input_hashes": "inputs.json pins every bundle, summary, case, and historical capped input/result/solver hash",
+    "semantic_replay": "root sets, ordered witnesses, rank, recovered logs, and all operation counters must match exactly; wall clocks need not match",
+    "tolerances": "none"
+  },
+  "custody": {
+    "challenge_scalars": "none; all curves are public toys",
+    "target_scalars": "evaluator-only multiples of the public generator used for rank RHS and recovery checks; withheld from solver inputs"
+  }
+}

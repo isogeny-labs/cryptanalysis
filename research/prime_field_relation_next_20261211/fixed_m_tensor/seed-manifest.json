@@ -1,0 +1,67 @@
+{
+  "schema": "isogeny-labs/experiment-seeds/v1",
+  "study_id": "fixed-m-tensor-20261211",
+  "seed_width": 64,
+  "encoding": "exact-width lowercase hexadecimal, unsigned big-endian integer notation; the decimal value is passed to the named constructor",
+  "master_seed": "0x00000000000002bd",
+  "prngs": {
+    "native_source": {
+      "algorithm": "custom SplitMix64 in hashed-ecdl-tensor arithmetic::Seeded",
+      "initialization": "Seeded(701)",
+      "library": "native crate at crypto 81782b7101bd5e79f97138726c0363d397487310 plus frozen overlay",
+      "draws": "random_below rejection sampling supplies hash-prime, slot-seed, relation-scalar and square-root randomness in execution order"
+    },
+    "rho_neg_v2": {
+      "algorithm": "rand::rngs::StdRng (ChaCha12 through rand_chacha)",
+      "initialization": "StdRng::seed_from_u64(2026121101)",
+      "library_versions": "rand 0.8.8; rand_chacha 0.3.1; pinned by crypto 81782b7101bd5e79f97138726c0363d397487310 Cargo.lock",
+      "draws": "rho_walk_with_policy jump coefficients and start-stride coefficients only; the search itself is deterministic after setup"
+    }
+  },
+  "target_generation": {
+    "kind": "fixed synthetic evaluator fixture, not randomly generated",
+    "curve": "p=5,a=2,b=1,r=7,G=(0,1)",
+    "target": "Q=(3,3)=[3]G",
+    "custody": "The scalar 3 appears only in evaluator assertions and fixture documentation. Both solvers receive the curve, generator and target coordinates, not the scalar."
+  },
+  "streams": [
+    {
+      "stream_id": "N1.native-source.target-000",
+      "seed_hex": "0x00000000000002bd",
+      "seed_decimal": 701,
+      "instance": "fp5-r7",
+      "target_index": 0,
+      "phase": "complete native-source solve",
+      "pairing": "Same public target as N1.rho-neg-v2.target-000; algorithm-internal randomness is intentionally independent because draw semantics differ."
+    },
+    {
+      "stream_id": "N1.rho-neg-v2.target-000",
+      "seed_hex": "0x0000000078c4278d",
+      "seed_decimal": 2026121101,
+      "instance": "fp5-r7",
+      "target_index": 0,
+      "phase": "complete same-target rho.negation_v2 solve",
+      "pairing": "Same public target as N1.native-source.target-000; independent algorithm stream, not a claim that equal numeric seeds would pair draws."
+    }
+  ],
+  "replicates": [
+    {
+      "replicate_id": "R1",
+      "streams": "the two frozen streams above",
+      "role": "initial complete pair"
+    },
+    {
+      "replicate_id": "R1-replay",
+      "streams": "intentional reuse of the two frozen streams above",
+      "role": "repeatability/plumbing check only; not an independent sample and not a noise estimate"
+    }
+  ],
+  "scheduling": {
+    "order": "native source then rho.negation_v2 inside each deterministic runner invocation; no randomized scheduling and no timing comparison",
+    "workers": 1,
+    "logical_shards": 1
+  },
+  "formal_cells": "F1-F3 are deterministic source/proof audits and consume no PRNG stream.",
+  "native_width": "Not executed; no stream allocated.",
+  "duplicate_policy": "The only duplicate seeds are the explicitly labeled R1-replay repeatability checks. No independent performance replicate or held-out statistical claim is made."
+}
