@@ -35,8 +35,10 @@ For each prime independently:
    this short model. Count the curve with the existing exact small-curve
    counter and determine point orders by repeated `Ec::add`.
 3. Let `r` be the largest prime occurring as a point order. Choose as `G` the
-   lexicographically first original-model point of order `r`. If no prime
-   order at least 5 exists, the cell is invalid/inconclusive, not negative.
+   lexicographically first original-model point of order `r`. Under the
+   pre-outcome A1 amendment the floor is `r>=2`; p=31 is retained as an
+   explicit degenerate order-2 control, not dropped or replaced. Its empty
+   pair panel is vacuous and is not evidence of relation absence.
 4. The fixed base is `[G,2G,...,kG]`, `k=min(6,r-1)`, in that order. Its
    public coefficients `1,...,k` are known. No target-dependent or
    outcome-dependent base change is allowed.

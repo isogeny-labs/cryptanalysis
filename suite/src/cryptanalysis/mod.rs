@@ -117,6 +117,7 @@ pub mod certicom_dlp;
 pub mod certicom_dlp_cli;
 pub mod cga_hnc;
 pub mod cheon_attack;
+pub mod cheon_lift;
 pub mod cipher_registry;
 pub mod cm_canonical_lift;
 pub mod coleman_integration;

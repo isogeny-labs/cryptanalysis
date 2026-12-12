@@ -33,3 +33,7 @@ Catalog revision `d47bbc4827ae4884b5df841f6110b2f2`, refreshed 2026-11-20.
 ## Execution state
 
 Protocol, predictions, deterministic seed manifest and input are frozen before outcomes. Rust implementation and results will be appended after the checkpointed run. No benchmark or wall-time claim is planned; the cost comparison uses the frozen charged-API model, so no benchrec timing record is applicable.
+
+## Pre-outcome implementation controls
+
+The initial driver dependency path was corrected before compilation. Exact rational arithmetic then passed a planted `2P-Q=O` control. The first fixed-base control rejected p=31 because its source group has no odd-order point, consistent with the indexed eligibility specification's order-32 warning. `AMENDMENT-20261211-A1.md` retains p=31 as an explicit degenerate order-2, one-base-point control rather than dropping or replacing it. No relation outcome rows existed at amendment time. Initial type/selection test failures are implementation controls, not mathematical negative results.
