@@ -7,3 +7,11 @@ Compare the scalar derivative builder at commit `23236b99a110f0e782e80dbf88af544
 The timed comparison uses the same nine polynomials, bases, center limit, and precision. Collect six alternating AB/BA pairs and six scalar/scalar control pairs for construction. The timer includes allocating and releasing both output tables. Keep direct and warm query timings from the same input run. No new randomness is used. The factored builder uses a caller-provided scratch coefficient budget and reports budget exhaustion. Its existing scalar counterpart remains available for sparse and wider layouts.
 
 Record setup time, online time, table payload model, the source revision, and the exact output and timing digests. The experiment succeeds on complete exact parity and measured resource reporting. Faster construction is the tested hypothesis.
+
+## Last-use product circuit working storage
+
+Compile the existing balanced shared product DAG into a topological program that reuses a value slot after its final read. Retain all requested outputs until result collection. Instructions read their operands before writing the destination, so a multiplication can overwrite its final-use input. The schedule changes value storage and instruction metadata while preserving the arithmetic operations.
+
+Use the same three factor patterns at degrees through 64 and through 128 over the field of order 257. Compare the scheduled evaluator against both full-retention evaluation and dense Horner at every field element. Test repeated operands, duplicate outputs, empty products, and an empty output list. Add a scheduled-slot record per fixture and check that removing the added records recovers the prior exact output byte-for-byte. Separately report working value slots and persistent instruction bytes. No randomness is introduced.
+
+Time six alternating warm A/B pairs over all inputs per fixture and six A/A controls. Record schedule construction separately. Report the exact output and raw timing digests. Success requires exact parity, measured costs, and explicit slot and metadata accounting.
