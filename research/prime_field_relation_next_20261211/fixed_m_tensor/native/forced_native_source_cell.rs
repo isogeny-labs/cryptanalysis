@@ -5,7 +5,7 @@
 //! weighted `Meter::charge` calls, with every label retained. No wall-time,
 //! bit-operation, native-width or practical-ECDLP claim is made.
 
-use crypto::cryptanalysis::ic_boundary::{
+use crypto_lib::cryptanalysis::ic_boundary::{
     rho_walk_with_policy, CountedGroup, GroupOps, NegationClasses, RhoWalk, WalkPolicy,
 };
 use hashed_ecdl_tensor::arithmetic::Seeded;
