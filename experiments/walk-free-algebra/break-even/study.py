@@ -17,6 +17,7 @@ import subprocess
 SEEDS = (0x2D9CE04B950A73D1, 0x7B089CA6D4362FE5)
 DEGREES = ((13, 41), (7, 19), (5, 11), (3, 8))
 PREFIXES = (1, 64, 1024, 8192)
+REFINED_PREFIXES = (64, 80, 96, 112, 128, 160, 192, 256, 1024)
 MAX_BYTES = 128 << 20
 TIMEOUT = 45
 
@@ -85,13 +86,14 @@ def generate(folder):
     print(f"Frozen {len(cases)} fixtures. Manifest SHA-256 {sha256(folder / 'manifest.json')}")
 
 
-def invoke(binary, fixture, arm, cpu):
+def invoke(binary, fixture, arm, cpu, prefixes):
     def restrict():
         os.sched_setaffinity(0, {cpu})
         resource.setrlimit(resource.RLIMIT_AS, (MAX_BYTES, MAX_BYTES))
 
     try:
-        command = subprocess.run([binary, fixture, arm], capture_output=True, text=True,
+        arguments = [binary, fixture, arm, ",".join(map(str, prefixes))]
+        command = subprocess.run(arguments, capture_output=True, text=True,
                                  preexec_fn=restrict, timeout=TIMEOUT)
     except subprocess.TimeoutExpired as exc:
         return {"status": "timeout",
@@ -100,7 +102,7 @@ def invoke(binary, fixture, arm, cpu):
     return {"status": command.returncode, "stdout": command.stdout, "stderr": command.stderr}
 
 
-def run(binary, folder, expected_hash, raw_path):
+def run(binary, folder, expected_hash, raw_path, refine):
     manifest_path = folder / "manifest.json"
     assert sha256(manifest_path) == expected_hash, "fixture manifest hash mismatch"
     manifest = json.loads(manifest_path.read_text())
@@ -108,6 +110,13 @@ def run(binary, folder, expected_hash, raw_path):
     for entry in manifest["fixtures"]:
         fixture = folder / f"{entry['id']}.tsv"
         assert sha256(fixture) == entry["sha256"], f"input mismatch for {entry['id']}"
+    selected = manifest["fixtures"]
+    prefixes = PREFIXES
+    if refine:
+        prefixes = REFINED_PREFIXES
+        selected = [case for case in selected if case["density"] == "dense" and case["radius"] == 1
+                    and (case["dimension"], case["degree"]) in ((3, 11), (4, 8))]
+        assert len(selected) == 4
     cpu = min(os.sched_getaffinity(0))
     binary = binary.resolve()
     with raw_path.open("x", encoding="utf-8") as raw:
@@ -116,11 +125,12 @@ def run(binary, folder, expected_hash, raw_path):
 
         write({"kind": "provenance", "fixture_sha256": expected_hash, "worker_sha256": sha256(binary),
                "python": platform.python_version(), "host": platform.platform(), "cpu": cpu,
-               "as_limit_bytes": MAX_BYTES, "timeout_seconds": TIMEOUT})
-        for index, entry in enumerate(manifest["fixtures"], 1):
+               "as_limit_bytes": MAX_BYTES, "timeout_seconds": TIMEOUT,
+               "prefixes": prefixes, "cases": [case["id"] for case in selected]})
+        for index, entry in enumerate(selected, 1):
             label = entry["id"]
             fixture = folder / f"{label}.tsv"
-            check = invoke(binary, fixture, "check", cpu)
+            check = invoke(binary, fixture, "check", cpu, prefixes)
             write({"kind": "check", "case": label, **check})
             for kind, count in (("ab", 6), ("aa", 2)):
                 for replicate in range(count):
@@ -128,19 +138,19 @@ def run(binary, folder, expected_hash, raw_path):
                     if replicate % 2:
                         order = order[::-1]
                     for position, arm in enumerate(order):
-                        result = invoke(binary, fixture, arm, cpu)
+                        result = invoke(binary, fixture, arm, cpu, prefixes)
                         write({"kind": kind, "case": label, "replicate": replicate, "position": position,
                                "arm": arm, **result})
-            print(f"{index}/{len(manifest['fixtures'])} {label} parity_status={check['status']}", flush=True)
+            print(f"{index}/{len(selected)} {label} parity_status={check['status']}", flush=True)
 
 
-def parse_worker(event):
+def parse_worker(event, prefixes):
     rows = [line.split("\t") for line in event["stdout"].splitlines()]
-    if event["status"] != 0 or len(rows) != 5 or rows[0][0] != "setup":
+    if event["status"] != 0 or len(rows) != len(prefixes) + 1 or rows[0][0] != "setup":
         return None
     setup, rss, baseline_peak, setup_peak, model = map(int, rows[0][1:])
     measurements = {}
-    for row, prefix in zip(rows[1:], PREFIXES):
+    for row, prefix in zip(rows[1:], prefixes):
         assert row[0] == "query" and int(row[1]) == prefix
         warm, peak, checksum = map(int, row[2:])
         measurements[prefix] = {"setup": setup, "rss": rss, "baseline_peak": baseline_peak,
@@ -167,13 +177,17 @@ def summarize(folder, raw_path, output):
     manifest = json.loads((folder / "manifest.json").read_text())
     events = [json.loads(line) for line in raw_path.read_text().splitlines()]
     assert events[0]["fixture_sha256"] == sha256(folder / "manifest.json")
-    by_case = {entry["id"]: [] for entry in manifest["fixtures"]}
+    prefixes = events[0].get("prefixes", PREFIXES)
+    selected = set(events[0].get("cases", (entry["id"] for entry in manifest["fixtures"])))
+    by_case = {label: [] for label in selected}
     for event in events[1:]:
         by_case[event["case"]].append(event)
     rows = []
     checks = []
     for case_spec in manifest["fixtures"]:
         label = case_spec["id"]
+        if label not in selected:
+            continue
         measurements = by_case[label]
         assert len(measurements) == 17, f"incomplete recording for {label}"
         check = measurements[0]
@@ -182,12 +196,12 @@ def summarize(folder, raw_path, output):
         ab = {}
         aa = {}
         for event in measurements[1:]:
-            parsed = parse_worker(event)
+            parsed = parse_worker(event, prefixes)
             if event["kind"] == "ab":
                 ab.setdefault(event["replicate"], {})[event["arm"]] = parsed
             else:
                 aa.setdefault(event["replicate"], {})[event["position"]] = parsed
-        for prefix in PREFIXES:
+        for prefix in prefixes:
             h, t = [], []
             for pair in ab.values():
                 if pair.get("horner") and pair.get("taylor"):
@@ -227,6 +241,7 @@ def main():
     launch.add_argument("fixtures", type=Path)
     launch.add_argument("manifest_sha256")
     launch.add_argument("raw", type=Path)
+    launch.add_argument("--refine", action="store_true")
     summary = commands.add_parser("summarize")
     summary.add_argument("fixtures", type=Path)
     summary.add_argument("raw", type=Path)
@@ -235,7 +250,7 @@ def main():
     if args.command == "generate":
         generate(args.fixtures)
     elif args.command == "run":
-        run(args.binary, args.fixtures, args.manifest_sha256, args.raw)
+        run(args.binary, args.fixtures, args.manifest_sha256, args.raw, args.refine)
     else:
         summarize(args.fixtures, args.raw, args.summary)
 

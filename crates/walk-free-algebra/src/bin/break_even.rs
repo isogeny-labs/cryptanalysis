@@ -125,13 +125,14 @@ fn memory() -> Result<Memory> {
 
 fn timed_queries(
     fixture: &Fixture,
+    prefixes: &[usize],
     evaluate: impl Fn(&[i128]) -> walk_free_algebra::Result<i128>,
 ) -> Result<()> {
     let mut checksum = 0i128;
     let mut expected = 0i128;
     let mut total_ns = 0u128;
     let mut previous = 0;
-    for count in PREFIXES {
+    for &count in prefixes {
         let start = Instant::now();
         for &index in &fixture.queries[previous..count] {
             let point = &fixture.points[index];
@@ -156,10 +157,22 @@ fn main() -> Result<()> {
     let mut args = env::args_os().skip(1);
     let path = args.next().ok_or("missing fixture path")?;
     let arm = args.next().ok_or("expected check, horner, or taylor")?;
+    let prefixes = if let Some(arg) = args.next() {
+        let text = arg.to_str().ok_or("invalid prefix list")?;
+        numbers::<usize>(&text.replace(',', " "))?
+    } else {
+        PREFIXES.to_vec()
+    };
     if args.next().is_some() {
         return Err("unexpected argument".into());
     }
     let fixture = Fixture::read(Path::new(&path))?;
+    if prefixes.first().copied().unwrap_or(0) == 0
+        || prefixes.last().copied().unwrap_or(0) > fixture.queries.len()
+        || prefixes.windows(2).any(|pair| pair[0] >= pair[1])
+    {
+        return Err("prefixes must be increasing positive counts within the fixture".into());
+    }
     if arm == "check" {
         return fixture.check();
     }
@@ -174,7 +187,7 @@ fn main() -> Result<()> {
             baseline.peak_kib,
             memory()?.peak_kib
         );
-        timed_queries(&fixture, |point| horner.evaluate(point))
+        timed_queries(&fixture, &prefixes, |point| horner.evaluate(point))
     } else if arm == "taylor" {
         let taylor = black_box(fixture.taylor()?);
         let ns = start.elapsed().as_nanos();
@@ -185,7 +198,7 @@ fn main() -> Result<()> {
             memory()?.peak_kib,
             taylor.size().model_bytes
         );
-        timed_queries(&fixture, |point| taylor.evaluate(point))
+        timed_queries(&fixture, &prefixes, |point| taylor.evaluate(point))
     } else {
         Err("expected check, horner, or taylor".into())
     }
