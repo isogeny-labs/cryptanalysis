@@ -1376,6 +1376,8 @@ pub fn validate_from_protocol(protocol_path: &Path, output_path: &Path) -> Resul
     let frozen_protocol = PathBuf::from(protocol["sources"]["protocol"].as_str().unwrap());
     let frozen_seeds = PathBuf::from(protocol["sources"]["seed_manifest"].as_str().unwrap());
     let input_manifest = PathBuf::from(protocol["sources"]["input_manifest"].as_str().unwrap());
+    let historical_predictions = PathBuf::from(protocol["sources"]["historical_predictions"].as_str().ok_or_else(|| "missing restored historical predictions".to_string())?);
+    require_digest(&historical_predictions, &protocol["sources"]["historical_predictions_sha256"])?;
     require_digest(&frozen_protocol, &protocol["sources"]["protocol_sha256"])?;
     require_digest(&frozen_seeds, &protocol["sources"]["seed_manifest_sha256"])?;
     require_digest(

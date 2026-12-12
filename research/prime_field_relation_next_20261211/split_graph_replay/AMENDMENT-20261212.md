@@ -1,0 +1,9 @@
+# Pre-outcome replay amendment: restore the frozen prediction bytes
+
+The first replay command, recorded in `benchmarks/records/20261212T0429Z-prime-split-graph-independent-replay-r1.json`, exited 1 before creating a receipt: `predictions digest differs from protocol`. No target, cap, root, witness, rank, or cost outcome was produced.
+
+The cause is an integration mismatch, not a scientific result. The frozen historical `PROTOCOL.json` pins `PREDICTIONS.md` SHA-256 `0503fd30c71f0162ee50853d90a78b77184d32ec0d45eb998605d3a78c4abe22`, which is the bytes at producer commit `039e6a729`. Integrated commit `4a7019a3d` later added two `[pcc:unverified]` prose tags to the tracked historical predictions, producing SHA-256 `36a84ce1b7a995ebeb3cd8d82f4e949c6d71f6359339cf03ad4d34ca7191faf5` without changing the protocol pin. The historical file is not edited by this lane.
+
+Before any successful replay or fresh outcome, the replay protocol was amended from SHA-256 `55a8346fb64681f0d7d6dfece7924da7211f27c62826dd643e240ba08e8a6c69` to `d2b8e7c30397a28748c223c83d7e1da706d4529adece30118e99551451c7eb42`. The amendment only names a separate `/tmp/opencode/prime-field-split-graph-replay-20261212/frozen-historical/` directory containing the original protocol, seeds, inputs, and predictions bytes recovered from `039e6a729`; their four SHA-256 values are respectively `b6b93fcaa7d41c4b2900ed8ac380b9531b5fc3da7904dc7aeb87f8c2a25fc88a`, `653215fc6e64322efa71520ee23c8a561207abecf0b31c9c7e2839792740ede1`, `5c6b83767bc68fa7c41638f51b8dfb5d2a3b0e2a30bedf4d6c99c9335ac7c0dd`, and `0503fd30c71f0162ee50853d90a78b77184d32ec0d45eb998605d3a78c4abe22`. The independent validator now checks the restored prediction pin explicitly.
+
+No cell, seed, target, arm, acceptance rule, mathematical statement, or cost-accounting rule changed. The failed r1 record is closed invalid; the replay rerun uses a new r2 record. All outcomes remain `[pcc:unverified]`.
