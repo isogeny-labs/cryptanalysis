@@ -1,0 +1,1008 @@
+//! Check common neighbors and triple intersections on basis images. Extends join_adjacency.rs.
+
+use std::collections::BTreeSet;
+const EDGES: [(usize, usize); 6] = [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)];
+type Vector = [usize; 6];
+
+fn mul(q: usize, x: usize, y: usize) -> usize {
+    match q {
+        4 | 9 => {
+            let p = if q == 4 { 2 } else { 3 };
+            let (a, b, c, d) = (x % p, x / p, y % p, y / p);
+            // i² = i + 1 in F4 and i² = -1 in F9.
+            let constant = (a * c + (p - 1) * b * d) % p;
+            let linear = (a * d + b * c + if p == 2 { b * d } else { 0 }) % p;
+            constant + p * linear
+        }
+        2 | 3 | 5 | 7 => x * y % q,
+        _ => unreachable!(),
+    }
+}
+
+fn digits<const N: usize>(mut code: usize, q: usize) -> [usize; N] {
+    std::array::from_fn(|_| {
+        let a = code % q;
+        code /= q;
+        a
+    })
+}
+
+fn permute(s: [usize; 4]) -> Vector {
+    EDGES.map(|(i, j)| {
+        let (a, b) = (s[i], s[j]);
+        EDGES
+            .iter()
+            .position(|&e| e == (a.min(b), a.max(b)))
+            .unwrap()
+    })
+}
+
+type Perm = [usize; 4];
+
+type Diag = [usize; 4];
+const ID: Perm = [0, 1, 2, 3];
+const ONE: Diag = [1; 4];
+
+fn vertices(d: Diag) -> Perm {
+    [1, d[1], d[2], d[3]]
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct Elem {
+    // The stored permutation reads input labels. Projection is its inverse.
+    s: Perm,
+    d: Diag,
+}
+
+// Each basis vector has a single nonzero image entry. Store its index and value.
+type Images = [(usize, usize); 6];
+fn images(q: usize, x: Elem) -> Images {
+    let mut result = [(0, 0); 6];
+    let v = vertices(x.d);
+    for (out, src) in permute(x.s).into_iter().enumerate() {
+        let (i, j) = EDGES[out];
+        result[src] = (out, mul(q, x.d[0], mul(q, v[i], v[j])));
+    }
+    result
+}
+fn compose(q: usize, a: Images, b: Images) -> Images {
+    b.map(|(i, c)| (a[i].0, mul(q, a[i].1, c)))
+}
+
+fn permutations(group: usize) -> Vec<Perm> {
+    let mut perms = Vec::new();
+    for code in 0..256 {
+        let s: Perm = digits(code, 4);
+        if (0..4).any(|i| s[..i].contains(&s[i])) {
+            continue;
+        }
+        let p = permute(s);
+        if group < 2 && ![0, 5].contains(&p[0]) {
+            continue;
+        }
+        if group == 0 && ![1, 4].contains(&p[1]) {
+            continue;
+        }
+        perms.push(s);
+    }
+    assert_eq!(perms.len(), [4, 8, 24][group]);
+    perms
+}
+
+fn inverse(q: usize, m: Images) -> Images {
+    let mut out = [(0, 0); 6];
+    for (i, (j, c)) in m.into_iter().enumerate() {
+        out[j] = (i, (1..q).find(|&z| mul(q, z, c) == 1).unwrap());
+    }
+    out
+}
+
+fn div(q: usize, x: usize, y: usize) -> usize {
+    (1..q).find(|&z| mul(q, y, z) == x).unwrap()
+}
+
+// Close each subgroup under adjoining each remaining permutation.
+// Every subgroup has a finite generating list, so this reaches all of them.
+fn all_subgroups() -> Vec<Vec<Perm>> {
+    let full = permutations(2);
+    let mut groups = vec![vec![ID]];
+    let mut pos = 0;
+    while pos < groups.len() {
+        let h = groups[pos].clone();
+        pos += 1;
+        for &s in &full {
+            if h.contains(&s) {
+                continue;
+            }
+            let mut gens = h.clone();
+            gens.push(s);
+            let mut next = gens.clone();
+            let mut index = 0;
+            while index < next.len() {
+                let x = next[index];
+                index += 1;
+                for &y in &gens {
+                    let z = y.map(|i| x[i]);
+                    if !next.contains(&z) {
+                        next.push(z);
+                    }
+                }
+            }
+            next.sort();
+            if !groups.contains(&next) {
+                groups.push(next);
+            }
+        }
+    }
+    assert_eq!(groups.len(), 30);
+    groups
+}
+
+fn coordinates(q: usize, s: Perm, d: Diag) -> (usize, Diag) {
+    let f = (0..4).find(|&i| s[i] == i).unwrap();
+    let v = vertices(d);
+    let r = mul(q, d[0], mul(q, v[f], v[f]));
+    (r, v.map(|a| div(q, a, v[f])))
+}
+
+fn witness(q: usize, s: Perm, b: Diag) -> Images {
+    // Solve e[i] / e[s[i]] = b[i] around the moving cycle.
+    let mut v = ONE;
+    let mut i = (0..4).find(|&i| s[i] != i).unwrap();
+    for _ in 0..2 {
+        v[s[i]] = div(q, v[i], b[i]);
+        i = s[i];
+    }
+    let mut d = v.map(|a| div(q, a, v[0]));
+    d[0] = 1;
+    images(q, Elem { s: ID, d })
+}
+
+// On the normalized model, weights on edges avoiding the fixed vertex
+// are u and the three incident weights are u*a, since a² = 1.
+fn signs(q: usize, f: usize, z: Images) -> (usize, usize) {
+    let mut weights = [0; 2];
+    for (k, (i, j)) in EDGES.into_iter().enumerate() {
+        let index = usize::from(i == f || j == f);
+        let c = z[k].1;
+        assert_eq!(mul(q, c, c), 1);
+        assert!(weights[index] == 0 || weights[index] == c);
+        weights[index] = c;
+    }
+    (weights[0], div(q, weights[1], weights[0]))
+}
+
+// Check a*x = y*a one basis image at a time.
+fn carries(q: usize, a: &Images, x: &Images, y: &Images) -> bool {
+    (0..6).all(|j| {
+        let (k, c) = x[j];
+        let (l, d) = a[j];
+        a[k].0 == y[l].0 && mul(q, a[k].1, c) == mul(q, y[l].1, d)
+    })
+}
+
+// Find the stationary vertex from the edge permutation alone.
+// The fixed diagonal is constant on each of the two edge orbits.
+fn predicted_center(q: usize, h: &[Perm], set: &[Images; 6], eye: Images) -> BTreeSet<Images> {
+    let v = *set
+        .iter()
+        .find(|&&v| v != eye && compose(q, v, v) == inverse(q, v))
+        .unwrap();
+    let s = h
+        .iter()
+        .find(|&&s| {
+            let read = permute(s);
+            v.iter().enumerate().all(|(i, &(j, _))| read[j] == i)
+        })
+        .unwrap();
+    let f = (0..4).find(|&j| s[j] == j).unwrap();
+    let mut predicted = BTreeSet::new();
+    for incident in 1..q {
+        for opposite in 1..q {
+            let diag = std::array::from_fn(|k| {
+                let (i, j) = EDGES[k];
+                (k, if i == f || j == f { incident } else { opposite })
+            });
+            assert!(predicted.insert(diag));
+        }
+    }
+    predicted
+}
+
+// Close the identity under right multiplication by the generators.
+// In a finite group positive powers already contain the inverses.
+fn generated(q: usize, eye: Images, seeds: BTreeSet<Images>) -> BTreeSet<Images> {
+    let mut group = BTreeSet::from([eye]);
+    let mut queue = vec![eye];
+    while let Some(a) = queue.pop() {
+        for &b in &seeds {
+            let c = compose(q, a, b);
+            if group.insert(c) {
+                queue.push(c);
+            }
+        }
+    }
+    group
+}
+
+// Enumerate every union of rotation cosets containing the identity coset.
+fn interval(
+    q: usize,
+    eye: Images,
+    rot: &BTreeSet<Images>,
+    full: &BTreeSet<Images>,
+    sets: &BTreeSet<BTreeSet<Images>>,
+    joins: &BTreeSet<BTreeSet<Images>>,
+    ambient: &[(Images, Images)],
+) -> [usize; 13] {
+    let mut flags = 0;
+    let mut point_pairs = 0;
+    let mut line_pairs = 0;
+    let mut complements = 0;
+    let mut rest = full - rot;
+    let mut cosets = Vec::new();
+    while let Some(&a) = rest.first() {
+        let coset: BTreeSet<_> = rot.iter().map(|&b| compose(q, a, b)).collect();
+        for b in &coset {
+            assert!(rest.remove(b));
+        }
+        cosets.push(coset);
+    }
+    for &a in full {
+        assert!(rot.contains(&compose(q, a, a)));
+        for &b in full {
+            assert!(rot.contains(&compose(q, compose(q, a, b), inverse(q, compose(q, b, a)))));
+        }
+        assert!(rot
+            .iter()
+            .all(|&b| rot.contains(&compose(q, compose(q, a, b), inverse(q, a)))));
+    }
+    let signs: BTreeSet<_> = full
+        .iter()
+        .copied()
+        .filter(|&c| compose(q, c, c) == eye && full.iter().all(|b| carries(q, &c, b, b)))
+        .collect();
+    let flat = generated(q, eye, rot | &signs);
+    let mut points = BTreeSet::new();
+    let mut lines = BTreeSet::new();
+    let mut subgroups = BTreeSet::new();
+    let mut cyclic = 0;
+    let mut abelian = 0;
+    let mut six = BTreeSet::new();
+    let mut twelve = BTreeSet::new();
+    let mut count = 0;
+    for mask in 0usize..1 << cosets.len() {
+        let mut set = rot.clone();
+        for (i, c) in cosets.iter().enumerate() {
+            if mask >> i & 1 == 1 {
+                set.extend(c);
+            }
+        }
+        if !set
+            .iter()
+            .all(|&a| set.iter().all(|&b| set.contains(&compose(q, a, b))))
+        {
+            continue;
+        }
+        count += 1;
+        assert_eq!(
+            &set.iter()
+                .map(|&a| compose(q, a, a))
+                .collect::<BTreeSet<_>>(),
+            rot
+        );
+        assert!(subgroups.insert(set.clone()));
+        if set.len() == 6 {
+            points.insert(set.clone());
+        }
+        if set.len() == 12 {
+            lines.insert(set.clone());
+        }
+        let comm = set.iter().all(|a| set.iter().all(|b| carries(q, a, b, b)));
+        match (set.len(), comm) {
+            (3, true) => assert_eq!(&set, rot),
+            (6, true) => {
+                assert!(set
+                    .iter()
+                    .any(|&a| generated(q, eye, BTreeSet::from([a])) == set));
+                assert!(set.is_subset(&flat));
+                cyclic += 1;
+            }
+            (6, false) => {
+                six.insert(set);
+            }
+            (12, true) => {
+                assert_eq!(set, flat);
+                abelian += 1;
+            }
+            (12, false) => {
+                assert_eq!(sets.iter().filter(|s| s.is_subset(&set)).count(), 2);
+                twelve.insert(set);
+            }
+            (24, false) => assert_eq!(&set, full),
+            _ => panic!("unexpected intermediate subgroup"),
+        }
+    }
+    assert_eq!(&six, sets);
+    if q == 2 || q == 4 {
+        assert_eq!(points.len(), 1);
+        assert!(lines.is_empty());
+    } else {
+        assert_eq!(points.len(), 7);
+        assert_eq!(lines.len(), 7);
+        for a in &points {
+            let degree = lines.iter().filter(|l| a.is_subset(l)).count();
+            assert_eq!(degree, 3);
+            flags += degree;
+            assert_eq!(a.is_subset(&flat), !six.contains(a));
+            for b in &points {
+                if a >= b {
+                    continue;
+                }
+                point_pairs += 1;
+                let join = generated(q, eye, a | b);
+                assert!(lines.contains(&join));
+                assert_eq!(
+                    lines
+                        .iter()
+                        .filter(|l| a.is_subset(l) && b.is_subset(l))
+                        .count(),
+                    1
+                );
+            }
+        }
+        for a in &lines {
+            assert_eq!(points.iter().filter(|p| p.is_subset(a)).count(), 3);
+            for b in &lines {
+                if a >= b {
+                    continue;
+                }
+                line_pairs += 1;
+                let meet = a & b;
+                assert!(points.contains(&meet));
+                assert_eq!(
+                    points
+                        .iter()
+                        .filter(|p| p.is_subset(a) && p.is_subset(b))
+                        .count(),
+                    1
+                );
+                if joins.contains(a) && joins.contains(b) {
+                    let complement = six.iter().all(|p| p.is_subset(a) != p.is_subset(b));
+                    assert_eq!(complement, meet.is_subset(&flat));
+                    complements += usize::from(complement);
+                }
+            }
+        }
+    }
+    assert_eq!(&twelve, joins);
+    let mut actions = [0; 3];
+    let mut stable = 0;
+    let mut stats = [0usize; 3];
+    // Order the actual points by type. Each line is uniquely identified by its
+    // incident points, so its image is forced by a candidate point permutation.
+    if !lines.is_empty() {
+        let labels: Vec<_> = six.iter().chain(points.difference(&six)).collect();
+        let blocks: BTreeSet<_> = lines
+            .iter()
+            .map(|l| {
+                let mut b: Vec<_> = labels
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, p)| p.is_subset(l).then_some(i))
+                    .collect();
+                b.sort();
+                b
+            })
+            .collect();
+        assert_eq!(blocks.len(), 7);
+        let mut lifts = BTreeSet::new();
+        let mut image = BTreeSet::new();
+        let mut kernel = BTreeSet::new();
+        for a in permutations(2) {
+            for b in permutations(2).into_iter().filter(|s| s[3] == 3) {
+                if blocks.iter().all(|l| {
+                    let mut line: Vec<_> = l
+                        .iter()
+                        .map(|&i| if i < 4 { a[i] } else { 4 + b[i - 4] })
+                        .collect();
+                    line.sort();
+                    blocks.contains(&line)
+                }) {
+                    assert!(lifts.insert(a));
+                    image.insert(b);
+                    if b == ID {
+                        assert_eq!(a.map(|i| a[i]), ID);
+                        if a != ID {
+                            assert!((0..4).all(|i| a[i] != i));
+                        }
+                        kernel.insert(a);
+                    }
+                }
+            }
+        }
+        actions = [lifts.len(), image.len(), kernel.len()];
+        assert_eq!(actions, [24, 6, 4]);
+        for a in &kernel {
+            for b in &kernel {
+                assert!(kernel.contains(&a.map(|i| b[i])));
+            }
+        }
+    }
+    if !ambient.is_empty() {
+        // Test setwise stability of each subgroup, not elementwise fixation.
+        for &(a, i) in ambient {
+            let fixes = |s: &BTreeSet<Images>| {
+                s.iter()
+                    .all(|&v| s.contains(&compose(q, compose(q, a, v), i)))
+            };
+            assert_eq!(fixes(full), fixes(sets.first().unwrap()));
+            if fixes(full) {
+                stable += 1;
+                assert!(fixes(rot));
+                assert!(points.iter().all(fixes));
+                assert!(lines.iter().all(fixes));
+            }
+        }
+        assert_eq!(stable, 6 * (q - 1).pow(2));
+        // Compute the rotation normalizer and its center independently.
+        let norm: BTreeSet<_> = ambient
+            .iter()
+            .filter(|(a, i)| {
+                rot.iter()
+                    .all(|&v| rot.contains(&compose(q, compose(q, *a, v), *i)))
+            })
+            .map(|x| x.0)
+            .collect();
+        let center: BTreeSet<_> = norm
+            .iter()
+            .copied()
+            .filter(|a| norm.iter().all(|v| carries(q, a, v, v)))
+            .collect();
+        let ab: BTreeSet<_> = center
+            .iter()
+            .flat_map(|&c| rot.iter().map(move |&v| compose(q, v, c)))
+            .collect();
+        assert_eq!(norm.len(), stable);
+        assert_eq!(center.len(), (q - 1).pow(2));
+        assert_eq!(ab.len(), 3 * center.len());
+        // One representative interval per field and vertex subgroup.
+        // Compare the stabilizers map by map and retain every conjugate.
+        let mut union = BTreeSet::new();
+        for subgroup in &subgroups {
+            let comm = subgroup
+                .iter()
+                .all(|a| subgroup.iter().all(|b| carries(q, a, b, b)));
+            let expect = if comm { &ab } else { &center };
+            let mut orbit = BTreeSet::new();
+            for &(a, i) in ambient {
+                let image: BTreeSet<_> = subgroup
+                    .iter()
+                    .map(|&v| compose(q, compose(q, a, v), i))
+                    .collect();
+                assert_eq!(&image == subgroup, norm.contains(&a));
+                assert_eq!(
+                    subgroup.iter().all(|v| carries(q, &a, v, v)),
+                    expect.contains(&a)
+                );
+                orbit.insert(image);
+            }
+            assert_eq!(orbit.len() * norm.len(), ambient.len());
+            for s in orbit {
+                assert!(union.insert(s));
+            }
+        }
+        assert_eq!(union.len() * norm.len(), ambient.len() * count);
+        stats = [count, union.len(), count * ambient.len()];
+    }
+    assert_eq!(
+        (cosets.len(), count, cyclic, abelian),
+        if q == 2 || q == 4 {
+            (1, 2, 0, 0)
+        } else {
+            (7, 16, 3, 1)
+        }
+    );
+    if !lines.is_empty() {
+        assert_eq!(
+            [flags, point_pairs, line_pairs, complements],
+            [21, 21, 21, 3]
+        );
+    }
+    let [autos, images, kernels] = actions;
+    [
+        count,
+        flags,
+        point_pairs,
+        line_pairs,
+        complements,
+        autos,
+        images,
+        kernels,
+        ambient.len(),
+        stable,
+        stats[0],
+        stats[1],
+        stats[2],
+    ]
+}
+
+fn main() {
+    let groups = all_subgroups();
+    for q in [2usize, 3, 4, 5, 7, 9] {
+        let t = q - 1;
+        let eye = images(q, Elem { s: ID, d: ONE });
+        let roots: Vec<_> = (1..q).filter(|&r| mul(q, r, r) == 1).collect();
+        let mut totals = [0usize; 6];
+        let mut distinct = 0;
+        let mut orbits = 0;
+        let mut central = 0;
+        let mut products = 0;
+        let mut pairs = 0;
+        let mut twists = 0;
+        let mut geometry = [0; 13];
+        let mut triple_checks = 0usize;
+        let mut joint = 0usize;
+        let mut pairwise_only = 0usize;
+        let mut meets = [0usize; 4];
+        let mut normalizers = 0;
+        let mut commutators = 0;
+        for h in &groups {
+            let mut maps = Vec::new();
+            let mut lifts = Vec::new();
+            for &s in h {
+                for code in 0..t.pow(4) {
+                    let d = digits(code, t).map(|v| v + 1);
+                    let x = images(q, Elem { s, d });
+                    let i = inverse(q, x);
+                    assert_eq!(compose(q, x, i), eye);
+                    maps.push((x, i));
+                    if s != ID && compose(q, x, x) == i {
+                        let (r, b) = coordinates(q, s, d);
+                        lifts.push((x, i, s, r, b));
+                    }
+                }
+            }
+            totals[0] += maps.len();
+            totals[1] += lifts.len();
+            let mut family = BTreeSet::new();
+            let mut triples = std::collections::BTreeMap::new();
+            let mut by_position = std::collections::BTreeMap::new();
+            let mut degree = std::collections::BTreeMap::new();
+            let mut inverters_by_lift = std::collections::BTreeMap::new();
+            let mut lifts_in_family = BTreeSet::new();
+            let mut projections = BTreeSet::new();
+            for (x, y, s, r, b) in lifts {
+                // An index-two extension of <x> must normalize it. In the
+                // noncommutative case, any outside member exchanges x and y=x⁻¹.
+                // Check its square and test closure directly.
+                let mut normalizer = Vec::new();
+                let mut groups = BTreeSet::new();
+                let mut outside = BTreeSet::new();
+                for (a, i) in &maps {
+                    if carries(q, a, &x, &x) {
+                        normalizer.push((a, i));
+                        continue;
+                    }
+                    if !carries(q, a, &x, &y) {
+                        continue;
+                    }
+                    normalizer.push((a, i));
+                    if ![eye, x, y].contains(&compose(q, *a, *a)) {
+                        continue;
+                    }
+                    let mut set = [eye, x, y, *a, compose(q, *a, x), compose(q, *a, y)];
+                    set.sort();
+                    assert!(set.windows(2).all(|p| p[0] != p[1]));
+                    for &u in &set {
+                        assert!(set.contains(&inverse(q, u)));
+                        for &v in &set {
+                            assert!(set.contains(&compose(q, u, v)));
+                        }
+                        if ![eye, x, y].contains(&u) {
+                            assert_eq!(compose(q, u, u), eye);
+                            assert_ne!(compose(q, u, x), compose(q, x, u));
+                            assert!(carries(q, &u, &x, &y));
+                        }
+                    }
+                    groups.insert(set);
+                    assert!(outside.insert(*a));
+                }
+                let rev = h.iter().any(|w| (0..4).all(|j| w[s[j]] == s[s[w[j]]]));
+                if !rev {
+                    totals[2] += 1;
+                }
+                if !rev || r != 1 {
+                    assert!(groups.is_empty());
+                    continue;
+                }
+                totals[3] += 1;
+                assert!(lifts_in_family.insert(x));
+                projections.insert(s);
+                totals[4] += outside.len();
+                assert!(inverters_by_lift.insert(x, outside.clone()).is_none());
+                totals[5] += groups.len();
+                assert_eq!(groups.len(), roots.len().pow(2));
+                assert_eq!(outside.len(), 3 * groups.len());
+                let f = (0..4).find(|&j| s[j] == j).unwrap();
+                let triple: Vec<_> = (0..4).filter(|&i| i != f).map(|i| b[i]).collect();
+                assert_eq!(triple.len(), 3);
+                assert_eq!(triple.iter().fold(1, |a, &b| mul(q, a, b)), 1);
+                assert!(triples.insert(x, (s, triple)).is_none());
+                assert!(by_position.insert(x, [0usize; 3]).is_none());
+                assert!(degree.insert(x, [0usize; 2]).is_none());
+                let e = witness(q, s, b);
+                let ei = inverse(q, e);
+                let mut labels = BTreeSet::new();
+                for set in groups {
+                    family.insert(set);
+                    let mut values = BTreeSet::new();
+                    for &u in &set {
+                        if ![eye, x, y].contains(&u) {
+                            assert!(outside.remove(&u));
+                            values.insert(signs(q, f, compose(q, compose(q, ei, u), e)));
+                        }
+                    }
+                    assert_eq!(values.len(), 1);
+                    assert!(labels.insert(*values.first().unwrap()));
+                    // Only a conjugator permuting the two order-three elements can
+                    // take this set to another six-element subgroup through x.
+                    for &(a, i) in &normalizer {
+                        let mut image = set.map(|v| compose(q, compose(q, *a, v), *i));
+                        image.sort();
+                        assert_eq!(image, set);
+                    }
+                }
+                assert!(outside.is_empty());
+            }
+            // Count distinct sets after combining both order-three generators.
+            if family.is_empty() {
+                assert!(lifts_in_family.is_empty());
+                continue;
+            }
+            let &x = lifts_in_family.first().unwrap();
+            let &s = projections.first().unwrap();
+            let vertices: BTreeSet<_> = h
+                .iter()
+                .map(|w| {
+                    let mut v = ID;
+                    for j in 0..4 {
+                        v[w[j]] = w[s[j]];
+                    }
+                    v
+                })
+                .collect();
+            assert_eq!(vertices, projections);
+            let a = vertices.len();
+            let element_class: BTreeSet<_> = maps
+                .iter()
+                .map(|&(b, i)| compose(q, compose(q, b, x), i))
+                .collect();
+            assert_eq!(element_class, lifts_in_family);
+            assert_eq!(element_class.len(), a * t * t);
+            assert_eq!(family.len() * 2, roots.len().pow(2) * a * t * t);
+            for set in &family {
+                assert_eq!(set.iter().filter(|v| element_class.contains(*v)).count(), 2);
+            }
+            distinct += family.len();
+            let mut n = 0;
+            let mut fibers = std::collections::BTreeMap::new();
+            let mut rotations = BTreeSet::new();
+            while let Some(&set) = family.first() {
+                let mut orbit = BTreeSet::new();
+                let mut reps = Vec::new();
+                let mut normal = 0;
+                let mut nset = BTreeSet::new();
+                for &(a, i) in &maps {
+                    let mut image = set.map(|v| compose(q, compose(q, a, v), i));
+                    image.sort();
+                    normal += usize::from(image == set);
+                    if image == set {
+                        nset.insert(a);
+                    }
+                    if orbit.insert(image) {
+                        reps.push((a, i));
+                    }
+                }
+                assert_eq!(normal, 6 * t * t);
+                let cset: BTreeSet<_> = nset
+                    .iter()
+                    .copied()
+                    .filter(|a| set.iter().all(|b| carries(q, a, b, b)))
+                    .collect();
+                assert_eq!(cset.len(), t * t);
+                let center: BTreeSet<_> = nset
+                    .iter()
+                    .copied()
+                    .filter(|a| nset.iter().all(|b| carries(q, a, b, b)))
+                    .collect();
+                assert_eq!(center, cset);
+                assert_eq!(cset, predicted_center(q, h, &set, eye));
+                central += cset.len();
+                let mut prod = BTreeSet::new();
+                for &c in &cset {
+                    for s in set {
+                        assert!(prod.insert(compose(q, s, c)));
+                    }
+                }
+                assert_eq!(prod, nset);
+                products += prod.len();
+                let rot = set.into_iter().find(|v| element_class.contains(v)).unwrap();
+                let ri = inverse(q, rot);
+                let rn: BTreeSet<_> = maps
+                    .iter()
+                    .filter(|(g, _)| carries(q, g, &rot, &rot) || carries(q, g, &rot, &ri))
+                    .map(|p| p.0)
+                    .collect();
+                assert_eq!(rn, nset);
+                // Check the set of individual commutators, before taking its closure.
+                let mut derived = BTreeSet::new();
+                for &b in &nset {
+                    for &c in &nset {
+                        let d = compose(q, compose(q, b, c), inverse(q, compose(q, c, b)));
+                        derived.insert(d);
+                        commutators += 1;
+                    }
+                }
+                assert_eq!(derived, BTreeSet::from([eye, rot, ri]));
+                for &(g, i) in &maps {
+                    assert_eq!(
+                        nset.contains(&g),
+                        nset.iter()
+                            .all(|&b| nset.contains(&compose(q, compose(q, g, b), i)))
+                    );
+                }
+                // Transport the whole normalizer to each conjugate subgroup.
+                // Record class indices so a repeated class in a fiber fails.
+                for (g, i) in reps {
+                    let conj = |&b: &Images| compose(q, compose(q, g, b), i);
+                    let key = nset.iter().map(conj).collect::<BTreeSet<_>>();
+                    let rkey = derived.iter().map(conj).collect::<BTreeSet<_>>();
+                    rotations.insert(rkey.clone());
+                    let entry = fibers
+                        .entry(key)
+                        .or_insert_with(|| (rkey.clone(), BTreeSet::new(), BTreeSet::new()));
+                    assert_eq!(entry.0, rkey);
+                    assert!(entry.1.insert(n));
+                    assert!(entry
+                        .2
+                        .insert(set.iter().map(conj).collect::<BTreeSet<_>>()));
+                }
+                assert_eq!(orbit.len() * 2, a * t * t);
+                assert_eq!(orbit.len() * normal, maps.len());
+                assert_eq!(orbit.iter().filter(|set| set.contains(&x)).count(), 1);
+                if h.len() == 24 {
+                    assert_eq!(a, 8);
+                }
+                for s in orbit {
+                    assert!(family.remove(&s));
+                }
+                n += 1;
+            }
+            assert_eq!(n, roots.len().pow(2));
+            assert_eq!(rotations.len(), fibers.len());
+            assert_eq!(2 * fibers.len(), a * t * t);
+            let mut all_joins = Vec::new();
+            for (idx, (normal, (rot, classes, sets))) in fibers.iter().enumerate() {
+                assert_eq!(classes.len(), n);
+                let z2: BTreeSet<_> = normal
+                    .iter()
+                    .copied()
+                    .filter(|c| {
+                        compose(q, *c, *c) == eye && normal.iter().all(|v| carries(q, c, v, v))
+                    })
+                    .collect();
+                assert_eq!(z2.len(), roots.len().pow(2));
+                let full = generated(q, eye, sets.iter().flatten().copied().collect());
+                let projected = rot.iter().map(|v| v.map(|p| p.0)).collect::<BTreeSet<_>>();
+                let diagonal = full
+                    .iter()
+                    .filter(|v| v.iter().enumerate().all(|(i, p)| p.0 == i))
+                    .copied()
+                    .collect::<BTreeSet<_>>();
+                assert_eq!(diagonal, z2);
+                all_joins.push((rot, projected, diagonal, full.clone()));
+                assert_eq!(full.len(), if q == 2 || q == 4 { 6 } else { 24 });
+                // Use every possible starting subgroup and both generators
+                // of the rotation group, with each of the three reflections.
+                for base in sets {
+                    for &x in rot {
+                        if x == eye {
+                            continue;
+                        }
+                        for &z in base.difference(rot) {
+                            let mut twisted = BTreeSet::new();
+                            for &c in &z2 {
+                                let t = generated(q, eye, BTreeSet::from([x, compose(q, z, c)]));
+                                assert!(twisted.insert(t));
+                                twists += 1;
+                            }
+                            assert_eq!(&twisted, sets);
+                        }
+                    }
+                    let mut predicted = BTreeSet::new();
+                    for &b in base {
+                        for &c in &z2 {
+                            assert!(predicted.insert(compose(q, b, c)));
+                        }
+                    }
+                    assert_eq!(predicted, full);
+                }
+                let mut joins = BTreeSet::new();
+                for a in sets {
+                    for b in sets {
+                        if a >= b {
+                            continue;
+                        }
+                        assert_eq!(&(a & b), rot);
+                        let join = generated(q, eye, a | b);
+                        assert_eq!(join.len(), 12);
+                        let signs = &join & &z2;
+                        assert_eq!(signs.len(), 2);
+                        let mut product = BTreeSet::new();
+                        for &s in a {
+                            for &c in &signs {
+                                assert!(product.insert(compose(q, s, c)));
+                            }
+                        }
+                        assert_eq!(join, product);
+                        assert!(joins.insert(join));
+                        pairs += 1;
+                    }
+                }
+                for (sum, number) in geometry.iter_mut().zip(interval(
+                    q,
+                    eye,
+                    rot,
+                    &full,
+                    sets,
+                    &joins,
+                    if idx == 0 { &maps } else { &[] },
+                )) {
+                    *sum += number;
+                }
+            }
+            let mut near = vec![BTreeSet::new(); all_joins.len()];
+            for (i, (r, proj, d, j)) in all_joins.iter().enumerate() {
+                for (idx, (s, proj2, e, l)) in all_joins[..i].iter().enumerate() {
+                    assert_eq!(r.intersection(s).count(), 1);
+                    let same = proj == proj2;
+                    let meet = j & l;
+                    let diag = d & e;
+                    let signs = roots.len();
+                    assert_eq!(diag.len(), if same { signs * signs } else { signs });
+                    assert!(meet.iter().all(|&m| compose(q, m, m) == eye));
+                    let extra = &meet - &diag;
+                    let first = r.iter().find(|&&x| x != eye).unwrap();
+                    let second = s.iter().find(|&&x| x != eye).unwrap();
+                    assert_eq!(
+                        extra,
+                        &inverters_by_lift[first] & &inverters_by_lift[second]
+                    );
+                    if same {
+                        assert_eq!(d, e);
+                        if !extra.is_empty() {
+                            near[i].insert(idx);
+                            near[idx].insert(i);
+                        }
+                        for x in r.iter().filter(|&&x| x != eye) {
+                            let (h, a) = &triples[x];
+                            let y = s
+                                .iter()
+                                .find(|&&y| y != eye && triples[&y].0 == *h)
+                                .unwrap();
+                            let b = &triples[y].1;
+                            let equal = a.iter().zip(b).filter(|(u, v)| u == v).count();
+                            assert_eq!(equal, usize::from(!extra.is_empty()));
+                            for w in [x, y] {
+                                degree.get_mut(w).unwrap()[equal] += 1;
+                                if let Some(i) = a.iter().zip(b).position(|(u, v)| u == v) {
+                                    by_position.get_mut(w).unwrap()[i] += 1;
+                                }
+                            }
+                        }
+                    } else {
+                        let scalar = roots
+                            .iter()
+                            .map(|&c| std::array::from_fn(|k| (k, c)))
+                            .collect::<BTreeSet<Images>>();
+                        assert_eq!(diag, scalar);
+                    }
+                    for &b in &extra {
+                        assert!(b.iter().enumerate().any(|(k, p)| p.0 != k));
+                        for t in [r, s] {
+                            for x in t.iter() {
+                                assert!(carries(q, &b, x, &inverse(q, *x)));
+                            }
+                        }
+                        let coset = diag
+                            .iter()
+                            .map(|&c| compose(q, b, c))
+                            .collect::<BTreeSet<_>>();
+                        assert_eq!(coset, extra);
+                    }
+                    assert_eq!(
+                        meet.len(),
+                        diag.len() * (1 + usize::from(!extra.is_empty()))
+                    );
+                    meets[2 * usize::from(!same) + usize::from(!extra.is_empty())] += 1;
+                }
+            }
+            for (i, (r, proj, d, j)) in all_joins.iter().enumerate() {
+                let x = r.iter().find(|&&x| x != eye).unwrap();
+                let (h, a) = &triples[x];
+                let orient = |s: &BTreeSet<Images>| {
+                    *s.iter()
+                        .find(|&&y| y != eye && triples[&y].0 == *h)
+                        .unwrap()
+                };
+                for (m, (s, p, _, l)) in all_joins[..i].iter().enumerate() {
+                    if p != proj {
+                        continue;
+                    }
+                    let b = &triples[&orient(s)].1;
+                    let adjacent = near[i].contains(&m);
+                    let common = &near[i] & &near[m];
+                    assert_eq!(common.len(), if adjacent { t } else { 6 });
+                    let extra = &(j & l) - d;
+                    let mut together = 0;
+                    for (k, (u, f, _, v)) in all_joins.iter().enumerate() {
+                        if f != proj || k == m || k == i {
+                            continue;
+                        }
+                        let c = &triples[&orient(u)].1;
+                        let aligned = (0..3).any(|pos| a[pos] == b[pos] && b[pos] == c[pos]);
+                        let actual = extra.intersection(v).count();
+                        assert_eq!(actual, if aligned { d.len() } else { 0 });
+                        if aligned {
+                            assert!(common.contains(&k));
+                            together += 1;
+                        }
+                        if k < m {
+                            triple_checks += 1;
+                            assert_eq!(
+                                j.intersection(l).filter(|e| v.contains(*e)).count(),
+                                d.len() + actual
+                            );
+                            if aligned {
+                                joint += 1;
+                            } else if adjacent && common.contains(&k) {
+                                pairwise_only += 1;
+                            }
+                        }
+                    }
+                    assert_eq!(together, if adjacent { t - 2 } else { 0 });
+                    if adjacent {
+                        assert_eq!(common.len() - together, 2);
+                    }
+                }
+            }
+            let mut charts = BTreeSet::new();
+            for (s, v) in triples.values() {
+                assert!(charts.insert((*s, v[0], v[1])));
+            }
+            for (x, [no, yes]) in degree {
+                assert_eq!(by_position[&x], [t - 1; 3]);
+                assert_eq!(yes, 3 * (t - 1));
+                assert_eq!(no, (t - 1) * t.saturating_sub(2));
+                assert_eq!(
+                    triples
+                        .values()
+                        .filter(|(h, _)| *h == triples[&x].0)
+                        .count(),
+                    t * t
+                );
+            }
+            normalizers += fibers.len();
+            orbits += n;
+        }
+        let [maps, lifts, separate, eligible, inverters, incidences] = totals;
+        assert!(separate > 0 && eligible > 0);
+        assert_eq!(2 * distinct, incidences);
+        let [intermediate, flags, point_pairs, line_pairs, complements, autos, images, kernels, ambient, stable, classes, conjugates, checks] =
+            geometry;
+        assert_eq!(intermediate, conjugates);
+        let [same_only, same_extra, different_only, different_extra] = meets;
+        println!("Q={q} distinct={distinct} orbits={orbits} maps={maps} lifts={lifts} separate={separate} eligible={eligible} inverters={inverters} incidences={incidences} central={central} products={products} normalizers={normalizers} commutators={commutators} twists={twists} pairs={pairs} intermediate={intermediate} flags={flags} point_pairs={point_pairs} line_pairs={line_pairs} complements={complements} autos={autos} images={images} kernels={kernels} ambient={ambient} stable={stable} classes={classes} conjugates={conjugates} checks={checks} same_only={same_only} same_extra={same_extra} different_only={different_only} different_extra={different_extra} triple_checks={triple_checks} joint={joint} pairwise_only={pairwise_only}");
+    }
+}
