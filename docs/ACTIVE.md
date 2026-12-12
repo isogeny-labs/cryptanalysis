@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [ ] Classify the centers of the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-effective-center, stacked on PR #2650).
 - [x] Prove the split group structure and conjugation laws for normalized six-vector transformations (Codex, started 2026-12-12, branch codex/chebyshev-effective-group, PR #2650, follows #2649).
 - [x] Normalize six-vector transformations and count distinct fixing maps in Lean (Codex, started 2026-12-12, branch codex/chebyshev-effective-tuples, PR #2649, follows #2648).
 - [x] Classify equal orbit sizes across weights for Klein and matching actions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-size-coincidences, PR #2648, follows #2647).
