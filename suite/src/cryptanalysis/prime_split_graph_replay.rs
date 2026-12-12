@@ -553,6 +553,14 @@ fn load_groups(
             );
         }
         require(branches.is_empty(), "secant branch lacks dense target")?;
+        let mut next_indices: BTreeMap<String, usize> = BTreeMap::new();
+        for ((geometry, _), group) in groups.iter_mut() {
+            let next = next_indices.entry(geometry.clone()).or_insert(0);
+            if group.dense.target_index.is_none() {
+                group.dense.target_index = Some(*next);
+            }
+            *next += 1;
+        }
         cells.insert(cell_id, groups);
     }
     Ok(cells)
