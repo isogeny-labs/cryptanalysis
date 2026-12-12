@@ -7,6 +7,10 @@
 //! elements, and recovers signed witnesses from the secant line. Nongraph controls
 //! retain their explicit membership equations.
 //!
+//! A successor protocol also shares the complete common `g1,g2` normal forms
+//! across the four original branches, completes each branch separately without
+//! forming sign products, and caches duplicate secant witnesses by full root.
+//!
 //! The experiment is deliberately limited to two summands and public toy inputs.
 //! Operation counters are deterministic diagnostics; the counting instrumentation
 //! is not suitable for wall-time benchmarks.
@@ -704,22 +708,23 @@ fn extract_recursive(
     }
 }
 
-fn extract_polynomials(
+fn extract_polynomials_with_verification(
     input: &[Poly],
+    original: &[Poly],
     n_vars: usize,
     p: u64,
 ) -> (Extraction, ExtractionStats, Ops) {
     let mut stats = ExtractionStats::default();
-    let ((extraction, original), ops) = with_field_op_counting(|| {
-        let extraction = extract_recursive(input, n_vars, p, None, &mut stats);
-        (extraction, input)
-    });
+    let (extraction, ops) =
+        with_field_op_counting(|| extract_recursive(input, n_vars, p, None, &mut stats));
     let mut extraction = extraction.unwrap_or_else(Extraction::Undetermined);
     if let Extraction::Complete(roots) = &extraction {
         let (verification, verification_ops) = with_field_op_counting(|| {
             for root in roots {
                 if original.iter().any(|f| eval(f, root, p) != 0) {
-                    return Err("returned root does not satisfy an input generator".to_string());
+                    return Err(
+                        "returned root does not satisfy an original input generator".to_string()
+                    );
                 }
             }
             Ok::<(), String>(())
@@ -735,6 +740,14 @@ fn extract_polynomials(
         return (extraction, stats, Ops::from_f4(combined));
     }
     (extraction, stats, Ops::from_f4(ops))
+}
+
+fn extract_polynomials(
+    input: &[Poly],
+    n_vars: usize,
+    p: u64,
+) -> (Extraction, ExtractionStats, Ops) {
+    extract_polynomials_with_verification(input, input, n_vars, p)
 }
 
 fn extract_saved_basis(
@@ -758,7 +771,7 @@ struct Term {
     coefficient: u64,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 struct CurveRecord {
     p: u64,
     a: u64,
@@ -872,6 +885,18 @@ struct TargetArmRun {
     error: Option<String>,
 }
 
+#[derive(Clone, Debug, Default, Serialize, PartialEq, Eq)]
+struct DegreeSharingStats {
+    common_f4_runs: u64,
+    branch_completions: u64,
+    common_basis_polynomials: usize,
+    common_max_rows: usize,
+    common_max_cols: usize,
+    common_max_degree_reached: u32,
+    secant_cache_entries: usize,
+    secant_cache_hits: usize,
+}
+
 #[derive(Clone, Debug, Serialize)]
 struct TargetRun {
     geometry: String,
@@ -880,6 +905,10 @@ struct TargetRun {
     dense: TargetArmRun,
     original_four_branch: TargetArmRun,
     shared: TargetArmRun,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    degree_preserving: Option<TargetArmRun>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    degree_preserving_sharing: Option<DegreeSharingStats>,
 }
 
 fn terms_to_poly(terms: &[Term], n_vars: usize, p: u64) -> Result<Poly, String> {
@@ -1218,13 +1247,44 @@ fn relations_for_roots(
     Ok((relations, field.ops))
 }
 
-fn run_one_system(
+#[derive(Default)]
+struct SecantCache {
+    relations: BTreeMap<Vec<u64>, Relation>,
+    hits: usize,
+}
+
+fn relations_for_cached_secant_roots(
+    system: &System,
+    roots: &Roots,
+    branch: Option<[i8; 2]>,
+    cache: &mut SecantCache,
+) -> Result<(Vec<Relation>, Ops), String> {
+    let mut field = CounterField::new(system.p);
+    let mut relations = Vec::new();
+    for root in roots {
+        if let Some(cached) = cache.relations.get(root) {
+            let mut relation = cached.clone();
+            relation.branch = branch;
+            relations.push(relation);
+            cache.hits += 1;
+            continue;
+        }
+        let relation = relation_from_secant_root(&mut field, system, root, branch)?;
+        cache.relations.insert(root.clone(), relation.clone());
+        relations.push(relation);
+    }
+    Ok((relations, field.ops))
+}
+
+fn run_extracted_system(
     expected: &ExpectedSystem,
-    shared_partner: Option<&System>,
+    extraction: Extraction,
+    stats: ExtractionStats,
+    solve_ops: Ops,
     dense: bool,
     branch: Option<[i8; 2]>,
+    secant_cache: Option<&mut SecantCache>,
 ) -> TargetArmRun {
-    let (extraction, stats, solve_ops) = solve_system(&expected.system, shared_partner);
     match extraction {
         Extraction::Undetermined(error) => TargetArmRun {
             status: "undetermined".into(),
@@ -1280,7 +1340,12 @@ fn run_one_system(
                     ),
                 };
             }
-            match relations_for_roots(&expected.system, &roots, dense, branch) {
+            let witnesses = if let Some(cache) = secant_cache {
+                relations_for_cached_secant_roots(&expected.system, &roots, branch, cache)
+            } else {
+                relations_for_roots(&expected.system, &roots, dense, branch)
+            };
+            match witnesses {
                 Ok((relations, witness_ops)) => TargetArmRun {
                     status: if roots.is_empty() {
                         "complete_unsat"
@@ -1311,6 +1376,203 @@ fn run_one_system(
             }
         }
     }
+}
+
+fn run_one_system(
+    expected: &ExpectedSystem,
+    shared_partner: Option<&System>,
+    dense: bool,
+    branch: Option<[i8; 2]>,
+) -> TargetArmRun {
+    let (extraction, stats, solve_ops) = solve_system(&expected.system, shared_partner);
+    run_extracted_system(expected, extraction, stats, solve_ops, dense, branch, None)
+}
+
+fn merge_extraction_stats(total: &mut ExtractionStats, next: &ExtractionStats) {
+    total.f4_runs += next.f4_runs;
+    total.linear_eliminations += next.linear_eliminations;
+    total.univariate_splits += next.univariate_splits;
+    total.fglm_projections += next.fglm_projections;
+    total.max_quotient_dimension = total
+        .max_quotient_dimension
+        .max(next.max_quotient_dimension);
+    total.max_rows = total.max_rows.max(next.max_rows);
+    total.max_cols = total.max_cols.max(next.max_cols);
+    total.max_degree_reached = total.max_degree_reached.max(next.max_degree_reached);
+}
+
+fn common_normal_forms(
+    input: &[Poly],
+    n_vars: usize,
+    p: u64,
+) -> Result<(Vec<Poly>, ExtractionStats), String> {
+    let report = f4(
+        input,
+        n_vars,
+        p,
+        &F4Options::new(Ordering::Grevlex, MAX_PAIR_DEGREE),
+    );
+    let stats = ExtractionStats {
+        f4_runs: 1,
+        max_rows: report.max_rows,
+        max_cols: report.max_cols,
+        max_degree_reached: report.degree_reached,
+        ..ExtractionStats::default()
+    };
+    if report.timed_out || report.staircase_at_stop.is_some() {
+        return Err("common g1,g2 F4 stopped before a complete basis".into());
+    }
+    if report.inconsistent {
+        return Err("common g1,g2 basis is unexpectedly inconsistent".into());
+    }
+    if report.pairs_above_bound > 0 {
+        return Err("common g1,g2 F4 pair-degree cap".into());
+    }
+    Ok((report.basis, stats))
+}
+
+fn degree_preserving_failure(
+    error: String,
+    solve_ops: Ops,
+    sharing: DegreeSharingStats,
+) -> (TargetArmRun, DegreeSharingStats) {
+    (
+        TargetArmRun {
+            status: "branch_incomplete".into(),
+            roots: Roots::new(),
+            root_occurrences: 0,
+            unsat_systems: 0,
+            relations: vec![],
+            solve_ops,
+            witness_ops: Ops::default(),
+            extraction: ExtractionStats::default(),
+            error: Some(error),
+        },
+        sharing,
+    )
+}
+
+fn run_degree_preserving(group: &TargetGroup) -> (TargetArmRun, DegreeSharingStats) {
+    let first = &group.branches[0].system;
+    let mut sharing = DegreeSharingStats::default();
+    let (parsed, parse_ops) = with_field_op_counting(|| {
+        group
+            .branches
+            .iter()
+            .map(|branch| parse_saved_polynomials(&branch.system))
+            .collect::<Result<Vec<_>, _>>()
+    });
+    let parse_ops = Ops::from_f4(parse_ops);
+    let parsed = match parsed {
+        Ok(parsed) => parsed,
+        Err(error) => return degree_preserving_failure(error, parse_ops, sharing),
+    };
+    if parsed.iter().any(|polynomials| polynomials.len() < 2) {
+        return degree_preserving_failure("a secant branch lacks g1,g2".into(), parse_ops, sharing);
+    }
+    for branch in &group.branches {
+        let system = &branch.system;
+        if system.curve != first.curve
+            || system.target != first.target
+            || system.base_x != first.base_x
+            || system.base_points != first.base_points
+            || system.h_low_to_high != first.h_low_to_high
+        {
+            return degree_preserving_failure(
+                "four-branch secant cache metadata differs".into(),
+                parse_ops,
+                sharing,
+            );
+        }
+    }
+    if parsed
+        .iter()
+        .any(|polynomials| polynomials[..2] != parsed[0][..2])
+    {
+        return degree_preserving_failure(
+            "the four original branches do not share identical g1,g2".into(),
+            parse_ops,
+            sharing,
+        );
+    }
+
+    sharing.common_f4_runs = 1;
+    let (common, common_ops) =
+        with_field_op_counting(|| common_normal_forms(&parsed[0][..2], first.n_vars(), first.p));
+    let common_ops = Ops::from_f4(common_ops);
+    let charged_prefix = parse_ops.added(&common_ops);
+    let (common_basis, common_stats) = match common {
+        Ok(common) => common,
+        Err(error) => return degree_preserving_failure(error, charged_prefix, sharing),
+    };
+    sharing.common_basis_polynomials = common_basis.len();
+    sharing.common_max_rows = common_stats.max_rows;
+    sharing.common_max_cols = common_stats.max_cols;
+    sharing.common_max_degree_reached = common_stats.max_degree_reached;
+
+    let mut cache = SecantCache::default();
+    let mut roots = Roots::new();
+    let mut relations = Vec::new();
+    let mut solve_ops = charged_prefix;
+    let mut witness_ops = Ops::default();
+    let mut stats = common_stats;
+    let mut root_occurrences = 0;
+    let mut unsat_systems = 0;
+    let mut errors = Vec::new();
+    for (branch, original) in group.branches.iter().zip(parsed.iter()) {
+        let mut completion = common_basis.clone();
+        completion.extend(original.iter().skip(2).cloned());
+        sharing.branch_completions += 1;
+        let (extraction, branch_stats, branch_ops) =
+            extract_polynomials_with_verification(&completion, original, first.n_vars(), first.p);
+        let run = run_extracted_system(
+            branch,
+            extraction,
+            branch_stats,
+            branch_ops,
+            false,
+            branch.system.signs,
+            Some(&mut cache),
+        );
+        solve_ops.add_assign(&run.solve_ops);
+        witness_ops.add_assign(&run.witness_ops);
+        merge_extraction_stats(&mut stats, &run.extraction);
+        if run.status != "complete" && run.status != "complete_unsat" {
+            errors.push(format!(
+                "{:?}: {} ({})",
+                branch.system.signs,
+                run.status,
+                run.error.unwrap_or_else(|| "unspecified".into())
+            ));
+        }
+        root_occurrences += run.root_occurrences;
+        unsat_systems += run.unsat_systems;
+        roots.extend(run.roots);
+        relations.extend(run.relations);
+    }
+    sharing.secant_cache_entries = cache.relations.len();
+    sharing.secant_cache_hits = cache.hits;
+    let complete = errors.is_empty();
+    (
+        TargetArmRun {
+            status: if !complete {
+                "branch_incomplete".into()
+            } else if root_occurrences == 0 {
+                "complete_unsat".into()
+            } else {
+                "complete".into()
+            },
+            roots,
+            root_occurrences,
+            unsat_systems,
+            relations,
+            solve_ops,
+            witness_ops,
+            extraction: stats,
+            error: (!complete).then(|| errors.join("; ")),
+        },
+        sharing,
+    )
 }
 
 fn run_original(group: &TargetGroup) -> TargetArmRun {
@@ -1371,7 +1633,7 @@ fn run_original(group: &TargetGroup) -> TargetArmRun {
     }
 }
 
-fn run_target(group: &TargetGroup) -> TargetRun {
+fn run_target(group: &TargetGroup, include_degree_preserving: bool) -> TargetRun {
     let shared_expected = ExpectedSystem {
         system: group.branches[0].system.clone(),
         expected: group
@@ -1379,6 +1641,12 @@ fn run_target(group: &TargetGroup) -> TargetRun {
             .iter()
             .flat_map(|branch| branch.expected.iter().cloned())
             .collect(),
+    };
+    let (degree_preserving, degree_preserving_sharing) = if include_degree_preserving {
+        let (run, sharing) = run_degree_preserving(group);
+        (Some(run), Some(sharing))
+    } else {
+        (None, None)
     };
     TargetRun {
         geometry: group.geometry.clone(),
@@ -1392,6 +1660,8 @@ fn run_target(group: &TargetGroup) -> TargetRun {
             false,
             None,
         ),
+        degree_preserving,
+        degree_preserving_sharing,
     }
 }
 
@@ -1406,11 +1676,15 @@ fn replay_rank_report(
     target_logs: &BTreeMap<Point, u64>,
 ) -> Result<Value, String> {
     let mut reports = BTreeMap::new();
-    for (name, arm) in [
+    let mut arms = vec![
         ("same-base-dense", &run.dense),
         ("original-four-branch-secant", &run.original_four_branch),
         ("shared-sign-blind-elimination", &run.shared),
-    ] {
+    ];
+    if let Some(arm) = &run.degree_preserving {
+        arms.push(("degree-preserving-four-branch-sharing", arm));
+    }
+    for (name, arm) in arms {
         let relations: BTreeSet<Relation> = arm.relations.iter().cloned().collect();
         let rank = rank_and_recover(&relations, columns, modulus, target_logs)?;
         reports.insert(
@@ -1438,6 +1712,7 @@ struct ArmAccumulator {
     f4_runs: u64,
     max_rows: usize,
     max_cols: usize,
+    degree_sharing: DegreeSharingStats,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -1953,6 +2228,8 @@ fn finalize_arm(
     target_logs: &BTreeMap<Point, u64>,
     curve: &CurveRecord,
 ) -> Result<Value, String> {
+    let degree_sharing = (arm_name == "degree-preserving-four-branch-sharing")
+        .then(|| accumulator.degree_sharing.clone());
     let entries = accumulator.relations.len();
     let relations: BTreeSet<Relation> = accumulator.relations.into_iter().collect();
     let duplicates_removed = entries - relations.len();
@@ -2033,12 +2310,17 @@ fn finalize_arm(
         "f4_runs": accumulator.f4_runs,
         "max_rows": accumulator.max_rows,
         "max_cols": accumulator.max_cols,
+        "degree_preserving_sharing": degree_sharing,
         "scalar_replay_passed": scalar_replay,
         "uncharged_scalar_replay_ops": replay_ops,
     }))
 }
 
-fn run_cell(run_root: &Path, spec: &Value) -> Result<Value, String> {
+fn run_cell(
+    run_root: &Path,
+    spec: &Value,
+    include_degree_preserving: bool,
+) -> Result<Value, String> {
     let bundle_path = run_root.join(
         spec["bundle_path"]
             .as_str()
@@ -2122,9 +2404,9 @@ fn run_cell(run_root: &Path, spec: &Value) -> Result<Value, String> {
     let mut replay_records = Vec::new();
     let mut seen_geometries = BTreeSet::new();
     for group in &groups {
-        let run = run_target(group);
+        let run = run_target(group, include_degree_preserving);
         if seen_geometries.insert(group.geometry.clone()) {
-            let replay = run_target(group);
+            let replay = run_target(group, include_degree_preserving);
             let rank = replay_rank_report(
                 &run,
                 group.dense.system.base_x.len(),
@@ -2148,11 +2430,15 @@ fn run_cell(run_root: &Path, spec: &Value) -> Result<Value, String> {
                 "rank_and_recovery": rank,
             }));
         }
-        for (arm_name, arm) in [
+        let mut arms = vec![
             ("same-base-dense", &run.dense),
             ("original-four-branch-secant", &run.original_four_branch),
             ("shared-sign-blind-elimination", &run.shared),
-        ] {
+        ];
+        if let Some(arm) = &run.degree_preserving {
+            arms.push(("degree-preserving-four-branch-sharing", arm));
+        }
+        for (arm_name, arm) in arms {
             let accumulator = accumulators
                 .entry((group.geometry.clone(), arm_name.into()))
                 .or_insert_with(|| ArmAccumulator {
@@ -2166,6 +2452,30 @@ fn run_cell(run_root: &Path, spec: &Value) -> Result<Value, String> {
             accumulator.f4_runs += arm.extraction.f4_runs;
             accumulator.max_rows = accumulator.max_rows.max(arm.extraction.max_rows);
             accumulator.max_cols = accumulator.max_cols.max(arm.extraction.max_cols);
+            if arm_name == "degree-preserving-four-branch-sharing" {
+                let sharing = run
+                    .degree_preserving_sharing
+                    .as_ref()
+                    .ok_or_else(|| "degree-preserving run lacks sharing diagnostics".to_string())?;
+                accumulator.degree_sharing.common_f4_runs += sharing.common_f4_runs;
+                accumulator.degree_sharing.branch_completions += sharing.branch_completions;
+                accumulator.degree_sharing.common_basis_polynomials +=
+                    sharing.common_basis_polynomials;
+                accumulator.degree_sharing.common_max_rows = accumulator
+                    .degree_sharing
+                    .common_max_rows
+                    .max(sharing.common_max_rows);
+                accumulator.degree_sharing.common_max_cols = accumulator
+                    .degree_sharing
+                    .common_max_cols
+                    .max(sharing.common_max_cols);
+                accumulator.degree_sharing.common_max_degree_reached = accumulator
+                    .degree_sharing
+                    .common_max_degree_reached
+                    .max(sharing.common_max_degree_reached);
+                accumulator.degree_sharing.secant_cache_entries += sharing.secant_cache_entries;
+                accumulator.degree_sharing.secant_cache_hits += sharing.secant_cache_hits;
+            }
             accumulator.relations.extend(arm.relations.clone());
         }
         target_records.push(run);
@@ -2196,13 +2506,14 @@ fn run_cell(run_root: &Path, spec: &Value) -> Result<Value, String> {
         let dense = &arm_reports[&(geometry.clone(), "same-base-dense".into())];
         let original = &arm_reports[&(geometry.clone(), "original-four-branch-secant".into())];
         let shared = &arm_reports[&(geometry.clone(), "shared-sign-blind-elimination".into())];
-        let relation_sets_match = dense["relation_set_sha256"] == original["relation_set_sha256"]
+        let mut relation_sets_match = dense["relation_set_sha256"]
+            == original["relation_set_sha256"]
             && dense["relation_set_sha256"] == shared["relation_set_sha256"];
         let ratio = |numerator: &Value, denominator: &Value| {
             let denominator = denominator.as_u64().unwrap();
             (denominator != 0).then(|| numerator.as_u64().unwrap() as f64 / denominator as f64)
         };
-        comparisons.push(json!({
+        let mut comparison = json!({
             "geometry": geometry,
             "relation_sets_match": relation_sets_match,
             "shared_minus_dense_charged_field_ops": shared["charged_field_ops"].as_i64().unwrap() - dense["charged_field_ops"].as_i64().unwrap(),
@@ -2210,7 +2521,44 @@ fn run_cell(run_root: &Path, spec: &Value) -> Result<Value, String> {
             "shared_over_original_charged_field_ops": ratio(&shared["charged_field_ops"], &original["charged_field_ops"]),
             "shared_strictly_below_dense": shared["charged_field_ops"].as_u64().unwrap() < dense["charged_field_ops"].as_u64().unwrap(),
             "shared_strictly_below_original": shared["charged_field_ops"].as_u64().unwrap() < original["charged_field_ops"].as_u64().unwrap(),
-        }));
+        });
+        if let Some(degree) = arm_reports.get(&(
+            geometry.clone(),
+            "degree-preserving-four-branch-sharing".into(),
+        )) {
+            relation_sets_match = relation_sets_match
+                && dense["relation_set_sha256"] == degree["relation_set_sha256"];
+            comparison["relation_sets_match"] = json!(relation_sets_match);
+            comparison["degree_preserving_minus_dense_charged_field_ops"] = json!(
+                degree["charged_field_ops"].as_i64().unwrap()
+                    - dense["charged_field_ops"].as_i64().unwrap()
+            );
+            comparison["degree_preserving_over_dense_charged_field_ops"] = json!(ratio(
+                &degree["charged_field_ops"],
+                &dense["charged_field_ops"]
+            ));
+            comparison["degree_preserving_minus_original_charged_field_ops"] = json!(
+                degree["charged_field_ops"].as_i64().unwrap()
+                    - original["charged_field_ops"].as_i64().unwrap()
+            );
+            comparison["degree_preserving_over_original_charged_field_ops"] = json!(ratio(
+                &degree["charged_field_ops"],
+                &original["charged_field_ops"]
+            ));
+            comparison["degree_preserving_minus_shared_charged_field_ops"] = json!(
+                degree["charged_field_ops"].as_i64().unwrap()
+                    - shared["charged_field_ops"].as_i64().unwrap()
+            );
+            comparison["degree_preserving_strictly_below_dense"] = json!(
+                degree["charged_field_ops"].as_u64().unwrap()
+                    < dense["charged_field_ops"].as_u64().unwrap()
+            );
+            comparison["degree_preserving_strictly_below_original"] = json!(
+                degree["charged_field_ops"].as_u64().unwrap()
+                    < original["charged_field_ops"].as_u64().unwrap()
+            );
+        }
+        comparisons.push(comparison);
     }
     Ok(json!({
         "cell": spec["cell"],
@@ -2361,11 +2709,15 @@ pub fn run_protocol(
 ) -> Result<Value, String> {
     let protocol_bytes = fs::read(protocol_path).map_err(|e| e.to_string())?;
     let protocol: Value = serde_json::from_slice(&protocol_bytes).map_err(|e| e.to_string())?;
-    if protocol["schema"] != "lane1.split-graph-shared-elimination-protocol/v1"
-        || protocol["scope"]["summand_count"] != 2
+    let include_degree_preserving = match protocol["schema"].as_str() {
+        Some("lane1.split-graph-shared-elimination-protocol/v1") => false,
+        Some("lane1.split-graph-degree-preserving-sharing-protocol/v1") => true,
+        _ => return Err("protocol schema mismatch".into()),
+    };
+    if protocol["scope"]["summand_count"] != 2
         || protocol["scope"]["higher_arity"] != "out_of_scope_not_attempted"
     {
-        return Err("protocol schema or two-summand scope mismatch".into());
+        return Err("protocol two-summand scope mismatch".into());
     }
     let seed_bytes = fs::read(seed_path).map_err(|e| e.to_string())?;
     if digest(&seed_bytes) != protocol["sources"]["seed_manifest_sha256"] {
@@ -2374,6 +2726,12 @@ pub fn run_protocol(
     let lane_dir = protocol_path
         .parent()
         .ok_or_else(|| "protocol has no parent".to_string())?;
+    if include_degree_preserving {
+        let predictions = fs::read(lane_dir.join("PREDICTIONS.md")).map_err(|e| e.to_string())?;
+        if digest(&predictions) != protocol["sources"]["predictions_sha256"] {
+            return Err("predictions digest differs from protocol".into());
+        }
+    }
     let input_path = lane_dir.join("inputs.json");
     let input_bytes = fs::read(&input_path).map_err(|e| e.to_string())?;
     if digest(&input_bytes) != protocol["sources"]["input_manifest_sha256"] {
@@ -2397,7 +2755,7 @@ pub fn run_protocol(
         ));
     }
     let mut report = json!({
-        "schema": "lane1.split-graph-shared-elimination-results/v1",
+        "schema": if include_degree_preserving { "lane1.split-graph-degree-preserving-sharing-results/v1" } else { "lane1.split-graph-shared-elimination-results/v1" },
         "study_id": protocol["study_id"],
         "protocol_sha256": digest(&protocol_bytes),
         "seed_manifest_sha256": digest(&seed_bytes),
@@ -2418,12 +2776,16 @@ pub fn run_protocol(
             "new_pcc_claim": false
         }
     });
+    if include_degree_preserving {
+        report["degree_preserving_sign_products_formed"] = json!(false);
+        report["predictions_sha256"] = protocol["sources"]["predictions_sha256"].clone();
+    }
     write_receipt(output_path, &report, true)?;
     let mut cell_reports = Vec::new();
     for cell in cells {
         let cell_id = cell["cell"].as_str().unwrap_or("unknown");
         eprintln!("split-graph: starting {cell_id}");
-        let outcome = match run_cell(run_root, cell) {
+        let outcome = match run_cell(run_root, cell, include_degree_preserving) {
             Ok(report) => report,
             Err(error) => json!({
                 "cell": cell["cell"],
@@ -2462,14 +2824,20 @@ pub fn run_protocol(
                 .into_iter()
                 .flatten()
                 .all(|target| {
-                    ["dense", "original_four_branch", "shared"]
+                    let complete = ["dense", "original_four_branch", "shared"]
                         .iter()
                         .all(|arm| {
                             matches!(
                                 target[*arm]["status"].as_str(),
                                 Some("complete" | "complete_unsat")
                             )
-                        })
+                        });
+                    complete
+                        && (!include_degree_preserving
+                            || matches!(
+                                target["degree_preserving"]["status"].as_str(),
+                                Some("complete" | "complete_unsat")
+                            ))
                 })
         });
     let all_replays_match = all_cells_executed
@@ -2512,18 +2880,63 @@ pub fn run_protocol(
                     .find(|comparison| comparison["geometry"] == "candidate")
                     .is_some_and(|comparison| comparison["shared_strictly_below_dense"] == true)
             });
+    let prospective_candidate_degree_preserving_below_dense_all = include_degree_preserving
+        && all_cells_executed
+        && cell_reports
+            .iter()
+            .filter(|cell| cell["role"] == "prospective")
+            .all(|cell| {
+                cell["comparisons"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .find(|comparison| comparison["geometry"] == "candidate")
+                    .is_some_and(|comparison| {
+                        comparison["degree_preserving_strictly_below_dense"] == true
+                    })
+            });
+    let historical_r3_candidate_totals_match = include_degree_preserving
+        && cell_reports.iter().all(|cell| {
+            let expected = &protocol["controls"]["historical_r3_candidate_totals"]
+                [cell["cell"].as_str().unwrap_or("")];
+            [
+                "same-base-dense",
+                "original-four-branch-secant",
+                "shared-sign-blind-elimination",
+            ]
+            .iter()
+            .all(|arm| {
+                let key = format!("candidate/{arm}");
+                let actual = cell["arms"][key.as_str()]["charged_field_ops"].as_u64();
+                actual.is_some() && actual == expected[*arm].as_u64()
+            })
+        });
     let all_correctness = all_target_runs_complete
         && all_replays_match
         && all_relation_sets_match
         && all_scalar_replays_pass
-        && cap_completions == 26;
+        && cap_completions == 26
+        && (!include_degree_preserving || historical_r3_candidate_totals_match);
     let target_run_count: usize = cell_reports
         .iter()
         .map(|cell| cell["target_runs"].as_array().map_or(0, Vec::len))
         .sum();
     report["historical_extraction_caps"] =
         serde_json::to_value(&historical_caps).map_err(|e| e.to_string())?;
-    report["summary"] = json!({
+    let overall_verdict = if !all_correctness {
+        "invalid_or_incomplete"
+    } else if include_degree_preserving {
+        if prospective_candidate_degree_preserving_below_dense_all {
+            "degree_preserving_below_dense_all_prospective"
+        } else {
+            "degree_preserving_not_below_dense_at_least_one_prospective"
+        }
+    } else if prospective_candidate_shared_below_dense_all {
+        "shared_below_dense_all_prospective"
+    } else {
+        "shared_not_below_dense_at_least_one_prospective"
+    };
+    let mut summary = json!({
         "execution_status": if all_cells_executed { "completed" } else { "incomplete" },
         "completed_cell_count": cell_reports.len(),
         "target_run_count": target_run_count,
@@ -2535,13 +2948,21 @@ pub fn run_protocol(
         "all_scalar_replays_pass": all_scalar_replays_pass,
         "all_correctness_checks_pass": all_correctness,
         "prospective_candidate_shared_below_dense_all": prospective_candidate_shared_below_dense_all,
-        "overall_verdict": if !all_correctness { "invalid_or_incomplete" } else if prospective_candidate_shared_below_dense_all { "shared_below_dense_all_prospective" } else { "shared_not_below_dense_at_least_one_prospective" },
+        "overall_verdict": overall_verdict,
         "historical_cap_count": 26,
         "historical_cap_extraction_complete_count": cap_completions,
         "historical_cap_records_modified": false,
         "timing_qualification": "L0_non_isolated_CPU_diagnostic_only_no_wall_time_claim",
         "new_pcc_claim": false
     });
+    if include_degree_preserving {
+        summary["prospective_candidate_degree_preserving_below_dense_all"] =
+            json!(prospective_candidate_degree_preserving_below_dense_all);
+        summary["historical_r3_candidate_totals_match"] =
+            json!(historical_r3_candidate_totals_match);
+        summary["degree_preserving_sign_products_formed"] = json!(false);
+    }
+    report["summary"] = summary;
     write_receipt(output_path, &report, false)?;
     Ok(report)
 }
@@ -2573,6 +2994,74 @@ mod tests {
     fn coefficients(roots: &[u64], p: u64) -> Vec<u64> {
         let mut field = CounterField::new(p);
         membership(&mut field, roots)
+    }
+
+    fn witness_system() -> System {
+        System {
+            id: "mutation".into(),
+            p: 17,
+            variables: vec!["x".into(), "z".into(), "m".into()],
+            polynomials: vec![],
+            curve: CurveRecord {
+                p: 17,
+                a: 2,
+                b: 2,
+                group_order: Some(19),
+                generator: Some([5, 1]),
+            },
+            target: [10, 6],
+            base_x: vec![5, 6, 10, 16],
+            base_points: vec![
+                [5, 1],
+                [5, 16],
+                [6, 3],
+                [6, 14],
+                [10, 6],
+                [10, 11],
+                [16, 4],
+                [16, 13],
+            ],
+            arm: "candidate-secant".into(),
+            control_name: None,
+            signs: Some([1, 1]),
+            expected_roots: None,
+            h_low_to_high: Some(vec![9, 9, 4]),
+            target_index: Some(0),
+        }
+    }
+
+    fn actual_secant_fixture(signs: [i8; 2]) -> System {
+        let polynomial = |terms: &[([u32; 3], u64)]| {
+            terms
+                .iter()
+                .map(|(exponents, coefficient)| Term {
+                    exponents: exponents.to_vec(),
+                    coefficient: *coefficient,
+                })
+                .collect::<Vec<_>>()
+        };
+        let signed = |plus: u64, minus: u64, sign: i8| if sign == 1 { plus } else { minus };
+        let mut system = witness_system();
+        system.id = format!("actual-secant-{signs:?}");
+        system.target = [0, 6];
+        system.signs = Some(signs);
+        system.polynomials = vec![
+            polynomial(&[([0, 0, 2], 1), ([0, 1, 0], 16), ([1, 0, 0], 16)]),
+            polynomial(&[([0, 0, 0], 15), ([0, 0, 1], 5), ([1, 1, 0], 1)]),
+            polynomial(&[
+                ([0, 0, 0], signed(15, 14, signs[0])),
+                ([1, 0, 0], signed(9, 8, signs[0])),
+                ([1, 0, 1], 16),
+                ([2, 0, 0], signed(4, 13, signs[0])),
+            ]),
+            polynomial(&[
+                ([0, 0, 0], signed(15, 14, signs[1])),
+                ([0, 1, 0], signed(9, 8, signs[1])),
+                ([0, 1, 1], 16),
+                ([0, 2, 0], signed(4, 13, signs[1])),
+            ]),
+        ];
+        system
     }
 
     #[test]
@@ -2814,6 +3303,67 @@ mod tests {
     }
 
     #[test]
+    fn degree_preserving_completion_matches_original_without_sign_products() {
+        let branches: [ExpectedSystem; 4] = SIGN_BRANCHES.map(|signs| {
+            let system = actual_secant_fixture(signs);
+            let (extraction, _, _) = solve_system(&system, None);
+            let expected = match extraction {
+                Extraction::Complete(roots) => roots,
+                Extraction::Inconsistent => Roots::new(),
+                other => panic!("original fixture failed: {other:?}"),
+            };
+            ExpectedSystem { system, expected }
+        });
+        let group = TargetGroup {
+            geometry: "candidate".into(),
+            target_index: 0,
+            dense: branches[0].clone(),
+            branches,
+        };
+        let original = run_original(&group);
+        let (shared, stats) = run_degree_preserving(&group);
+        assert_eq!(shared.status, original.status);
+        assert_eq!(shared.roots, original.roots);
+        assert_eq!(
+            shared.relations.iter().cloned().collect::<BTreeSet<_>>(),
+            original.relations.iter().cloned().collect::<BTreeSet<_>>()
+        );
+        assert_eq!(stats.common_f4_runs, 1);
+        assert_eq!(stats.branch_completions, 4);
+        assert_eq!(
+            stats.secant_cache_entries + stats.secant_cache_hits,
+            shared.root_occurrences
+        );
+
+        let mut mutated = group.clone();
+        mutated.branches[1].system.polynomials[0].push(Term {
+            exponents: vec![0, 0, 0],
+            coefficient: 1,
+        });
+        let (invalid, _) = run_degree_preserving(&mutated);
+        assert_eq!(invalid.status, "branch_incomplete");
+        assert!(invalid.error.unwrap().contains("identical g1,g2"));
+    }
+
+    #[test]
+    fn secant_cache_reuses_a_checked_full_root() {
+        let system = witness_system();
+        let roots = BTreeSet::from([vec![5, 6, 2]]);
+        let mut cache = SecantCache::default();
+        let (first, first_ops) =
+            relations_for_cached_secant_roots(&system, &roots, Some([1, 1]), &mut cache).unwrap();
+        let (second, second_ops) =
+            relations_for_cached_secant_roots(&system, &roots, Some([-1, -1]), &mut cache).unwrap();
+        assert_ne!(first_ops, Ops::default());
+        assert_eq!(second_ops, Ops::default());
+        assert_eq!(cache.hits, 1);
+        assert_eq!(cache.relations.len(), 1);
+        assert_eq!(first[0].p, second[0].p);
+        assert_eq!(first[0].q, second[0].q);
+        assert_eq!(second[0].branch, Some([-1, -1]));
+    }
+
+    #[test]
     fn historical_interpolation_and_group_parity() {
         let mut field = CounterField::new(17);
         let h = interpolate(&mut field, &[[5, 1], [6, 3], [10, 6]]).unwrap();
@@ -2913,37 +3463,7 @@ mod tests {
 
     #[test]
     fn mutation_control_fails_group_witness_verification() {
-        let system = System {
-            id: "mutation".into(),
-            p: 17,
-            variables: vec!["x".into(), "z".into(), "m".into()],
-            polynomials: vec![],
-            curve: CurveRecord {
-                p: 17,
-                a: 2,
-                b: 2,
-                group_order: Some(19),
-                generator: Some([5, 1]),
-            },
-            target: [10, 6],
-            base_x: vec![5, 6, 10, 16],
-            base_points: vec![
-                [5, 1],
-                [5, 16],
-                [6, 3],
-                [6, 14],
-                [10, 6],
-                [10, 11],
-                [16, 4],
-                [16, 13],
-            ],
-            arm: "candidate-secant".into(),
-            control_name: None,
-            signs: Some([1, 1]),
-            expected_roots: None,
-            h_low_to_high: Some(vec![9, 9, 4]),
-            target_index: Some(0),
-        };
+        let system = witness_system();
         let mut field = CounterField::new(17);
         assert!(relation_from_secant_root(&mut field, &system, &[5, 6, 2], Some([1, 1])).is_ok());
         assert!(relation_from_secant_root(&mut field, &system, &[5, 6, 3], Some([1, 1])).is_err());
