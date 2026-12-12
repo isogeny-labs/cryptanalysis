@@ -1,7 +1,7 @@
 # Active research tasks
 
 ## Active items
-- [ ] Prove the rational Dirichlet principle and maximum principle in Lean (Codex, started 2026-12-12, branch codex/chebyshev-harmonic-extension, stacked on PR #2707).
+- [ ] Prove the rational Dirichlet principle and maximum principle in Lean (Codex, started 2026-12-12, branch codex/chebyshev-harmonic-extension, PR #2708, follows #2707).
 - [x] Prove positive definiteness for arbitrary grounded quotient Laplacians in Lean (Codex, started 2026-12-12, branch codex/chebyshev-dirichlet-energy, PR #2707, follows #2706).
 - [x] Prove the grounded determinant formula for arbitrary principal deletions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-principal-complements, PR #2706, follows #2705).
 - [x] Determine the three-vertex principal minors from effective resistances in Lean (Codex, started 2026-12-12, branch codex/chebyshev-triple-deletion, PR #2705, follows #2704).
