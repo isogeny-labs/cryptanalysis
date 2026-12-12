@@ -1,7 +1,7 @@
 # Active research tasks
 
 ## Active items
-- [ ] Prove log-submodularity of positive deletion determinants in Lean (Codex, started 2026-12-12, branch codex/chebyshev-deletion-inequality, stacked on PR #2713).
+- [ ] Prove log-submodularity of positive deletion determinants in Lean (Codex, started 2026-12-12, branch codex/chebyshev-deletion-inequality, PR #2714, follows #2713).
 - [x] Identify response pivots and prove path product invariance in Lean (Codex, started 2026-12-12, branch codex/chebyshev-pivot-products, PR #2713, follows #2712).
 - [x] Prove single-vertex harmonic measure and response updates in Lean (Codex, started 2026-12-12, branch codex/chebyshev-single-flux, PR #2712, follows #2711).
 - [x] Compare boundary response energies under nested enlargement in Lean (Codex, started 2026-12-12, branch codex/chebyshev-nested-flux, PR #2711, follows #2710).
