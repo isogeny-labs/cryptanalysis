@@ -1,5 +1,7 @@
 # Rust replay and extended algebra controls
 
+See [the follow-up results and verifier](FOLLOWUP.md) for the newer construction, circuit, Horner, and packing experiments.
+
 The Rust implementation matched the two frozen Python corpora. It also completed all deterministic extensions. These tests cover finite signed-shell counts, exact integer evaluation, shared product circuits, and output buffering.
 
 ## Correctness and coverage

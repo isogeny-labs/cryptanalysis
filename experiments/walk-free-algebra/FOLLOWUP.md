@@ -1,5 +1,12 @@
 # Follow-up controls for polynomial evaluation
 
+- [Factored Hasse construction results](FACTORED-RESULTS.md)
+- [Last-use circuit schedule results](SCHEDULE-RESULTS.md)
+- [Compiled multivariate Horner results](HORNER-RESULTS.md)
+- [Mixed-radix interval packing results](PACKING-RESULTS.md)
+
+From the repository root, run `bash experiments/walk-free-algebra/verify.sh`. The verifier creates a unique output directory, regenerates the Python inputs, checks their hash, validates the Rust crate, and checks two exact native replays against the pinned output hash. It does not run timed comparisons. Use the optional output-parent argument to retain evidence at a specific location.
+
 ## Factored Hasse table construction
 
 Compare the scalar derivative builder at commit `23236b99a110f0e782e80dbf88af544632521bf9` with an axiswise contraction of the same coefficient tensor. The contraction uses coefficients of `(u + Y)^j`, computed via the Pascal recurrence modulo each CRT prime power. Both builders must agree on metadata and every table entry, on both historical corpora and the nine frozen radius-three grid fixtures. Existing exact output must replay byte-for-byte. A zero polynomial, a sparse layout, and a composite base exercise boundary cases.

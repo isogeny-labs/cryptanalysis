@@ -1,5 +1,4 @@
-//! Exact arithmetic and finite controls for the walk-free research review.
-
+#![doc = include_str!("../README.md")]
 #![forbid(unsafe_code)]
 
 pub mod circuit;
