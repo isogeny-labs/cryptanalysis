@@ -1,6 +1,6 @@
 # Prime-field point-decomposition relation search: integrated report
 
-**Status: integration draft; successor lanes remain in flight.** All laboratory outcomes synthesized here are `[pcc:unverified]`. No PCC claim, deployed-target result, general impossibility theorem, higher-arity result, or sub-rho ECDLP algorithm is asserted.
+**Status: complete integrated first- and successor-round study.** All laboratory outcomes synthesized here are `[pcc:unverified]`. No PCC claim, deployed-target result, general impossibility theorem, higher-arity result, or sub-rho ECDLP algorithm is asserted.
 
 ## 1. Objective and common acceptance contract
 
@@ -27,7 +27,7 @@ The high-upside `Report_T`, six-term locator, and projective/PQND successor mech
 | 5. Wronskian/PQND decoding | Complete frozen toy panel and exact witness/rank controls | Finite counted-cost improvement; no jet-specific separation | Pivot reuse and projective Stern lose to original PQND |
 | 6. Selected generalized-Jacobian sections | 257 frozen cases per S59 fixture, exact replay and inversion controls | No holdout frequency/rank advantage; selected evaluation costs more | Close unless a materially cheaper evaluator is proposed |
 | 7. Isogeny transport | Bounded archival source-native screen | Gate closed; no transport panel ran | Reopen only with a source-native win and certified injective map |
-| 8. Fixed-`m` and tensor/BTN audit | Fixed-`m`/Bochum Lean rebuilds and forced recursive controls | Public native-source/native-width `root_u>0` execution remains blocked | Fixed-`m`/tensor successor in flight |
+| 8. Fixed-`m` and tensor/BTN audit | Fixed-`m`/Bochum Lean rebuilds and forced recursive controls | Public native-source/native-width `root_u>0` execution remains blocked | Conditional Lean bridges added; forced native/rho cells censored |
 | 9a. Classical/recent Xedni | Six cells; 432 rank-three lift relations | Every relation is a direct mod-`p` line alias; zero non-alias yield | Do not repeat the `5077.a1` subset panel |
 | 9b. Global/function-field lifting | Uniform coordinate-only interpolated family with exact specialization | No scalar-recovery interface or bounded target-kernel list | MW target dependent; Cheon dependencies are all aliases |
 
@@ -87,6 +87,16 @@ The unchanged full invocation reached the frozen 20-minute cap after 1,211.955 s
 
 The scoped uncharged-replay problem is resolved, but complete F101/F127 coverage remains a separate censored resource obligation. Corrected accounting ratios are diagnostics, not improvements or wall-time claims. Primary evidence: [charged-replay report](lanes/lane2/charged-replay/REPORT.md) and [censored bench record](../../benchmarks/records/20261212T0417Z-prime-field-lane2-charged-replay.json). `[pcc:unverified]`
 
+### 4.7 Fixed-`m` proof bridges and forced BTN execution
+
+The successor adds checked Lean bridges for `DilationNondeg` and `FactorBaseVar`. A supplied nonzero bounded-degree polynomial witness plus the proved two-element inverse-square fibre bound implies the exact upstream dilation statement. Factor-base deviation is proved equal to the explicit quadratic-character sum, and `FactorBaseVar` is equivalent to the corresponding second-moment bound with ordered-pair expansion. Both replay with only `propext`, `Classical.choice` and `Quot.sound`. `[pcc:unverified]`
+
+These are conditional bridges, not discharge of the underlying fixed-`m` theorem. General `SemaevNondeg`, construction of dilation witnesses, the ordinary-pair Weil estimate and numerical budget, priced Schoof/factorization, and sparse-solver success/operation bounds remain open. The restricted `A=0` dilation theorem is mapped separately and is not generalized. `[pcc:unverified]`
+
+No new source-admitted `root_u>0` regime was found. The forced native-source attempt was terminated after 7,525.585 seconds without a certificate or native meter snapshot; an 1,800-second diagnostic completed zero forced counts. Coordinates-only `rho.negation_v2` failed its 1,000,000-step cap with 1,857,679 recorded native-meter steps, and the five-seed rho panel was censored after 31,296.254 seconds without rows. Native work, a matched native/rho ratio and complete bit-level pricing remain unknown; native-width was not executed or substituted. `[pcc:unverified]`
+
+The final native build and 221/221 library tests pass, and 49 structural checks plus five censored/failed-run bench records are retained. Primary evidence: [fixed-`m`/tensor successor](../prime_field_relation_next_20261211/fixed_m_tensor/REPORT.md). Further unchanged forced retries are not justified; a successor needs a compact charged BTN constructor or a proved new parameter/representation regime. `[pcc:unverified]`
+
 ## 5. Recent lifting research and global interfaces
 
 The lifting lane separated characteristic-zero Xedni harvesting from global elliptic-surface/function-field interfaces. The rank-three Xedni harvest found only direct mod-`p` line aliases, so additional generic high-rank selection was not continued without a new dependence mechanism. `[pcc:unverified]`
@@ -103,7 +113,7 @@ Primary evidence: [lane 9a](lanes/lane9a/REPORT.md), [lane 9b](lanes/lane9b/REPO
 
 ## 6. Formalization and validation map
 
-The `Report_T` lanes retain Lean proofs for their scoped algebraic statements; the product-tree successor built ten lemmas with standard axioms. Lane 9b proves the two directions of its linear selector interface, and the MW successor proves the conditional height/sq-add-sq nonrelation lemma with standard axioms. PQND successor normalization lemmas also build with standard axioms. These proofs do not formalize complete decoder completeness, general lifting specialization, or an ECDLP recovery theorem. `[pcc:unverified]`
+The `Report_T` lanes retain Lean proofs for their scoped algebraic statements; the product-tree successor built ten lemmas with standard axioms. Lane 9b proves the two directions of its linear selector interface, and the MW successor proves the conditional height/sq-add-sq nonrelation lemma with standard axioms. PQND successor normalization lemmas also build with standard axioms. The fixed-`m` successor adds the conditional dilation-root and factor-base-character-variance bridges described above. These proofs do not formalize complete decoder completeness, general lifting specialization, the underlying fixed-`m` asymptotic engine, or an ECDLP recovery theorem. `[pcc:unverified]`
 
 Rust unit and CLI controls, exact semantic replay, source hashes, frozen protocols, seed manifests, checkpoints, and lane-local SVG/PDF reports are retained throughout. Full strict clippy failures documented by several lanes are pre-existing outside their files and are not represented as full-tree passes. Large evidence is compressed or deterministically sharded where S3 credentials were unavailable; restoration hashes are pinned. `[pcc:unverified]`
 
@@ -113,7 +123,7 @@ The lane-2 accounting obstruction is tracked in [the problem record](../../probl
 
 1. Retain the independently replayed split-graph component gain and its three fresh same-arity replications. Higher arity remains a separate obligation requiring a new arity-specific primitive and protocol; it is not inferred from this gate. `[pcc:unverified]`
 2. Preserve the lane-2 counted-replay repair and its censored coverage boundary; old incomplete work totals remain historical and unchanged. `[pcc:unverified]`
-3. Collect the fixed-`m`/tensor successor without substituting fallback-only cells for its public native requirement. Keep Cheon promotion closed unless a selector avoids full ordinate-box enumeration and passes fresh non-alias, larger-subgroup and direct-cost gates. `[pcc:unverified]`
+3. Retain the fixed-`m` conditional proof bridges and censored execution boundary. A BTN successor needs a compact charged constructor or proved new parameter/representation regime; fixed-`m` needs the actual Semaev/dilation witnesses, Weil budget, priced Schoof/factorization and sparse solver. Keep Cheon promotion closed unless a selector avoids full ordinate-box enumeration and passes fresh non-alias, larger-subgroup and direct-cost gates. `[pcc:unverified]`
 4. Keep selected-section and isogeny-transport variants closed unless their stated reopening gates are met. `[pcc:unverified]`
 5. For `Report_T`, six-term location and PQND, pursue only a materially different primitive that addresses the named obstruction; do not repeat supply censuses, unchanged small-x filters, fallback-only tensor cells, or higher-arity MITM tables. `[pcc:unverified]`
 

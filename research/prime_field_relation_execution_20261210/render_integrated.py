@@ -44,7 +44,7 @@ def make_svg() -> None:
         ("5 PQND", ["Finite counted-cost gain", "No jet-specific separation"], "#dcfce7"),
         ("6 Selected sections", ["No holdout rank/yield gain", "Higher charged outer cost"], "#fee2e2"),
         ("7 Isogeny transport", ["Source-native gate closed", "No transport panel"], "#fee2e2"),
-        ("8 Fixed-m / tensor", ["Lean/forced controls pass", "Public root_u>0 blocked"], "#fef3c7"),
+        ("8 Fixed-m / tensor", ["Conditional Lean bridges replay", "Forced native + rho censored"], "#fef3c7"),
         ("9 Lifting", ["432/432 line aliases", "Global sections; no scalar"], "#fee2e2"),
     ]
     for i, (title, lines, color) in enumerate(first):
