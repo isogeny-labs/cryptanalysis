@@ -153,7 +153,8 @@ def build_pdf(main: dict, holdout: dict | None) -> None:
     with PILImage.open(jpg) as image:
         aspect = image.height / image.width
     story.extend([PageBreak(), Paragraph("Successor mechanisms and fully exposed counted work", styles["NextTitle"])])
-    story.append(Image(str(jpg), width=7.4 * inch, height=7.4 * inch * aspect))
+    image_height = min(7.4 * aspect, 7.6)
+    story.append(Image(str(jpg), width=(image_height / aspect) * inch, height=image_height * inch))
     story.append(Spacer(1, 8))
     story.append(Paragraph(
         f"Main cases: {len(main['cases'])}; main summaries: {len(main['summaries'])}; "

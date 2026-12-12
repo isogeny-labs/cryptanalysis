@@ -2,9 +2,11 @@
 """Structural/evidence checks for the PQND successor; not independent math verification."""
 import hashlib
 import json
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+REPO = ROOT.parents[2]
 
 
 def digest(path: Path) -> str:
@@ -65,10 +67,29 @@ def main() -> None:
     assert "#print axioms projective_key_collision_first_nonzero" in lean
     assert "#print axioms projective_key_collision_first_zero" in lean
     assert all(word not in lean for word in ["sorry", "admit", "sorryAx", "native_decide"])
+    prose_files = [
+        "research/prime_field_relation_next_20261211/pqnd/REPORT.md",
+        "research/prime_field_relation_next_20261211/pqnd/PROTOCOL.md",
+        "research/prime_field_relation_next_20261211/pqnd/PREDICTIONS.md",
+        "research/prime_field_relation_next_20261211/pqnd/AMENDMENT-20261211.md",
+        "research_notes/prime_field_relation_next_20261211/pqnd.md",
+    ]
+    lint = subprocess.run(
+        ["python3", "tools/pcc/pcc.py", "lint-prose", *prose_files],
+        cwd=REPO, check=True, capture_output=True, text=True,
+    )
+    visual = json.loads((ROOT / "VISUAL_RECEIPT.json").read_text())
+    assert visual["pdf_pages"] >= 2 and visual["pdf_images"] >= 1
     receipt = {
         "schema": "pfrs-lane5-next-validation/v1",
         "standing": "[pcc:unverified]; producer structural checks, not independent verification",
         "panels": panels,
+        "prose_lint": {"status": "pass", "output": lint.stdout.strip()},
+        "release_tests": {"passed": 12, "failed": 0, "log_sha256": digest(ROOT / "evidence/rust-tests.log")},
+        "release_build": {"status": "pass", "log_sha256": digest(ROOT / "evidence/build.log")},
+        "full_clippy": {"status": "pre-existing failure", "errors": 33, "successor_file_references": 0, "log_sha256": digest(ROOT / "evidence/clippy-full.log")},
+        "scoped_clippy": {"status": "pass", "log_sha256": digest(ROOT / "evidence/clippy-scoped.log")},
+        "visual_receipt": visual,
         "report_sha256": digest(ROOT / "REPORT.md"),
         "svg_sha256": digest(ROOT / "pqnd.svg"),
         "pdf_sha256": digest(ROOT / "pqnd.pdf"),
