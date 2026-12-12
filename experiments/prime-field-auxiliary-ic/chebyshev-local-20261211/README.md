@@ -85,6 +85,7 @@ The [characteristic polynomial](CharacteristicPolynomial.md) gives the exact mul
 The [Laplacian adjugate](LaplacianCofactors.md) gives the kernel and the common positive value of every signed cofactor.
 The [Green matrix](GreenMatrix.md) is the unique centered inverse and gives the effective resistance between any two distinct blocks.
 The [voltage transfer identity](VoltageTransfer.md) relates two-row determinants to potential differences and two-vertex principal minors.
+The [three-vertex deletion formula](TripleDeletion.md) expresses principal minors in terms of three pairwise resistances and gives a positive lower bound.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
