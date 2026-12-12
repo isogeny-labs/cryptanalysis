@@ -18,6 +18,8 @@ assert_eq!(layout.unpack(layout.pack(&[29, 0])?)?, vec![29, 0]);
 
 For an optional precomputation choice, `Polynomial::suggest_method(&radii, query_count)` returns `EvaluationMethod::Horner` or `EvaluationMethod::Taylor` before building a plan. The [held-out study](../../experiments/walk-free-algebra/selector/REPORT.md) documents the small-coefficient workload and failure cases. The caller still enforces budgets and handles arithmetic errors.
 
+The [matched spacing study](../../experiments/walk-free-algebra/gaps/REPORT.md) compares `suggest_long_batch_method` with `LongBatchPolicy::CheckGaps` or `LongBatchPolicy::LowerThreshold` against the original selector. Both policies are opt-in.
+
 The table accepts integer points in the declared box. Its construction checks the number of residue-class centers against the supplied budget. The exact evaluator and crate return an error when a required intermediate exceeds the checked integer range.
 
 The scalar Taylor constructor accepts sparse layouts without a dense coefficient tensor. Product circuits can compile a reusable last-use schedule via `ProductCircuit::schedule`.
