@@ -4,9 +4,11 @@ use std::collections::BTreeMap;
 mod factored;
 mod horner;
 mod packing;
+mod selector;
 
 pub use horner::HornerPolynomial;
 pub use packing::MixedRadix;
+pub use selector::EvaluationMethod;
 
 fn multiply_mod(a: i128, b: i128, modulus: i128) -> i128 {
     multiply_reduced(a.rem_euclid(modulus), b.rem_euclid(modulus), modulus)

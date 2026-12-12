@@ -6,7 +6,7 @@ use std::hint::black_box;
 use std::path::Path;
 use std::str::FromStr;
 use std::time::Instant;
-use walk_free_algebra::polynomial::{Polynomial, TaylorTable};
+use walk_free_algebra::polynomial::{EvaluationMethod, Polynomial, TaylorTable};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const PREFIXES: [usize; 4] = [1, 64, 1024, 8192];
@@ -153,6 +153,52 @@ fn timed_queries(
     Ok(())
 }
 
+/// Time just one known batch length. All three policies use this same path.
+/// Write results into a common buffer so the oracle is off the timed path.
+fn batch(fixture: &Fixture, count: usize, fixed: Option<EvaluationMethod>) -> Result<()> {
+    let queries = &fixture.queries[..count];
+    let mut outputs = vec![0i128; count];
+    let start = Instant::now();
+    let method = match black_box(fixed) {
+        Some(method) => method,
+        None => fixture.polynomial.suggest_method(&fixture.radii, count)?,
+    };
+    let dispatched = Instant::now();
+    let (compiled, end) = match method {
+        EvaluationMethod::Horner => {
+            let plan = black_box(fixture.polynomial.compile_horner());
+            let compiled = Instant::now();
+            for (&index, result) in queries.iter().zip(&mut outputs) {
+                *result = plan.evaluate(black_box(&fixture.points[index].coordinates))?;
+            }
+            (compiled, Instant::now())
+        }
+        EvaluationMethod::Taylor => {
+            let plan = black_box(fixture.taylor()?);
+            let compiled = Instant::now();
+            for (&index, result) in queries.iter().zip(&mut outputs) {
+                *result = plan.evaluate(black_box(&fixture.points[index].coordinates))?;
+            }
+            (compiled, Instant::now())
+        }
+    };
+    let peak = memory()?.peak_kib;
+    let mut checksum = 0i128;
+    for (position, (&index, &result)) in queries.iter().zip(black_box(&outputs)).enumerate() {
+        if result != fixture.points[index].answer {
+            return Err(format!("{method:?} mismatch at query {position}").into());
+        }
+        checksum = checksum.wrapping_add(result);
+    }
+    println!(
+        "batch\t{count}\t{method:?}\t{}\t{}\t{}\t{peak}\t{checksum}",
+        (dispatched - start).as_nanos(),
+        (compiled - dispatched).as_nanos(),
+        (end - compiled).as_nanos(),
+    );
+    Ok(())
+}
+
 fn main() -> Result<()> {
     let mut args = env::args_os().skip(1);
     let path = args.next().ok_or("missing fixture path")?;
@@ -172,6 +218,18 @@ fn main() -> Result<()> {
         || prefixes.windows(2).any(|pair| pair[0] >= pair[1])
     {
         return Err("prefixes must be increasing positive counts within the fixture".into());
+    }
+    if let Some(policy) = arm.to_str().and_then(|v| v.strip_prefix("batch-")) {
+        let &[count] = prefixes.as_slice() else {
+            return Err("batch policy requires a single query count".into());
+        };
+        let fixed = match policy {
+            "horner" => Some(EvaluationMethod::Horner),
+            "taylor" => Some(EvaluationMethod::Taylor),
+            "select" => None,
+            _ => return Err("expected batch-horner, batch-taylor or batch-select".into()),
+        };
+        return batch(&fixture, count, fixed);
     }
     if arm == "check" {
         return fixture.check();
