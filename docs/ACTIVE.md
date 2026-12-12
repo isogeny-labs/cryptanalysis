@@ -1,7 +1,7 @@
 # Active research tasks
 
 ## Active items
-- [ ] Prove the exact minimal polynomial of the rational quotient operator in Lean (Codex, started 2026-12-12, branch codex/chebyshev-minimal-polynomial, PR #2700, follows #2699).
+- [x] Prove the exact minimal polynomial of the rational quotient operator in Lean (Codex, started 2026-12-12, branch codex/chebyshev-minimal-polynomial, PR #2700, follows #2699).
 - [x] Classify diagonal signs and count inverse entries of each sign in Lean (Codex, started 2026-12-12, branch codex/chebyshev-inverse-rows, PR #2699, follows #2698).
 - [x] Determine inverse entries and signs for weighted quotient matrices in Lean (Codex, started 2026-12-12, branch codex/chebyshev-inverse-signs, PR #2698, follows #2697).
 - [x] Determine the rational eigenspace dimensions of quotient graphs in Lean (Codex, started 2026-12-12, branch codex/chebyshev-eigenspace-dimensions, PR #2697, follows #2696).
