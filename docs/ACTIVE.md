@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [x] Expose the Rust S4 fiber basis as cryptanalysis summation-gb and ca-icx summation-gb (Codex, started 2026-12-12, branch codex/cryptanalysis-s4-cli-20261212, PR #2720)
 - [x] Chase eight prime-field PDP relation-finding lanes in parallel and pursue classical/recent lifting strategies as a ninth lane, with frozen controls, checkpoints and integrated visual reports (OpenCode, started 2026-12-10, branch research/prime-field-relation-search-20261210, PR #2592): integrated six-page report/SVG/PDF in `research/prime_field_relation_execution_20261210/INTEGRATED_REPORT.*`; independently replayed split-graph component gains replicate on three fresh same-arity cells, lane-2 replay accounting is repaired but its full panel remains censored, Cheon dependencies are alias-only, fixed-m proof bridges are partial, and no sub-rho or higher-arity claim is made [pcc:unverified]
 - [x] Prove closed formulas for all quotient walk powers and traces in Lean (Codex, started 2026-12-12, branch codex/chebyshev-walk-formulas, PR #2695, follows #2694).
 - [x] Prove walk counts and recurrences for weighted quotient graphs in Lean (Codex, started 2026-12-12, branch codex/chebyshev-quotient-walks, PR #2694, follows #2693).

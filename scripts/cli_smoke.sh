@@ -571,7 +571,15 @@ if [ "$rc" -ne 7 ] || [ "$out" != $'two words\n$HOME' ]; then
 fi
 export CA_ICX_BIN=/bin/echo
 want 'solve-prime --p 271' icx solve-prime --p 271
+want 'summation-gb --p 5 --target-x 0 --domain 0 --json' summation-gb --p 5 --target-x 0 --domain 0 --json
 unset CA_ICX_BIN
+checks=$((checks + 1))
+rc=0
+out=$(CA_ICX_BIN="$tmp/forwarded" "$CA" summation-gb --domain 'two words') || rc=$?
+if [ "$rc" -ne 7 ] || [ "$out" != $'summation-gb\n--domain\ntwo words' ]; then
+  printf 'FAIL: summation-gb changed argv or exit status (rc=%d, out=%s)\n' "$rc" "$out" >&2
+  fail=$((fail + 1))
+fi
 export CA_CRAX_BIN=/bin/echo
 want 'hash --algorithm sha256' crax hash --algorithm sha256
 unset CA_CRAX_BIN

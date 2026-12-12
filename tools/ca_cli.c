@@ -28,6 +28,7 @@
  *   ca crypto <args...>        dispatch to the Rust crypto CLI
  *   ca crax <args...>          dispatch to the unified cryptanalysis CLI
  *   ca icx <args...>           dispatch to the Rust elliptic-curve IC CLI
+ *   ca summation-gb --p P --target-x T --domain X,... [--a A --b B] [--json]
  *   ca isogeny-walk <args...>  dispatch to the Rust isogeny walker
  *   ca num <op>   the number-theory surface of ca_modarith.h:
  *            powmod --base B --exp E --mod M | invmod --a A --mod M
@@ -231,6 +232,8 @@ static _Noreturn void usage(void)
         "        [--max-relation-tries K]  (rexp only)\n"
         "        [--s3-uri s3://BUCKET/PREFIX] [--sync-every SEC]  (lsieve or rexp state)\n"
         "        index calculus in the multiplicative group of a prime field\n"
+        "  summation-gb --p P --target-x T --domain X,... [--a A --b B] [--json]\n"
+        "        S4 reduced lex basis and field counts via ca-icx (override: CA_ICX_BIN)\n"
         "  m4gb  --input FILE [--field Q] [--vars N] [--format default|mqchallenge]\n"
         "        [--bin PATH | --bin-dir DIR] [--threads T] [--timeout SEC] [--out FILE]\n"
         "        [--keep] [--verbose]  (env: CA_M4GB_BIN, CA_M4GB_DIR)\n"
@@ -259,30 +262,33 @@ static _Noreturn void usage(void)
  * analysis tools reachable from the ca front door. execvp forwards the
  * argument vector directly: no shell, quoting change, or copied credentials.
  * The child owns stdout, stderr, and the exit status. */
-static int delegate_cli(const char *env_name, const char *default_binary,
-                        char *fallback_binary)
+static int delegate_cli(const char *env_name, const char *default_binary, char *fallback_binary,
+                        int first_arg)
 {
-    if (argc_g < 2) {
+    if (first_arg < 1 || first_arg > argc_g) {
         fprintf(stderr, "error: delegated command is missing\n");
         return 2;
     }
     const char *configured = getenv(env_name);
     const char *binary = configured && *configured ? configured : default_binary;
-    char **child = calloc((size_t)argc_g, sizeof(*child));
+    size_t count = (size_t)(argc_g - first_arg);
+    char **child = calloc(count + 2, sizeof(*child));
     if (!child) {
         fprintf(stderr, "error: cannot allocate argument vector\n");
         return 2;
     }
-    char *binary_copy = malloc(strlen(binary) + 1);
+    /* Preserve the launcher name in help and errors for top-level commands. */
+    const char *program = first_arg == 1 ? argv_g[0] : binary;
+    char *binary_copy = malloc(strlen(program) + 1);
     if (!binary_copy) {
         free(child);
         fprintf(stderr, "error: cannot allocate binary name\n");
         return 2;
     }
-    memcpy(binary_copy, binary, strlen(binary) + 1);
+    memcpy(binary_copy, program, strlen(program) + 1);
     child[0] = binary_copy;
-    for (int i = 2; i < argc_g; i++) child[i - 1] = argv_g[i];
-    child[argc_g - 1] = NULL;
+    memcpy(child + 1, argv_g + first_arg, count * sizeof(*child));
+    child[count + 1] = NULL;
     /* The operator explicitly selects this delegate through the documented
      * environment override; it is intentionally an executable, not remote input. */
     // NOLINTNEXTLINE(clang-analyzer-optin.taint.GenericTaint)
@@ -3066,11 +3072,14 @@ int main(int argc, char **argv)
     argv_g = argv;
     if (argc < 2) usage();
     const char *cmd = argv[1];
-    if (!strcmp(cmd, "crypto")) return delegate_cli("CA_CRYPTO_BIN", "crypto", NULL);
-    if (!strcmp(cmd, "crax")) return delegate_cli("CA_CRAX_BIN", "crax", NULL);
-    if (!strcmp(cmd, "icx")) return delegate_cli("CA_ICX_BIN", "icx", "ca-icx");
+    /* The bundled companion needs the subcommand itself. The other
+     * delegates only need the arguments following their tool name. */
+    if (!strcmp(cmd, "summation-gb")) return delegate_cli("CA_ICX_BIN", "ca-icx", NULL, 1);
+    if (!strcmp(cmd, "crypto")) return delegate_cli("CA_CRYPTO_BIN", "crypto", NULL, 2);
+    if (!strcmp(cmd, "crax")) return delegate_cli("CA_CRAX_BIN", "crax", NULL, 2);
+    if (!strcmp(cmd, "icx")) return delegate_cli("CA_ICX_BIN", "icx", "ca-icx", 2);
     if (!strcmp(cmd, "isogeny-walk"))
-        return delegate_cli("CA_ISOGENY_WALK_BIN", "isogeny_walk", NULL);
+        return delegate_cli("CA_ISOGENY_WALK_BIN", "isogeny_walk", NULL, 2);
     if (!strcmp(cmd, "version")) {
         printf("{\"version\":\"%s\"}\n", ca_version());
         return 0;
