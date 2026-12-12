@@ -56,9 +56,29 @@ jobs:
         run: |
           sha256sum -c experiments/koblitz-n83-opcounts-20261023/ANALYSIS_V2.sha256
           python3 experiments/koblitz-n83-opcounts-20261023/test_analyze_v2.py -v
+  artifact-history-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/artifacts/artifacts.py
+            /experiments/koblitz-n83-opcounts-20261023/.artifacts.json
+            /experiments/koblitz-n83-opcounts-20261023/run_github_39882571652/panel/.artifacts.json
+            /experiments/koblitz-n83-stacked-20261016/figures/.artifacts.json
+            /experiments/koblitz-n83-stacked-20261016/run_github_38862448935/panel/.artifacts.json
+      - name: Recover every manifest input from verified Git history
+        run: |
+          python3 tools/artifacts/artifacts.py pull --source git --jobs 6 \
+            experiments/koblitz-n83-opcounts-20261023 \
+            experiments/koblitz-n83-stacked-20261016
   opcounts:
     if: github.event_name != 'pull_request'
-    needs: analysis-gate-tests
+    needs: [analysis-gate-tests, artifact-history-gate]
     env:
       EXPERIMENT: experiments/koblitz-n83-stacked-20261016
       OPCOUNTS: experiments/koblitz-n83-opcounts-20261023
@@ -70,6 +90,9 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
       - name: Pull store data this workflow reads (tools/artifacts)
         shell: bash
         working-directory: ${{ github.workspace }}
