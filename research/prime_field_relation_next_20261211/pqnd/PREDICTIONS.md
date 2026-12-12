@@ -7,6 +7,7 @@ implementation or decoder outcomes. All future outcomes are `[pcc:unverified]`.
    PQND, and projective Stern return the same frozen unique support and
    coefficients on all 576 main targets; every four-target relation rank is
    four. Any mismatch blocks cost interpretation until fixed and rerun.
+   `[pcc:unverified]`
 2. **N2 Stern:** projective collisions may reduce systematic-set count, but
    fully charged list, RREF, PRNG, and candidate work may erase the gain.
    Candidate/original-PQND `W >= 1` is negative, not a relabelled win.

@@ -14,7 +14,7 @@ with partial pivot reuse improve on the original fresh-RREF PQND on the same
 frozen lane-5 fixtures when lower-weight certification, RREF, collision lists,
 PRNG, and logical memory are all exposed? The original exhaustive and PQND
 decoders are rerun as paired controls. A same-schedule fresh-RREF Gray control
-isolates pivot reuse from the changed information-set order.
+isolates pivot reuse from the changed information-set order. `[pcc:unverified]`
 
 The solver API remains only `p`, `k`, public column vectors, and public `w`.
 Curve points, group operations, planted supports, scalars, and private witnesses
@@ -136,13 +136,14 @@ Pollard-rho work, or an asymptotic cost model. Candidate solves are reported
 separately and are not added again when their RREF call is already counted.
 Fixture construction, hashing, serialization, evaluator-only group checks, and
 relation-rank checks are outside decoder `W`; decoder-side verification is inside.
+`[pcc:unverified]`
 
 For every target retain all components, information sets, candidate solves,
 degenerate solves, collision counts, and exact logical memory high-water marks.
 List payload counts stored field elements and indices at 8 bytes each. RREF and
 pivot-transform storage are separately reported at 8 bytes per field element.
 These are allocator-independent logical bytes, not RSS or a memory-bandwidth
-claim. Memory is never omitted to make a collision arm look better.
+claim. Memory is never omitted to make a collision arm look better. `[pcc:unverified]`
 
 ## Correctness, rank, and replay
 
@@ -163,7 +164,7 @@ remain in the raw output and report.
 
 - **N1 (correctness):** all five decoders return the frozen unique witness on
   every main target, with rank four per case. Any mismatch invalidates cost
-  interpretation until fixed and rerun from the same fixtures.
+  interpretation until fixed and rerun from the same fixtures. `[pcc:unverified]`
 - **N2 (Stern):** two-column projective collisions may reduce the number of
   systematic information sets relative to PQND, but list normalization, probes,
   candidate checks, and PRNG can erase the gain. A pooled candidate/PQND ratio

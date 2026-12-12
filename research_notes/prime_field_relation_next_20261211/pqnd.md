@@ -22,7 +22,7 @@ detected jet-specific separation are the baseline, not a `poly(B)` or asymptotic
 decoder result. The successor must charge exact lower-weight certification,
 RREF, collision lists, logical memory, PRNG, failed candidates, and final checks.
 Fresh larger-`B` seeds are gated on a fully charged improvement on both jet and
-random arms at every largest-`B` main cell.
+random arms at every largest-`B` main cell. `[pcc:unverified]`
 
 ## Sources checked before freezing
 
@@ -41,7 +41,7 @@ random arms at every largest-`B` main cell.
   internal-analysis / evidence-level none / not superseded. It reports MAGE and
   MAGE-Stern partial-pivot reuse in code-based decoding, not this prescribed-jet
   experiment. Its abstract-relayed performance claims are not treated as
-  verified here.
+  verified here. `[pcc:unverified]`
 - Parent source IDs `2d29141bb4e2f53da242afb768f5db85`,
   `598335d2ee90dcba1b60dbddb0fdde7d`, `7cbf92fe4a4732339b525368f269f5d0`,
   and `c34499af1a0dec9393a9e8c664d7702d` remain recorded in lane 5. The catalog
