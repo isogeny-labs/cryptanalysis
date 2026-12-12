@@ -361,10 +361,10 @@ fn plane_cubic_replay(
         BigInt::from(-1),
         BigInt::zero(),
         BigInt::zero(),
-        BigInt::one(),
+        BigInt::zero(),
         -&lift.a,
         BigInt::zero(),
-        BigInt::zero(),
+        BigInt::one(),
         -&lift.b,
         BigInt::zero(),
         BigInt::zero(),
@@ -1445,6 +1445,9 @@ mod tests {
         );
         assert!(curve.is_nontorsion(&p, &mut work).unwrap());
         assert!(lift.curve().nonsingular());
+        let mut negated = lift.clone();
+        negated.z = -3;
+        assert!(plane_cubic_replay(&negated, 1, 1, None).unwrap());
     }
 
     #[test]
