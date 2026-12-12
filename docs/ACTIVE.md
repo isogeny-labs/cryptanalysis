@@ -1,7 +1,7 @@
 # Active research tasks
 
 ## Active items
-- [ ] Cross-run collision scan for the local ECC2K-130 DP endpoint corpus: compare every archived run (local walker + RunPod contributor pods) against one incremental index, scheduled every 30 min (OpenCode, started 2026-12-11, branch ops/ecc2k130-collision-scan-20261211)
+- [ ] Cross-run collision scan for the local ECC2K-130 DP endpoint corpus: compare every archived run (local walker + RunPod contributor pods) against one incremental index, scheduled every 30 min (OpenCode, started 2026-12-11, branch ops/ecc2k130-collision-scan-20261211, PR #2639)
 - [x] Classify and count the largest even orbits and identify their stabilizers in Lean (Codex, started 2026-12-12, branch codex/chebyshev-even-extrema, PR #2636, follows #2634).
 - [x] Prove even orbit sizes and the stabilizer counts by parity in Lean (Codex, started 2026-12-12, branch codex/chebyshev-even-sizes, PR #2634, follows #2633).
 - [x] Count individual vectors belonging to split orbits by support size in Lean (Codex, started 2026-12-12, branch codex/chebyshev-split-vectors, PR #2633, follows #2632).

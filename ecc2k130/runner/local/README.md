@@ -34,6 +34,10 @@ an upload is acknowledged. Reservations and archive objects are
 - `sync_run.py` — mirrors a running walker's corpus to the endpoint through
   the public client code path; adopts a pre-existing run ID and aborts on a
   mismatch (record seeds are bound to the walker's `--run-id`).
+- `cross_run_collision_scan.py` — incremental cross-run collision scan of
+  the NAS archive (see below); detects one orbit-minimum point reached from
+  two different seeds, verifies every batch's SHA-256 against its write-once
+  name, and exits 2 on a new collision.
 - `relay_site.py` — forwards the NAS archive's accepted batches to the
   site's v1 API under the contributor API key, journaling each pending POST
   for byte-identical retry (the `worker/legacy_relay.py` contract).
@@ -94,6 +98,39 @@ the tree. The units run the code from the task worktree
 systemctl status ecc2k130-dp-endpoint.service ecc2k130-dp-sync.service
 journalctl -u ecc2k130-dp-endpoint.service -f   # control needs sudo
 ```
+
+## Cross-run collision scan
+
+The endpoint stores records; it does not compare them. `cross_run_collision_scan.py`
+is the comparison: it scans every run in the NAS archive — the local walker and
+every contributor pod alike — against one incremental SQLite index on local
+disk (`~/runs/ecc2k130-collision-scan/index.sqlite3`), because SQLite does not
+work on the CIFS mount. A record whose orbit-minimum x is already indexed under
+a different seed is a collision (exit 2, recorded in the `collisions` table);
+the same seed at a new offset is a crash re-report (`rereports`); the same
+record re-read after a crash is skipped, so replays never inflate either count.
+Each batch's SHA-256 is verified against its write-once name before indexing;
+a bad batch leaves its run's cursor unmoved instead of silently dropping
+records. The index only reads new batches past each run's stored cursor, so a
+pass costs seconds in steady state; the first pass over a multi-million-record
+corpus is minutes of NAS I/O.
+
+It runs as a system service on a 30-minute timer, installed from `deploy/`:
+
+```sh
+sudo install -m 0644 deploy/ecc2k130-collision-scan.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now ecc2k130-collision-scan.timer
+```
+
+Status lines append to `~/runs/ecc2k130-collision-scan/scan_log.txt` in the
+per-run scanner's vocabulary. `python3 cross_run_collision_scan.py --self-test`
+checks detection, idempotence, re-report classification and the digest gate
+against a planted corpus. A collision is a replay task, not a solved scalar:
+resolution is a seed re-walk and coefficient recovery from the campaign's
+`crypto` source, exactly as for the RDS pool. The scan lags live files by the
+endpoint's ~60 s upload interval; the NAS archive is the durable record it
+scans.
+
 
 ## ecc-challenges integration
 
