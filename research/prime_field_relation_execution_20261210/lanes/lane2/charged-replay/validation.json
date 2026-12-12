@@ -1,0 +1,264 @@
+{
+  "analysis_validation": {
+    "all_completed_arms_have_summaries": true,
+    "all_direct_rows_match_independent_reference_charge": true,
+    "all_direct_summary_ops_match_eight_reference_scans": true,
+    "all_jsonl_rows_parse": true,
+    "errors": [],
+    "historical_rows_rewritten": false,
+    "wall_tier": "L0-exploratory; no speedup claim",
+    "zero_false_negatives": true,
+    "zero_missing_witnesses": true,
+    "zero_unexpected_witnesses": true
+  },
+  "artifact_sha256": {
+    "REPORT.md": "d976c65060da6ba2afdcc6abd450b95ae879ba1050e2fca0a469b14d593e8441",
+    "analysis.json.xz": "9955ee9c0cc635ade09d2aeafa6dffe5c55a8b9b36934ef151718d1ac9f39f6a",
+    "analyze_outputs.py": "fc2158bf0bc4f686b3541dc7c284d0edb3c47b307a1ee36e38f3157ebb3d717d",
+    "comparison.csv": "abc4d9341c0d407f45ddae81bc0aad05abc8cfaaeb5fda62632c96936c49aabc",
+    "render_report.py": "91dbdfa995e164cc0a38d677be03c0eab1ac6377ba975c9c3f421c220935eca6"
+  },
+  "commands": [
+    "cargo test --release --lib prime_field_relation_lane2",
+    "cargo test --release --lib f4_fp",
+    "cargo clippy --release --lib --bin ca-icx --test icx -- -D warnings",
+    "python3 tools/benchrec.py run benchmarks/records/20261212T0417Z-prime-field-lane2-charged-replay.json -- env RAYON_NUM_THREADS=1 taskset -c 0 suite/target/release/prime_field_relation_lane2 --out research/prime_field_relation_execution_20261210/lanes/lane2/charged-replay/run-full --replicates 3",
+    "python3 research/prime_field_relation_execution_20261210/lanes/lane2/charged-replay/analyze_outputs.py",
+    "python3 research/prime_field_relation_execution_20261210/lanes/lane2/charged-replay/render_report.py"
+  ],
+  "controls": {
+    "baseline_lane2": "8 passed, 0 failed",
+    "clippy": "exit 101: 33 pre-existing errors outside prime_field_relation_lane2.rs; no clean-Clippy claim",
+    "f4_fp": "23 passed, 0 failed",
+    "repaired_lane2": "9 passed, 0 failed"
+  },
+  "coverage": {
+    "complete_six_arm_cell_replicates": 32,
+    "cone_diagnostic_rows": 0,
+    "construction_receipts": 5,
+    "expected_cell_replicates": 63,
+    "expected_main_raw_arms": 378,
+    "partial_cell_replicates": [
+      {
+        "arms": [
+          "balanced",
+          "cone",
+          "gag",
+          "incumbent",
+          "random"
+        ],
+        "cell": "p=83,d=5,m=4,base=candidate",
+        "missing_arms": [
+          "direct"
+        ],
+        "replicate": 0
+      }
+    ],
+    "raw_main_arms": 197,
+    "reference_receipts": 14,
+    "result_json_present": true,
+    "summaries": 197,
+    "untouched_cell_replicates": [
+      {
+        "cell": "p=101,d=3,m=2,base=candidate",
+        "replicate": 0
+      },
+      {
+        "cell": "p=101,d=3,m=2,base=candidate",
+        "replicate": 1
+      },
+      {
+        "cell": "p=101,d=3,m=2,base=candidate",
+        "replicate": 2
+      },
+      {
+        "cell": "p=101,d=3,m=3,base=candidate",
+        "replicate": 0
+      },
+      {
+        "cell": "p=101,d=3,m=3,base=candidate",
+        "replicate": 1
+      },
+      {
+        "cell": "p=101,d=3,m=3,base=candidate",
+        "replicate": 2
+      },
+      {
+        "cell": "p=101,d=3,m=4,base=candidate",
+        "replicate": 0
+      },
+      {
+        "cell": "p=101,d=3,m=4,base=candidate",
+        "replicate": 1
+      },
+      {
+        "cell": "p=101,d=3,m=4,base=candidate",
+        "replicate": 2
+      },
+      {
+        "cell": "p=101,d=4,m=2,base=candidate",
+        "replicate": 0
+      },
+      {
+        "cell": "p=101,d=4,m=3,base=candidate",
+        "replicate": 0
+      },
+      {
+        "cell": "p=101,d=4,m=4,base=candidate",
+        "replicate": 0
+      },
+      {
+        "cell": "p=101,d=5,m=2,base=candidate",
+        "replicate": 0
+      },
+      {
+        "cell": "p=101,d=5,m=3,base=candidate",
+        "replicate": 0
+      },
+      {
+        "cell": "p=101,d=5,m=4,base=candidate",
+        "replicate": 0
+      },
+      {
+        "cell": "p=127,d=3,m=2,base=candidate",
+        "replicate": 0
+      },
+      {
+        "cell": "p=127,d=3,m=2,base=candidate",
+        "replicate": 1
+      },
+      {
+        "cell": "p=127,d=3,m=2,base=candidate",
+        "replicate": 2
+      },
+      {
+        "cell": "p=127,d=3,m=3,base=candidate",
+        "replicate": 0
+      },
+      {
+        "cell": "p=127,d=3,m=3,base=candidate",
+        "replicate": 1
+      },
+      {
+        "cell": "p=127,d=3,m=3,base=candidate",
+        "replicate": 2
+      },
+      {
+        "cell": "p=127,d=3,m=4,base=candidate",
+        "replicate": 0
+      },
+      {
+        "cell": "p=127,d=3,m=4,base=candidate",
+        "replicate": 1
+      },
+      {
+        "cell": "p=127,d=3,m=4,base=candidate",
+        "replicate": 2
+      },
+      {
+        "cell": "p=127,d=4,m=2,base=candidate",
+        "replicate": 0
+      },
+      {
+        "cell": "p=127,d=4,m=3,base=candidate",
+        "replicate": 0
+      },
+      {
+        "cell": "p=127,d=4,m=4,base=candidate",
+        "replicate": 0
+      },
+      {
+        "cell": "p=127,d=5,m=2,base=candidate",
+        "replicate": 0
+      },
+      {
+        "cell": "p=127,d=5,m=3,base=candidate",
+        "replicate": 0
+      },
+      {
+        "cell": "p=127,d=5,m=4,base=candidate",
+        "replicate": 0
+      }
+    ]
+  },
+  "direct_controls": 32,
+  "generated_utc": "2026-12-12T04:46:34.989782+00:00",
+  "historical_rows_rewritten": false,
+  "pcc": "unverified",
+  "pdf": {
+    "includes_report_and_svg": true,
+    "missing_text_markers": [],
+    "pages": 3,
+    "required_text_markers": [
+      "2,328",
+      "64",
+      "128",
+      "[pcc:unverified]",
+      "CENSORED"
+    ],
+    "sha256": "88ed0e2197909337ee6d5cd5a8be86d969626776eb50e38aaf5dfb2e53941535"
+  },
+  "rank_mismatches": 0,
+  "schema": "prime-field-lane2-charged-replay-validation/v1",
+  "svg": {
+    "editable_element_counts": {
+      "circle": 14,
+      "desc": 1,
+      "line": 19,
+      "rect": 6,
+      "style": 1,
+      "svg": 1,
+      "text": 46,
+      "title": 18
+    },
+    "embedded_raster_images": 0,
+    "sha256": "cf009cd06d878dd5a859985d030a0d6cfbd75999d9c5980e025d34952c28d627"
+  },
+  "totals": {
+    "arms": {
+      "balanced-rootslope": 264,
+      "cone-learn-scan": 264,
+      "cone-replay": 132,
+      "cone-replay-plan": 484,
+      "direct-public-scan": 256,
+      "gag-selected": 132,
+      "gag-selected-plan": 484,
+      "incumbent": 264,
+      "random-presentation": 264
+    },
+    "charged_muladd_equiv": 115476597775,
+    "exact_scan_fallbacks": 0,
+    "exceptional_witnesses": 48328,
+    "expected_witnesses": 475502,
+    "f4_capped": 0,
+    "f4_inconsistent": 650,
+    "f4_sat": 2376,
+    "f4_timeouts": 254,
+    "false_negatives": 0,
+    "invalid_fibers": 801760,
+    "missing_witnesses": 0,
+    "polynomial_zero_candidates": 1603520,
+    "presentations": [
+      "balanced-rootslope",
+      "dense-membership-s3",
+      "group-only",
+      "raw-chain-s3",
+      "rootslope-tree-0",
+      "rootslope-tree-1",
+      "rootslope-tree-2",
+      "rootslope-tree-3",
+      "rootslope-tree-4",
+      "split-graph-secant-rootslope"
+    ],
+    "recovered_witnesses": 475502,
+    "replay_false_negatives": 0,
+    "rows": 2544,
+    "sign_candidates": 30236608,
+    "timeout_rows": 254,
+    "unexpected_witnesses": 0,
+    "wall_ms_sum": 1201745.372298,
+    "wrong_target_fibers": 400880,
+    "x_candidates": 1994224
+  },
+  "wall_tier": "L0-exploratory; no wall-time, sub-rho, or end-to-end claim"
+}

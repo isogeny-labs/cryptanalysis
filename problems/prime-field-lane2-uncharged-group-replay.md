@@ -1,10 +1,10 @@
 # Prime-field lane 2 leaves exact group replay uncharged
 
-- **Status:** `open`
+- **Status:** `resolved` (the counted-replay defect; the separate complete-panel resource obligation remains censored)
 - **Kind:** implementation gap; measurement/accounting gap
-- **Affected work:** [lane 2 protocol](../research/prime_field_relation_execution_20261210/lanes/lane2/PROTOCOL.md), [retained comparison](../research/prime_field_relation_execution_20261210/lanes/lane2/REPORT.md), and [benchmark record](../benchmarks/records/20261211T0657Z-prime-field-relation-lane-2.json)
+- **Affected work:** [lane 2 protocol](../research/prime_field_relation_execution_20261210/lanes/lane2/PROTOCOL.md), [retained comparison](../research/prime_field_relation_execution_20261210/lanes/lane2/REPORT.md), [historical benchmark record](../benchmarks/records/20261211T0657Z-prime-field-relation-lane-2.json), and [charged-replay successor](../research/prime_field_relation_execution_20261210/lanes/lane2/charged-replay/REPORT.md)
 - **Next action owner:** lane 2 / T-173 continuation
-- **Last updated:** 2026-12-11
+- **Last updated:** 2026-12-12
 
 ## Problem
 
@@ -22,8 +22,8 @@ The original acceptance criterion charges exact recovery, point lifting, sign re
 
 ## What would unblock it
 
-- [ ] Route every exact-scan `ToyCurve::sum` through counted arithmetic without changing the independent witness rule. Add a unit control in which a direct target with nonzero sign candidates has nonzero charged work and exact expected group/add/field counts.
-- [ ] Pin the corrected source and freeze a fresh pre-outcome comparison protocol and benchmark record. Retain complete per-target and aggregate rank/planning/cone charges, exact witness parity and independent rank.
+- [x] Route every exact-scan `ToyCurve::sum` through counted arithmetic without changing the independent witness rule. Add a unit control in which a direct target with nonzero sign candidates has nonzero charged work and exact expected group/add/field counts. Satisfied at pre-outcome commit `a12d36e6eb2522eb2fcfbf8b5d7f76fcc69899c8`: production uses `CountField::point_sum`; the F17 `[0,6]` control requires and observes 64 sign candidates, 128 group calls, eight doubles, 344 adds, 192 muls, 56 inversions and 2,328 charged equivalents, with exact independent-reference parity. `[pcc:unverified]`
+- [x] Pin the corrected source and freeze a fresh pre-outcome comparison protocol and benchmark record. Retain complete per-target and aggregate rank/planning/cone charges, exact witness parity and independent rank. Satisfied for every retained arm by the fresh protocol/record and censored-run summary flushing: 197 completed raw arms have 197 summaries; 2,544 rows have 475,502 expected and recovered witness occurrences, zero missing/unexpected witnesses or false negatives, and zero independent panel-rank mismatches. All 32 retained direct arms match independent reference charges and group/field counters exactly. `[pcc:unverified]`
 
 These conditions are necessary for a charged comparison and sufficient only to admit a new measurement. A complete frozen panel, qualified timing and any claimed improvement would remain separate obligations. No old row should be rewritten as if it had contained the missing charges. `[pcc:unverified]`
 
@@ -38,3 +38,5 @@ These conditions are necessary for a charged comparison and sufficient only to a
 ## Resolution and history
 
 2026-12-11: Recorded during retained-output recovery. The lane report labels all work ratios incomplete and suppresses direct work ratios. No experiment was rerun and no PCC claim was created. Unresolved. `[pcc:unverified]`
+
+2026-12-12: The counted-replay implementation and both scoped exit conditions are satisfied by the successor evidence linked above. Baseline lane tests passed 8/8; repaired tests passed 9/9 and F4 controls 23/23. Clippy retains 33 pre-existing errors outside the lane and is not claimed clean. The fresh full-schedule invocation was censored at the original 20-minute cap at `p=83,d=5,m=4,base=candidate` replicate 0 arm 5, retaining 197/378 main arms, 32 complete six-arm cells, one five-arm partial cell and 30 untouched F101/F127 cells. The thin diagnostic was not reached. These are retained resource limits, not a narrowed panel or proof of infeasibility. No historical row was rewritten and no wall-time, sub-rho, end-to-end or improvement claim is made. The separate complete-panel obligation remains open in the successor report; resolving this record does not resolve that resource boundary. `[pcc:unverified]`
