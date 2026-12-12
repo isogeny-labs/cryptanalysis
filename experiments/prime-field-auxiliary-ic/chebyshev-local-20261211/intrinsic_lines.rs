@@ -590,7 +590,7 @@ fn check_cliques(
     near: &[Clique],
     coordinates: &[(Perm, [usize; 3])],
     roots: &[usize],
-) -> [usize; 5] {
+) -> [usize; 10] {
     let mut observed = BTreeSet::new();
     maximal_cliques(
         near,
@@ -658,6 +658,11 @@ fn check_cliques(
         }
     }
     assert_eq!(recovered.len(), charts.len());
+    let mut candidates = 0;
+    let mut extra_candidates = 0;
+    let mut directions = 0;
+    let mut incidence = 0;
+    let mut block_line = 0;
     for (component, detected) in recovered {
         let s = coordinates[*component.first().unwrap()].0;
         assert_eq!(component, charts[&s].iter().copied().collect());
@@ -669,6 +674,8 @@ fn check_cliques(
             .filter(|l| l.is_subset(&component))
             .cloned()
             .collect();
+        candidates += detected.len();
+        extra_candidates += detected.difference(&true_lines).count();
         if q == 4 {
             assert!(true_lines.is_subset(&detected));
             assert_eq!(detected.len(), 27);
@@ -694,6 +701,7 @@ fn check_cliques(
             classes.insert(class);
         }
         assert_eq!(classes.len(), 3);
+        directions += classes.len();
         for pos in [0, 1, 2] {
             let predicted: BTreeSet<Clique> = (1..q)
                 .map(|a| {
@@ -705,12 +713,36 @@ fn check_cliques(
                 })
                 .collect();
             assert!(classes.contains(&predicted));
+            for l in &predicted {
+                for m in &detected {
+                    incidence += 1;
+                    let size = if l == m {
+                        t
+                    } else if predicted.contains(m) {
+                        0
+                    } else {
+                        1
+                    };
+                    assert_eq!(l.intersection(m).count(), size);
+                }
+            }
         }
         let blocks: Vec<_> = signs.iter().filter(|b| b.is_subset(&component)).collect();
         for &b in &blocks {
             assert!(blocks.iter().all(|d| *d == b || b.is_disjoint(d)));
             for l in &detected {
-                assert!(matches!(b.intersection(l).count(), 0 | 2));
+                block_line += 1;
+                let a = coordinates[*b.first().unwrap()].1;
+                let d = coordinates[*l.first().unwrap()].1;
+                let pos = (0..3)
+                    .find(|&i| l.iter().all(|&v| coordinates[v].1[i] == d[i]))
+                    .unwrap();
+                let expected = if roots.contains(&div(q, d[pos], a[pos])) {
+                    2
+                } else {
+                    0
+                };
+                assert_eq!(b.intersection(l).count(), expected);
             }
         }
     }
@@ -820,6 +852,11 @@ fn check_cliques(
         signs.len(),
         triangles.len(),
         largest,
+        candidates,
+        extra_candidates,
+        directions,
+        incidence,
+        block_line,
     ]
 }
 
@@ -842,7 +879,7 @@ fn main() {
         let mut pairwise_only = 0usize;
         let mut line_extensions = 0usize;
         let mut exceptional = 0usize;
-        let mut clique_stats = [0usize; 5];
+        let mut clique_stats = [0usize; 10];
         let mut meets = [0usize; 4];
         let mut normalizers = 0;
         let mut commutators = 0;
@@ -1365,7 +1402,8 @@ fn main() {
             geometry;
         assert_eq!(intermediate, conjugates);
         let [same_only, same_extra, different_only, different_extra] = meets;
-        let [singletons, lines, sign_cliques, max_triangles, largest] = clique_stats;
-        println!("Q={q} distinct={distinct} orbits={orbits} maps={maps} lifts={lifts} separate={separate} eligible={eligible} inverters={inverters} incidences={incidences} central={central} products={products} normalizers={normalizers} commutators={commutators} twists={twists} pairs={pairs} intermediate={intermediate} flags={flags} point_pairs={point_pairs} line_pairs={line_pairs} complements={complements} autos={autos} images={images} kernels={kernels} ambient={ambient} stable={stable} classes={classes} conjugates={conjugates} checks={checks} same_only={same_only} same_extra={same_extra} different_only={different_only} different_extra={different_extra} triple_checks={triple_checks} joint={joint} pairwise_only={pairwise_only} line_extensions={line_extensions} exceptional={exceptional} projections={} singletons={singletons} lines={lines} sign_cliques={sign_cliques} max_triangles={max_triangles} largest={largest}",normalizers/(t*t));
+        let [singletons, lines, sign_cliques, max_triangles, largest, candidates, extra_candidates, directions, incidence, block_line] =
+            clique_stats;
+        println!("Q={q} distinct={distinct} orbits={orbits} maps={maps} lifts={lifts} separate={separate} eligible={eligible} inverters={inverters} incidences={incidences} central={central} products={products} normalizers={normalizers} commutators={commutators} twists={twists} pairs={pairs} intermediate={intermediate} flags={flags} point_pairs={point_pairs} line_pairs={line_pairs} complements={complements} autos={autos} images={images} kernels={kernels} ambient={ambient} stable={stable} classes={classes} conjugates={conjugates} checks={checks} same_only={same_only} same_extra={same_extra} different_only={different_only} different_extra={different_extra} triple_checks={triple_checks} joint={joint} pairwise_only={pairwise_only} line_extensions={line_extensions} exceptional={exceptional} projections={} singletons={singletons} lines={lines} sign_cliques={sign_cliques} max_triangles={max_triangles} largest={largest} candidates={candidates} false_hits={extra_candidates} directions={directions} line_tests={incidence} block_line={block_line}",normalizers/(t*t));
     }
 }
