@@ -264,6 +264,7 @@ pub mod sha1_differential;
 pub mod shor;
 pub mod signal_ratchet;
 pub mod signature_corpus;
+pub mod smaller_box;
 pub mod solinas_correlations;
 pub mod sparse_macaulay;
 pub mod supersingular_ladder;
