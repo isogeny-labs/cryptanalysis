@@ -2,6 +2,77 @@
 
 ## Active items
 - [ ] Chase eight prime-field PDP relation-finding lanes in parallel and pursue classical/recent lifting strategies as a ninth lane, with frozen controls, checkpoints and integrated visual reports (OpenCode, started 2026-12-10, branch research/prime-field-relation-search-20261210, PR #2592) [pcc:unverified]
+- [x] Prove closed formulas for all quotient walk powers and traces in Lean (Codex, started 2026-12-12, branch codex/chebyshev-walk-formulas, PR #2695, follows #2694).
+- [x] Prove walk counts and recurrences for weighted quotient graphs in Lean (Codex, started 2026-12-12, branch codex/chebyshev-quotient-walks, PR #2694, follows #2693).
+- [x] Recover the weighted quotient graph from product-one triples in Lean (Codex, started 2026-12-12, branch codex/chebyshev-quotient-graph, PR #2693, follows #2692).
+- [x] Count target blocks at each external neighbor degree in Lean (Codex, started 2026-12-12, branch codex/chebyshev-block-histograms, PR #2692, follows #2691).
+- [x] Determine neighbor counts between invariant join blocks in Lean (Codex, started 2026-12-12, branch codex/chebyshev-equitable-blocks, PR #2691, follows #2690).
+- [x] Count label stabilizers, orbits and fixed decompositions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-label-burnside, PR #2690, follows #2689).
+- [x] Classify Cartesian decompositions up to relabeling in Lean (Codex, started 2026-12-12, branch codex/chebyshev-unlabeled-decompositions, PR #2689, follows #2688).
+- [x] Classify labeled Cartesian decompositions of the join graph in Lean (Codex, started 2026-12-12, branch codex/chebyshev-cartesian-decompositions, PR #2688, follows #2687).
+- [x] Classify and count complementary invariant join partitions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-partition-complements, PR #2687, follows #2686).
+- [x] Count quotient tuples and characterize their projection maps in Lean (Codex, started 2026-12-12, branch codex/chebyshev-quotient-tuples, PR #2686, follows #2685).
+- [x] Prove a Chinese remainder theorem for invariant join classes in Lean (Codex, started 2026-12-12, branch codex/chebyshev-class-intersections, PR #2685, follows #2684).
+- [x] Determine the lattice operations of invariant join partitions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-partition-lattice, PR #2684, follows #2683).
+- [x] Determine the refinement order of invariant join partitions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-partition-order, PR #2683, follows #2682).
+- [x] Classify invariant partitions of the join graph in Lean (Codex, started 2026-12-12, branch codex/chebyshev-invariant-partitions, PR #2682, follows #2681).
+- [x] Determine the semidirect structure of the join automorphism group in Lean (Codex, started 2026-12-12, branch codex/chebyshev-join-semidirect, PR #2681, follows #2680).
+- [x] Classify all automorphisms of the join graph in Lean (Codex, started 2026-12-12, branch codex/chebyshev-join-automorphisms, PR #2680, follows #2679).
+- [x] Recover lines and directions from the join graph in Lean (Codex, started 2026-12-12, branch codex/chebyshev-intrinsic-lines, PR #2679, follows #2678).
+- [x] Count maximal and maximum cliques above one projected rotation in Lean (Codex, started 2026-12-12, branch codex/chebyshev-clique-counts, PR #2678, follows #2677).
+- [x] Classify maximal cliques of joins above one rotation group in Lean (Codex, started 2026-12-12, branch codex/chebyshev-maximal-joins, PR #2677, follows #2676).
+- [x] Classify extensions of triangles to four pairwise adjacent joins in Lean (Codex, started 2026-12-12, branch codex/chebyshev-join-extensions, PR #2676, follows #2675).
+- [x] Classify common neighbors and triple intersections above one rotation in Lean (Codex, started 2026-12-12, branch codex/chebyshev-join-triples, PR #2675, follows #2674).
+- [x] Determine common reflection adjacency above one vertex cycle in Lean (Codex, started 2026-12-12, branch codex/chebyshev-join-adjacency, PR #2674, follows #2673).
+- [x] Classify intersections of full joins with distinct rotations in Lean (Codex, started 2026-12-12, branch codex/chebyshev-join-intersections, PR #2673, follows #2672).
+- [x] Classify ambient conjugacy and centralizers throughout the rotation interval in Lean (Codex, started 2026-12-12, branch codex/chebyshev-interval-conjugacy, PR #2672, follows #2671).
+- [x] Classify type-preserving Fano symmetries and ambient conjugation in Lean (Codex, started 2026-12-12, branch codex/chebyshev-fano-symmetries, PR #2671, follows #2670).
+- [x] Determine the Fano plane of intermediate subgroups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-fano-incidence, PR #2670, follows #2669).
+- [x] Classify the subgroup interval from the rotations to the full fiber join in Lean (Codex, started 2026-12-12, branch codex/chebyshev-fiber-interval, PR #2669, follows #2668).
+- [x] Classify intersections and joins of order-six subgroups sharing a normalizer in Lean (Codex, started 2026-12-12, branch codex/chebyshev-normalizer-joins, PR #2668, follows #2667).
+- [x] Classify the normalizer tower of order-six subgroups above three-cycles in Lean (Codex, started 2026-12-12, branch codex/chebyshev-normalizer-tower, PR #2667, follows #2666).
+- [x] Prove the direct product structure of order-six subgroup normalizers in Lean (Codex, started 2026-12-12, branch codex/chebyshev-normalizer-splitting, PR #2666, follows #2665).
+- [x] Count global conjugacy classes and normalizers of six-element subgroups above three-cycles in Lean (Codex, started 2026-12-12, branch codex/chebyshev-six-normalizers, PR #2665, follows #2664).
+- [x] Classify nonabelian subgroups of order six through a three-cycle lift in Lean (Codex, started 2026-12-12, branch codex/chebyshev-six-subgroups, PR #2664, follows #2663).
+- [x] Classify inverting involutions above three-cycles under centralizer conjugation in Lean (Codex, started 2026-12-12, branch codex/chebyshev-cycle-reversers, PR #2663, follows #2662).
+- [x] Classify inversion by involutions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-strong-reality, PR #2662, follows #2661).
+- [x] Classify inversion and conjugacy of cyclic order-three subgroups in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-order-three-subgroups, PR #2661, follows #2660).
+- [x] Complete the order-three conjugacy classification of the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-order-three-classes, PR #2660, follows #2659).
+- [x] Classify elements of order three above nonidentity vertex projections in Lean (Codex, started 2026-12-12, branch codex/chebyshev-projected-threes, PR #2659, follows #2658).
+- [x] Prove the involution class-size distributions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-involution-histogram, PR #2658, follows #2657).
+- [x] Determine class sizes and centralizer orders of involutions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-involution-centralizers, PR #2657, follows #2656).
+- [x] Complete the conjugacy classification of involutions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-involution-classes, PR #2656, follows #2655).
+- [x] Classify full conjugacy of involutions with nonidentity projection in Lean (Codex, started 2026-12-12, branch codex/chebyshev-projected-conjugacy, PR #2655, follows #2654).
+- [x] Construct normal forms for diagonal conjugacy of involutions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-involution-normal-forms, PR #2654, follows #2653).
+- [x] Classify diagonal conjugacy of involutions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-diagonal-conjugacy, PR #2653, follows #2652).
+- [x] Classify and count involutions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-effective-involutions, PR #2652, follows #2651).
+- [x] Classify the centers of the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-effective-center, PR #2651, follows #2650).
+- [x] Prove the split group structure and conjugation laws for normalized six-vector transformations (Codex, started 2026-12-12, branch codex/chebyshev-effective-group, PR #2650, follows #2649).
+- [x] Normalize six-vector transformations and count distinct fixing maps in Lean (Codex, started 2026-12-12, branch codex/chebyshev-effective-tuples, PR #2649, follows #2648).
+- [x] Classify equal orbit sizes across weights for Klein and matching actions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-size-coincidences, PR #2648, follows #2647).
+- [x] Classify the occupied weight, size and fixing-count triples for Klein and matching actions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-matching-spectrum, PR #2647, follows #2646).
+- [x] Prove the joint distributions of weight, orbit size and fixing count for Klein and matching actions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-matching-distributions, PR #2646, follows #2645).
+- [x] Classify maximal Klein and matching orbits and their common kernel in Lean (Codex, started 2026-12-12, branch codex/chebyshev-matching-extrema, PR #2645, follows #2644).
+- [x] Prove Klein and matching orbit sizes and fixing tuple counts in Lean (Codex, started 2026-12-12, branch codex/chebyshev-matching-sizes, PR #2644, follows #2643).
+- [x] Give a direct splitting criterion for matching classes and count individual vectors in Lean (Codex, started 2026-12-12, branch codex/chebyshev-matching-criterion, PR #2643, follows #2642).
+- [x] Count orbits preserving one perfect matching and prove the reflection quotient in Lean (Codex, started 2026-12-12, branch codex/chebyshev-matching-orbits, PR #2642, follows #2641).
+- [x] Count joint classes by Klein multiplicity and derive rotation and reflection fixed sets in Lean (Codex, started 2026-12-12, branch codex/chebyshev-klein-fixed, PR #2641, follows #2640).
+- [x] Classify the refinement from joint orbits to Klein classes and count vectors by multiplicity in Lean (Codex, started 2026-12-12, branch codex/chebyshev-klein-refinement, PR #2640, follows #2638).
+- [x] Characterize Klein orbit splitting directly and count individual vectors in Lean (Codex, started 2026-12-12, branch codex/chebyshev-klein-criterion, PR #2638, follows #2637).
+- [x] Prove the Klein four-group orbit polynomial and three-way splitting laws in Lean (Codex, started 2026-12-12, branch codex/chebyshev-klein-orbits, PR #2637, follows #2636).
+- [x] Classify and count the largest even orbits and identify their stabilizers in Lean (Codex, started 2026-12-12, branch codex/chebyshev-even-extrema, PR #2636, follows #2634).
+- [x] Prove even orbit sizes and the stabilizer counts by parity in Lean (Codex, started 2026-12-12, branch codex/chebyshev-even-sizes, PR #2634, follows #2633).
+- [x] Count individual vectors belonging to split orbits by support size in Lean (Codex, started 2026-12-12, branch codex/chebyshev-split-vectors, PR #2633, follows #2632).
+- [x] Characterize orbit splitting by the support graph and opposite products in Lean (Codex, started 2026-12-12, branch codex/chebyshev-split-criterion, PR #2632, follows #2631).
+- [x] Prove the orbit splitting criterion and counts for the alternating group in Lean (Codex, started 2026-12-12, branch codex/chebyshev-orbit-splitting, PR #2631, follows #2630).
+- [x] Count orbits under even vertex permutations and diagonal rescaling in Lean (Codex, started 2026-12-12, branch codex/chebyshev-even-orbits, PR #2630, follows #2629).
+- [x] Evaluate the five fixed-class support polynomials by vertex cycle type in Lean (Codex, started 2026-12-12, branch codex/chebyshev-five-polynomials, PR #2629, follows #2628).
+- [x] Count invariant diagonal classes on every support mask in Lean (Codex, started 2026-12-12, branch codex/chebyshev-fixed-masks, PR #2628, follows #2627).
+- [x] Classify full-support diagonal classes fixed by a vertex permutation in Lean (Codex, started 2026-12-12, branch codex/chebyshev-fixed-full-support, PR #2627, follows #2620).
+- [x] Prove the weighted Burnside formula separately for each vertex permutation in Lean (Codex, started 2026-12-11, branch codex/chebyshev-permutation-burnside, PR #2620, follows #2619).
+- [x] Prove weighted Burnside and the orbit enumerator identity in Lean (Codex, started 2026-12-11, branch codex/chebyshev-weighted-burnside, PR #2619, follows #2618).
+- [x] Register the M31/E2/M61 lab curves and the new S59 fixture in the IC curve registry with complete ecdb-schema evidence packages (OpenCode, started 2026-12-11, branch research/ecdb-lab-curve-registry-20261211, PR #2626): four entries added to experiments/ic-candidate-catalog/curves.yaml with mirror-lock.json update and a paired crypto mirror PR; EC1 identities minted with the recipe verified in-run against the s56 UID; evidence directory experiments/ecdb-lab-curve-packages-20261211/; checked by experiments/ic-candidate-catalog/validate_semantics.py and the committed Rust cross-check log; cryptanalysis part merged (#2626); crypto mirror follow-up PR crypto#7902 open [pcc:unverified]
+- [x] Launch 2× RTX 5090 RunPod contributor workers for ECC2K-130 DP into the local NAS endpoint (OpenCode, started 2026-12-11, branch ops/runpod-5090-contrib-20261211, PR #2624): runs 40132/40133 on SECURE EUR-IS-2, ~14 B it/s each, KAT 48/48, DP + checkpoints landing in the gateway SQLite and NAS archive; receipt in ecc2k130/runner/research/production/2026-12-11-runpod-5090-contrib-launch.json
 - [x] Prove the fixed-vector support enumerator for weighted permutations in Lean (Codex, started 2026-12-11, branch codex/chebyshev-cycle-enumerator, PR #2618, follows #2617).
 - [x] Prove fixed-vector counts for weighted permutations and specialize to six coefficients in Lean (Codex, started 2026-12-11, branch codex/chebyshev-weighted-cycles, PR #2617, follows #2616).
 - [x] Prove the kernel, extremal orbit sizes and all equality cases in Lean (Codex, started 2026-12-11, branch codex/chebyshev-extremal-symmetries, PR #2616, follows #2615).

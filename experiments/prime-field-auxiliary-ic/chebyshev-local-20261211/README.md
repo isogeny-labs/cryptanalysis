@@ -7,6 +7,75 @@ For diagonal rescaling, see the [orbit classification](DiagonalOrbits.md) and [o
 For variable permutations and rescaling, see the [full-support proof](PermutationOrbits.md), [classification on every support](AllOrbits.md) and [orbit sizes and fixing tuples](JointSizes.md).
 The [sharp symmetry bounds](Extrema.md) describe the kernel and all largest orbits.
 For vectors fixed by a given tuple, see the [weighted permutation formula](WeightedCycles.md) and [support polynomial](SupportPolynomial.md).
+The [weighted Burnside identity](WeightedBurnside.md) sums these polynomials over all tuples.
+The [fixed-permutation identity](PermutationBurnside.md) counts invariant diagonal classes for each vertex permutation separately.
+The [full-support coefficient](FixedFull.md) depends on the permutation of the three perfect matchings.
+The [formula for each support](FixedMasks.md) gives the entire polynomial by counting complete pairs of opposite edges.
+The [five explicit polynomials](FivePolynomials.md) give all coefficients by vertex cycle type.
+For the alternating group, see the [even-permutation orbit polynomial](EvenOrbits.md).
+The [orbit splitting criterion](OrbitSplitting.md) counts which joint orbits become two even orbits.
+The [direct splitting test](DirectSplit.md) uses the support graph and three opposite-edge products.
+The [split-vector distribution](SplitVectors.md) counts individual vectors on each support.
+The [even orbit sizes](EvenSizes.md) determine how many even and odd tuples fix each vector.
+The [sharp bounds for even orbits](EvenExtrema.md) classify the vectors whose even stabilizer equals the common kernel.
+The [Klein four-group orbit polynomial](KleinOrbits.md) counts how even orbits split when each perfect matching is preserved.
+The [direct Klein criterion](KleinCriterion.md) tests a vector using its support and opposite products and gives counts by weight.
+The [joint-to-Klein refinement](KleinRefinement.md) combines both splitting tests and counts vectors by the number of Klein classes.
+The [fixed Klein classes](KleinFixed.md) give joint orbit counts and the rotation and reflection histograms.
+The [orbits preserving one perfect matching](MatchingOrbits.md) are the reflection quotient of the Klein classes.
+The [direct matching test](MatchingCriterion.md) uses support and product equalities to distinguish singletons from pairs.
+The [Klein and matching orbit sizes](MatchingSizes.md) give exact vector counts and the number of permutation-and-scale tuples fixing each vector.
+The [largest Klein and matching orbits](MatchingExtrema.md) classify and count all vectors whose stabilizer equals the common kernel.
+The [joint distributions](MatchingDistributions.md) count vectors and quotient classes by weight, orbit size and fixing-tuple count.
+The [tables of occupied triples](MatchingSpectrum.md) list all possible sizes and fixing counts at each weight.
+The [cross-weight classification](SizeCoincidences.md) groups the weights giving the same numerical orbit size or fixing count.
+The [normalized parameters](EffectiveTuples.md) distinguish actual maps and count the distinct maps fixing each vector.
+The [effective group law](EffectiveGroup.md) gives the split projection, conjugation formula and semidirect product isomorphism.
+The [center classification](EffectiveCenter.md) identifies all central maps and the centralizer of the diagonal subgroup.
+The [involution counts](EffectiveInvolutions.md) classify maps squaring to the identity over each vertex permutation.
+The [diagonal conjugacy classes](DiagonalConjugacy.md) group these maps into orbits and count the classes of exact order two.
+The [normal forms](InvolutionNormalForms.md) give complete labels, representatives and explicit diagonal conjugators.
+The [full conjugacy test](ProjectedConjugacy.md) covers involutions with nonidentity vertex projection and counts their classes.
+The [classification of all involutions](AllInvolutionClasses.md) includes the diagonal kernel and gives the full conjugacy class totals.
+The [class sizes and centralizer orders](InvolutionCentralizers.md) distinguish the vertex and diagonal contributions for each involution.
+The [class-size histograms](InvolutionHistogram.md) give the exact multiplicities and identify all exceptional coincidences.
+The [order-three classification](ProjectedThrees.md) gives labels, conjugators and class sizes for lifts of vertex three-cycles.
+The [complete order-three counts](OrderThreeClasses.md) use vertex colorings to add all diagonal classes and elements.
+The [inversion and subgroup counts](OrderThreeSubgroups.md) give inverse-stable classes and conjugacy classes of cyclic subgroups of order three.
+The [strong reality classification](StrongReality.md) determines exactly when an element of order three has an inverting involution.
+The [centralizer orbits of inverting involutions](CycleReversers.md) above three-cycles are indexed by two independent signs.
+The [order-six subgroup classification](SixSubgroups.md) gives all nonabelian subgroups through a three-cycle lift and distinguishes them under full conjugation.
+The [global order-six classification](SixNormalizers.md) gives subgroup conjugacy classes, distinct counts and normalizer orders above three-cycles.
+The [normalizer decomposition](NormalizerSplitting.md) identifies the centralizer and gives the internal direct product over every field.
+The [normalizer tower](NormalizerTower.md) recovers rotations from commutators and counts how many subgroups share a normalizer.
+The [central twist classification](NormalizerJoins.md) describes intersections and direct products generated within a normalizer fiber.
+The [subgroup interval](FiberInterval.md) classifies every subgroup between the rotations and the join of the full fiber.
+The [Fano plane incidence table](FanoIncidence.md) identifies subgroup joins and intersections and the cyclic points of complementary pairs.
+The [Fano symmetry group](FanoSymmetries.md) acts by all permutations of the four nonabelian points and has a Klein kernel on cyclic points.
+The [interval conjugacy classification](IntervalConjugacy.md) recovers the rotations from squares and determines all stabilizers, centralizers and orbit counts.
+The [join intersection formulas](JoinIntersections.md) distinguish the shared diagonals and the coset of common inverting involutions.
+The [shared-coordinate criterion](JoinAdjacency.md) detects common inverting involutions above one projected rotation group and counts neighbors.
+The [triple intersection criterion](JoinTriples.md) distinguishes simultaneous and pairwise inversion and counts common neighbors.
+The [triangle extension criterion](JoinExtensions.md) separates coordinate lines from exceptional four-vertex cliques arising from signs.
+The [maximal clique classification](MaximalCliques.md) identifies all maximal and maximum sets of pairwise adjacent joins.
+The [clique counts](CliqueCounts.md) enumerate both maximal and maximum cliques per projected rotation group.
+The [intrinsic line test](IntrinsicLines.md) recovers directions from adjacency and determines how automorphisms permute coordinate labels.
+The [graph automorphism classification](JoinAutomorphisms.md) gives unique parameters, the converse action and the group order.
+The [semidirect product](JoinSemidirect.md) describes composition, the regular translations and a vertex stabilizer.
+The [invariant partition classification](InvariantPartitions.md) recovers each unit subgroup and detects the extra partitions from quotient cube roots.
+The [refinement theorem](PartitionOrder.md) identifies the possible block sizes and orders the invariant partitions by divisibility.
+The [partition lattice](PartitionLattice.md) gives the meet and composition laws and checks both distributive identities.
+The [Chinese remainder theorem for classes](ClassIntersections.md) determines simultaneous compatibility, intersection size and uniqueness.
+The [quotient tuple theorem](QuotientTuples.md) counts attainable label tuples and characterizes injectivity and surjectivity.
+The [complementary pair theorem](ComplementPairs.md) identifies binary quotient bijections with ordered coprime factorizations.
+The [labeled decomposition theorem](CartesianFamilies.md) classifies all bijective quotient families by assigning maximal prime powers to labels.
+The [unlabeled decomposition theorem](UnlabeledFamilies.md) matches coordinate orbits to partitions of the prime divisors and identifies the stabilizers.
+The [Burnside count](LabelBurnside.md) computes stabilizer orders, orbit sizes and the number of families fixed by a label permutation.
+The [equitable partition theorem](EquitableBlocks.md) gives exact neighbor counts between all invariant blocks.
+The [degree distribution](BlockHistograms.md) counts the target blocks at each external neighbor degree and identifies the exceptional groups.
+The [weighted quotient graph](WeightedQuotient.md) identifies the matrix and the simple support graph using triples of unit cosets.
+The [walk recurrence](QuotientWalks.md) counts walks into each block and gives a quadratic identity for the weighted quotient.
+The [closed walk formulas](WalkFormulas.md) determine every weighted power and its trace at arbitrary length.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
