@@ -4,7 +4,7 @@
 - **Kind:** lower bound on solving degree; rules out a family of attacks
 - **Affected work:** `docs/INSTRUCTION-COST-ACCOUNTING.md`, point-decomposition experiments
 - **Next action owner:** unassigned
-- **Last updated:** 2026-11-06
+- **Last updated:** 2026-12-12
 
 ## Problem
 
@@ -201,7 +201,81 @@ degree to climb, and the right observable is a rank profile, not the maximum
 degree of a basis of a solvable instance. Treat this as a smoke test of the
 harness, not evidence either way.
 
+## Quadratic-tower XL probe (2026-12-10)
+
+A second alternative encoding replaces one high-degree torus membership
+polynomial by the quadratic Chebyshev tower
+
+```
+y_{j+1} = 2*y_j^2 - 1,     y_s = 1,     N = 2^s.
+```
+
+This makes every membership generator quadratic while adding `s` variables per
+unknown coordinate. The measured Macaulay profiles are in
+`research/aux_torus_xl_macaulay_20261210/REPORT.md`. At `m = 2`, `N = 4`,
+`p = 191`, an unsuccessful target first reached full row rank at degree 8
+(`3003/3003`); a solvable control had the same profile through degree 7 and
+rank `3002/3003` at degree 8. At `N = 8`, the unsuccessful profile still had
+deficit 7 at degree 8 after about `1.45e10` counted dense modular
+multiplications; `N = 16` and `N = 32` showed no certificate through degrees 6
+and 5, respectively. A corrected `m = 3` split,
+`S3(x1,x2,w) = S3(w,x3,xR) = 0`, also had deficit 196 at degree 6.
+
+A Laurent-tower follow-up on 2026-12-12 used `u_i = (z_i+z_i^-1)/2`, the
+backward squaring tower `y_0=1, y_{j-1}=y_j^2`, and the cleared relation
+`16*z1^2*z2^2*S3(...)`. Clearing raises the main relation from total degree 4
+to 8, so no target-dependent row exists below degree 8. The measured deficits
+saturated at `16 = 4^2` for `N = 4` and `64 = 8^2` for `N = 8`, while the
+`N = 16` profile reached deficit 247 by degree 6 on the way to the `256`-state
+membership plateau; no early certificate appeared. A later weighted follow-up
+assigned `wt(y_j)=2^(s-j)`, making the final coordinate weight 1 and each
+squaring equation weighted homogeneous. In the non-clearing Laurent model, the
+Semaev relation entered at weighted degree 4 but produced no early separation:
+the unsuccessful `N = 4` profile still had deficit 28 at weighted degree 16,
+and the `N = 8` profile had deficit 60. In the weighted Chebyshev model, the
+unsuccessful systems certified at weighted degree 10 for `N = 4` and 18 for
+`N = 8`, while the `N = 16` profile still had deficit 60 at degree 16. The
+certificate degree therefore appears linear in `N`, and the weighted monomial
+envelope has generating function `prod_{j=0}^s (1-q^(2^j))^(-2)`, giving
+`exp(Theta((log N)^2))` states at degree `Theta(N)`. This moves the wall from
+degree into width rather than beating Claim B. A quotient-inverse computation
+sharpened the degree mechanism: in `A=F_p[u1,u2]/(T_N(u1)-1,T_N(u2)-1)`, the
+canonical inverse of `S3` for unsuccessful `xR=1` had full support and maximum
+total degree `2N-2` at `N=4,8,16` over `F_1009`; over `F_191`, support was
+`16/16`, `64/64`, and `254/256`, still with top degree `2N-2`. Thus any
+Nullstellensatz certificate `1=q*S3+q1*H1+q2*H2` needs degree at least
+`(2N-2)+4 = 2N+2`, conditional on proving the top inverse coefficient is
+nonzero in general. [pcc:unverified]
+
+This does not test the boolean-indicator encoding above, and it does not prove
+Claim B. It closes three nearby escape routes: neither Chebyshev-tower degree
+reduction, ordinary Laurent-tower clearing, nor the natural weighted
+non-clearing Laurent tower produced an early XL certificate. The weighted
+Chebyshev tower does lower the toy certificate degree, but its
+quasipolynomial Macaulay width keeps it outside the cube-root cost model. The
+weighted result also gives a sharper next proof obligation: prove that the
+natural Chebyshev weighting forces the canonical inverse of `S3` to retain the
+top monomial `u1^(N-1)*u2^(N-1)`, or find a cancellation/residue argument that
+invalidates the `2N+2` certificate-degree lower bound. Separately, prove or
+refute the `exp(Theta((log N)^2))` weighted-width lower bound for a structured
+solver that avoids materializing the full Macaulay envelope.
+
 ## Resolution and history
 
 - 2026-11-06: written from a delphi-goal run on prime-field ECDLP; the support
   computation is `tools/semaev/s3_support.py`.
+- 2026-12-10: added the quadratic-tower XL/Macaulay evidence from
+  `research/aux_torus_xl_macaulay_20261210/REPORT.md`; the alternative tower
+  encoding shows no early certificate at toy sizes, but the general Claim B
+  question remains open.
+- 2026-12-12: added the Laurent-tower comparison. Clearing the Semaev
+  denominators doubles the main relation degree and leaves a product-grid
+  membership plateau, closing the ordinary Laurent-tower XL variant as an
+  accelerator without resolving Claim B or non-clearing solvers.
+- 2026-12-12: added the weighted/non-clearing follow-up. The natural Laurent
+  weighting gives no early separation; the natural Chebyshev weighting gives a
+  linear toy certificate degree but quasipolynomial Macaulay width, so neither
+  supplies a cube-root mechanism.
+- 2026-12-12: added the quotient-inverse sharpening. Tested inverse support
+  reaches the `2N-2` top degree, reducing the remaining weighted-tower proof
+  to a top-socle-coefficient nonvanishing question.
