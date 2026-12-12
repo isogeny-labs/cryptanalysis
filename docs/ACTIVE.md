@@ -1,7 +1,7 @@
 # Active research tasks
 
 ## Active items
-- [ ] Count global conjugacy classes and normalizers of six-element subgroups above three-cycles in Lean (Codex, started 2026-12-12, branch codex/chebyshev-six-normalizers, PR #2665, follows #2664).
+- [x] Count global conjugacy classes and normalizers of six-element subgroups above three-cycles in Lean (Codex, started 2026-12-12, branch codex/chebyshev-six-normalizers, PR #2665, follows #2664).
 - [x] Classify nonabelian subgroups of order six through a three-cycle lift in Lean (Codex, started 2026-12-12, branch codex/chebyshev-six-subgroups, PR #2664, follows #2663).
 - [x] Classify inverting involutions above three-cycles under centralizer conjugation in Lean (Codex, started 2026-12-12, branch codex/chebyshev-cycle-reversers, PR #2663, follows #2662).
 - [x] Classify inversion by involutions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-strong-reality, PR #2662, follows #2661).
