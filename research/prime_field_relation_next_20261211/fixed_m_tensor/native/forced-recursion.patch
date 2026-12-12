@@ -39,7 +39,7 @@ index cf9b17193d..14ba248cbd 100644
      /// Count all satisfying edge assignments, after fixing optional edge bits.
      /// The result is an exact nonnegative integer, not a decision approximation.
      pub fn count(
-@@ -123,6 +139,32 @@ impl Counter {
+@@ -123,6 +139,38 @@ impl Counter {
              .checked_mul(2)
              .ok_or_else(|| overflow("bipartite subdivision"))?;
          let setup = recursive::Setup::new(edges.max(2), network.maximum_degree().max(2), meter)?;
@@ -67,6 +67,13 @@ index cf9b17193d..14ba248cbd 100644
 +            if value > (BigUint::one() << network.edge_count()) {
 +                return Err(integrity("Boolean count exceeds assignment space"));
 +            }
++            eprintln!(
++                "forced_count={} recursive_calls={} meter_steps={} value={}",
++                self.statistics.contractions,
++                self.statistics.recursive_calls,
++                meter.used,
++                value
++            );
 +            return Ok(value);
 +        }
          if setup.parameters(edges, 0)?.is_none() || edges <= setup.leaf_size {

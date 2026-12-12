@@ -300,8 +300,29 @@ fn rho_json(outcome: &RhoOutcome) -> Value {
 }
 
 fn main() {
-    let output = std::env::args()
-        .nth(1)
+    let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("--rho-only") {
+        let output = args
+            .get(2)
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("rho-only.json"));
+        let rho = rho_neg_v2().expect("rho.negation_v2 native-group adapter");
+        let record = json!({
+            "schema": "fixed-m-tensor.rho-only-followup/v1",
+            "standing": "[pcc:unverified]",
+            "reason": "reference-only follow-up to the censored forced native attempt; not a complete cell",
+            "instance": {"p": P, "a": 2, "b": 1, "r": R, "generator": [0, 1], "target": [3, 3]},
+            "cost_unit": "native-meter/v1",
+            "rho_neg_v2": rho_json(&rho),
+            "rho_scalar_matches_evaluator": rho.recovered == Some(EXPECTED_EVALUATOR_SCALAR) && rho.verified
+        });
+        let bytes = serde_json::to_vec_pretty(&record).expect("serialize rho-only follow-up");
+        fs::write(&output, bytes).expect("write rho-only follow-up");
+        println!("{}", serde_json::to_string_pretty(&record).unwrap());
+        return;
+    }
+    let output = args
+        .get(1)
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("native-cell.json"));
     let native = native_source();
