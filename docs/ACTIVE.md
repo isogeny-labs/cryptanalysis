@@ -1,7 +1,7 @@
 # Active research tasks
 
 ## Active items
-- [ ] Complete the conjugacy classification of involutions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-involution-classes, stacked on PR #2655).
+- [ ] Complete the conjugacy classification of involutions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-involution-classes, PR #2656, follows #2655).
 - [x] Classify full conjugacy of involutions with nonidentity projection in Lean (Codex, started 2026-12-12, branch codex/chebyshev-projected-conjugacy, PR #2655, follows #2654).
 - [x] Construct normal forms for diagonal conjugacy of involutions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-involution-normal-forms, PR #2654, follows #2653).
 - [x] Classify diagonal conjugacy of involutions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-diagonal-conjugacy, PR #2653, follows #2652).
