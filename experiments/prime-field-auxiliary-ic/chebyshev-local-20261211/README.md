@@ -90,6 +90,7 @@ The [complementary determinant identity](PrincipalComplements.md) covers arbitra
 The [Dirichlet energy identity](DirichletEnergy.md) gives positive definiteness after any nonempty deletion and positivity of all grounded response determinants.
 The [Dirichlet principle](HarmonicExtension.md) gives uniqueness, strict energy minimality and boundary bounds for the harmonic extension.
 The [harmonic measure matrix](HarmonicMeasure.md) averages boundary values and obeys both projection laws for nested sets.
+The [Dirichlet-to-Neumann matrix](BoundaryFlux.md) maps boundary values to flux and gives the energy of the harmonic extension.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
