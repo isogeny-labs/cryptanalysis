@@ -629,6 +629,7 @@ fn check_cliques(
     for (s, vertices) in &charts {
         let mut counts = [0usize; 4];
         let mut parameters = BTreeSet::new();
+        let mut sign_vertices = BTreeSet::new();
         let mut biggest = 0;
         let mut maxima = 0;
         for c in &observed {
@@ -651,6 +652,15 @@ fn check_cliques(
                 counts[1] += 1;
             } else if c.len() == 4 {
                 counts[2] += 1;
+                for &x in c {
+                    assert!(sign_vertices.insert(x));
+                    let block: Clique = vertices
+                        .iter()
+                        .copied()
+                        .filter(|&y| (0..3).all(|i| roots.contains(&div(q, at(x)[i], at(y)[i]))))
+                        .collect();
+                    assert_eq!(c, &block);
+                }
             } else {
                 assert_eq!(c.len(), 3);
                 counts[3] += 1;
@@ -683,6 +693,7 @@ fn check_cliques(
             t * t * (t - g),
         ];
         assert_eq!(counts, expected);
+        assert_eq!(sign_vertices.len(), if g == 2 { vertices.len() } else { 0 });
         assert_eq!(biggest, if q == 3 { 4 } else { t });
         assert_eq!(
             maxima,
