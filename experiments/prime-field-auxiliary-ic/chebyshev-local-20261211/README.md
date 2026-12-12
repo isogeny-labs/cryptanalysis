@@ -81,6 +81,7 @@ The [eigenspace dimensions](QuotientDimensions.md) identify projector traces wit
 The [inverse formula](InverseEntries.md) gives both multiplication identities and the sign of every off-diagonal entry.
 The [complete inverse sign law](InverseRowCounts.md) classifies the diagonal and counts positive and negative entries in each row.
 The [minimal polynomial](MinimalPolynomial.md) identifies which factors occur and classifies all three possible degrees.
+The [characteristic polynomial](CharacteristicPolynomial.md) gives the exact multiplicities and explains why the determinant is always positive.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
