@@ -1,7 +1,7 @@
 # Active research tasks
 
 ## Active items
-- [ ] Classify all automorphisms of the join graph in Lean (Codex, started 2026-12-12, branch codex/chebyshev-join-automorphisms, stacked on PR #2679).
+- [ ] Classify all automorphisms of the join graph in Lean (Codex, started 2026-12-12, branch codex/chebyshev-join-automorphisms, PR #2680, follows #2679).
 - [x] Recover lines and directions from the join graph in Lean (Codex, started 2026-12-12, branch codex/chebyshev-intrinsic-lines, PR #2679, follows #2678).
 - [x] Count maximal and maximum cliques above one projected rotation in Lean (Codex, started 2026-12-12, branch codex/chebyshev-clique-counts, PR #2678, follows #2677).
 - [x] Classify maximal cliques of joins above one rotation group in Lean (Codex, started 2026-12-12, branch codex/chebyshev-maximal-joins, PR #2677, follows #2676).
