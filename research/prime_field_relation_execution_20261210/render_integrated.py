@@ -54,7 +54,7 @@ def make_svg() -> None:
         '<text x="35" y="525" class="title" font-size="22">Successor discriminators</text>',
         '<path d="M245 424 L245 560" class="arrow"/><path d="M700 424 L700 560" class="arrow"/><path d="M1155 424 L1155 560" class="arrow"/>',
     ]
-    parts.extend(box(35, 570, 420, 130, "Degree-preserving sharing", ["F83 0.752466; F101 0.623181", "F127 0.547641 versus dense", "Independent replay + fresh ablation in flight"], "#dcfce7"))
+    parts.extend(box(35, 570, 420, 130, "Degree-preserving sharing", ["Historical replay byte-identical", "Fresh p131/p137/p149: 0.871/0.725/0.944", "1326 fresh runs; zero natural cache hits"], "#dcfce7"))
     parts.extend(box(490, 570, 420, 130, "High-upside locators", ["Report_T product tree: exact, quadratic", "Six-term circuit: exact, over budget", "PQND successors: 4.034x / 4.584x"], "#fee2e2"))
     parts.extend(box(945, 570, 420, 130, "Global / MW / Cheon lifting", ["Rank-3 submodule; dependent target", "18 exact Cheon dependencies; all aliases", "Lift/direct 15.88x--150.51x; no promotion"], "#fee2e2"))
     parts.extend(box(35, 745, 620, 125, "Track 26 independent two-LP replay", ["88/88 historical rows; 130 fresh public targets", "Fresh cold slopes about 0.75; cold IC/rho about 49.37x", "L0 wall observations only; no sub-rho result"], "#dbeafe"))

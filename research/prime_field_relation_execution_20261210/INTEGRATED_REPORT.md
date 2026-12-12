@@ -45,9 +45,13 @@ The successor shares the common `g1,g2` normal forms across the four original si
 | F101/d4 | 3192250 | 1989350 | 0.623181 | −1202900 |
 | F127/d5 | 8967524 | 4910984 | 0.547641 | −4056540 |
 
-The low-x and hash-x nongraph controls remain above dense. Natural full-root secant-cache hits are zero, so the observed candidate saving is not attributed to duplicate secant replay. This is an exact component result on a non-isolated host, not wall-time or end-to-end IC1 evidence. Independent receipt replay and a fresh same-arity ablation are in flight before any higher-arity work. `[pcc:unverified]`
+The low-x and hash-x nongraph controls remain above dense. Natural full-root secant-cache hits are zero, so the observed candidate saving is not attributed to duplicate secant replay. This is an exact component result on a non-isolated host, not wall-time or end-to-end IC1 evidence. `[pcc:unverified]`
 
-Primary evidence: [next-round split-graph report](../prime_field_relation_next_20261211/split_graph/REPORT.md) and [bench record](../../benchmarks/records/20261212T0234Z-prime-split-graph-degree-preserving-r1.json). `[pcc:unverified]`
+The independent replay is byte-identical to the frozen receipt at SHA-256 `18fcf7fb0865798b56ca9c76d54ac096d4fb64fa3a69df746318908b27534f4b`. A separately written Rust validator checked all 972 target runs, 26 historical caps, 66 shards, original-generator roots, group witnesses, relation digests, RREF rank/recovery, scalar replay and aggregate charged-counter identities without executing the producer's Python validator. `[pcc:unverified]`
+
+Three fresh same-arity cells completed 1,326 target runs with exact correctness, relation, scalar, ordering and cache identities. Candidate common/dense ratios are `0.870769` at p131/d3, `0.725403` at p137/d4 and `0.943587` at p149/d3; common/original ratios are `0.939056`, `0.943033` and `0.936621`. All natural cache hits are zero and nongraph controls remain above dense. `[pcc:unverified]`
+
+Primary evidence: [next-round split-graph report](../prime_field_relation_next_20261211/split_graph/REPORT.md), [independent replay and fresh ablation](../prime_field_relation_next_20261211/split_graph_replay/REPORT.md), and bench records `20261212T0234Z-prime-split-graph-degree-preserving-r1`, `20261212T0507Z-prime-split-graph-independent-replay-r2`, `20261212T0550Z-prime-split-graph-independent-validator-r3` and `20261212T0429Z-prime-split-graph-fresh-ablation-r1` under `benchmarks/records/`. `[pcc:unverified]`
 
 ### 4.2 `Report_T` product tree
 
@@ -107,7 +111,7 @@ The lane-2 accounting obstruction is tracked in [the problem record](../../probl
 
 ## 7. Decision and next discriminating actions
 
-1. Finish the independent split-graph replay and fresh same-arity ablation. Higher arity remains closed until that gate and a new arity-specific primitive are present. `[pcc:unverified]`
+1. Retain the independently replayed split-graph component gain and its three fresh same-arity replications. Higher arity remains a separate obligation requiring a new arity-specific primitive and protocol; it is not inferred from this gate. `[pcc:unverified]`
 2. Preserve the lane-2 counted-replay repair and its censored coverage boundary; old incomplete work totals remain historical and unchanged. `[pcc:unverified]`
 3. Collect the fixed-`m`/tensor successor without substituting fallback-only cells for its public native requirement. Keep Cheon promotion closed unless a selector avoids full ordinate-box enumeration and passes fresh non-alias, larger-subgroup and direct-cost gates. `[pcc:unverified]`
 4. Keep selected-section and isogeny-transport variants closed unless their stated reopening gates are met. `[pcc:unverified]`
