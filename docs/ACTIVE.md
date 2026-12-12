@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [ ] Prove single-vertex harmonic measure and response updates in Lean (Codex, started 2026-12-12, branch codex/chebyshev-single-flux, stacked on PR #2711).
 - [x] Compare boundary response energies under nested enlargement in Lean (Codex, started 2026-12-12, branch codex/chebyshev-nested-flux, PR #2711, follows #2710).
 - [x] Determine the rational boundary response matrix in Lean (Codex, started 2026-12-12, branch codex/chebyshev-boundary-flux, PR #2710, follows #2709).
 - [x] Determine harmonic measure matrices and their nested projection laws in Lean (Codex, started 2026-12-12, branch codex/chebyshev-harmonic-measure, PR #2709, follows #2708).
