@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [ ] Classify nonabelian subgroups of order six through a three-cycle lift in Lean (Codex, started 2026-12-12, branch codex/chebyshev-six-subgroups, stacked on PR #2663).
 - [x] Classify inverting involutions above three-cycles under centralizer conjugation in Lean (Codex, started 2026-12-12, branch codex/chebyshev-cycle-reversers, PR #2663, follows #2662).
 - [x] Classify inversion by involutions in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-strong-reality, PR #2662, follows #2661).
 - [x] Classify inversion and conjugacy of cyclic order-three subgroups in the effective six-vector groups in Lean (Codex, started 2026-12-12, branch codex/chebyshev-order-three-subgroups, PR #2661, follows #2660).
