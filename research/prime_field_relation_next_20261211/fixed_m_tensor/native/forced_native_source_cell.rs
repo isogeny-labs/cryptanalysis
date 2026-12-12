@@ -54,18 +54,6 @@ fn target() -> Point {
     }
 }
 
-/// Evaluator-side fixture construction, outside both charged solve intervals.
-fn subgroup_points(curve: &Curve) -> Result<Vec<Point>, String> {
-    let mut fixture_meter = Meter::new(limits());
-    (0..R)
-        .map(|k| {
-            curve
-                .mul(curve.generator(), &BigUint::from(k), &mut fixture_meter)
-                .map_err(|e| e.to_string())
-        })
-        .collect()
-}
-
 fn phase_json(phase: &metrics::Phase) -> Value {
     json!({
         "adds": phase.adds,
@@ -84,34 +72,50 @@ fn phases_json(snapshot: &metrics::Snapshot) -> Value {
         .into()
 }
 
+/// Coordinates are the only point representation crossing the solver interface.
+/// No subgroup index or evaluator scalar is available to either arm.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NativePoint {
+    Infinity,
+    Affine { x: u8, y: u8 },
+}
+
+impl NativePoint {
+    fn to_point(self) -> Point {
+        match self {
+            Self::Infinity => Point::Infinity,
+            Self::Affine { x, y } => Point::Affine {
+                x: BigUint::from(x),
+                y: BigUint::from(y),
+            },
+        }
+    }
+
+    fn from_point(point: &Point) -> Self {
+        match point {
+            Point::Infinity => Self::Infinity,
+            Point::Affine { x, y } => Self::Affine {
+                x: x.to_u64_digits().first().copied().unwrap_or(0) as u8,
+                y: y.to_u64_digits().first().copied().unwrap_or(0) as u8,
+            },
+        }
+    }
+}
+
 struct NativeGroup {
     curve: Curve,
-    points: Vec<Point>,
     meter: RefCell<Meter>,
 }
 
-impl NativeGroup {
-    fn index(&self, point: &Point) -> u8 {
-        self.points
-            .iter()
-            .position(|candidate| candidate == point)
-            .expect("native group result leaves the certified order-seven fixture") as u8
-    }
-
-    fn point(&self, index: u8) -> &Point {
-        &self.points[index as usize]
-    }
-}
-
 impl CountedGroup for NativeGroup {
-    type Elt = u8;
+    type Elt = NativePoint;
 
     fn identity(&self) -> Self::Elt {
-        0
+        NativePoint::Infinity
     }
 
     fn is_identity(&self, point: &Self::Elt) -> bool {
-        *point == 0
+        *point == NativePoint::Infinity
     }
 
     fn add(&self, ops: &mut GroupOps, left: Self::Elt, right: Self::Elt) -> Self::Elt {
@@ -119,12 +123,12 @@ impl CountedGroup for NativeGroup {
         let answer = self
             .curve
             .add(
-                self.point(left),
-                self.point(right),
+                &left.to_point(),
+                &right.to_point(),
                 &mut self.meter.borrow_mut(),
             )
             .expect("valid native group addition within frozen limits");
-        self.index(&answer)
+        NativePoint::from_point(&answer)
     }
 
     fn double(&self, ops: &mut GroupOps, point: Self::Elt) -> Self::Elt {
@@ -132,31 +136,29 @@ impl CountedGroup for NativeGroup {
         let answer = self
             .curve
             .add(
-                self.point(point),
-                self.point(point),
+                &point.to_point(),
+                &point.to_point(),
                 &mut self.meter.borrow_mut(),
             )
             .expect("valid native group doubling within frozen limits");
-        self.index(&answer)
+        NativePoint::from_point(&answer)
     }
 
     fn neg(&self, point: Self::Elt) -> Self::Elt {
         let answer = self
             .curve
-            .negate(self.point(point))
+            .negate(&point.to_point())
             .expect("valid native group negation");
-        self.index(&answer)
+        NativePoint::from_point(&answer)
     }
 
     fn key(&self, point: &Self::Elt) -> u64 {
         // Match PrimeCurve's rho.negation_v2 key exactly, including its
         // lexicographic negation representative and distinguished-point law.
-        match self.point(*point) {
-            Point::Infinity => 0,
-            Point::Affine { x, y } => {
-                let x = x.to_u64_digits().first().copied().unwrap_or(0);
-                let y = y.to_u64_digits().first().copied().unwrap_or(0);
-                ((x + 1) << 1) | u64::from(y > P - y)
+        match *point {
+            NativePoint::Infinity => 0,
+            NativePoint::Affine { x, y } => {
+                ((u64::from(x) + 1) << 1) | u64::from(u64::from(y) > P - u64::from(y))
             }
         }
     }
@@ -218,18 +220,16 @@ fn rho_neg_v2() -> Result<RhoOutcome, String> {
     let mut meter = Meter::new(limits());
     let session = metrics::Session::start().map_err(|e| e.to_string())?;
     let curve = curve(&mut meter)?;
-    let points = subgroup_points(&curve)?;
     let group = NativeGroup {
         curve,
-        points,
         meter: RefCell::new(meter),
     };
     metrics::phase("rho_neg_v2").map_err(|e| e.to_string())?;
     let result = rho_walk_with_policy(
         &group,
         &NegationClasses { r: R },
-        1,
-        EXPECTED_EVALUATOR_SCALAR as u8,
+        NativePoint::Affine { x: 0, y: 1 },
+        NativePoint::Affine { x: 3, y: 3 },
         R,
         RHO_SEED,
         1_000_000,
