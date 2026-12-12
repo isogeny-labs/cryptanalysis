@@ -25,7 +25,7 @@ const STUDY: &str = "prime-field-relation-lane-2-20261210-v1";
 const INV_COST: u64 = 32;
 const TRAINING_TARGETS: usize = 4;
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct FieldOps {
     pub adds: u64,
     pub muls: u64,
@@ -146,6 +146,12 @@ impl CountField {
         let ry = self.sub(line, p.y);
         Some(base::AffinePt::new(rx, ry))
     }
+    fn point_sum(&mut self, curve: &ToyCurve, pts: &[base::AffinePt]) -> base::AffinePt {
+        pts.iter().fold(base::AffinePt::INFINITY, |acc, &pt| {
+            self.point_add(curve, Some(acc), Some(pt))
+                .unwrap_or(base::AffinePt::INFINITY)
+        })
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -181,6 +187,7 @@ impl ToyCurve {
             base::AffinePt::new(pt.x, base::negm(pt.y, self.p))
         }
     }
+    #[cfg(test)]
     fn add(&self, left: base::AffinePt, right: base::AffinePt) -> base::AffinePt {
         if left.infinity {
             return right;
@@ -224,6 +231,7 @@ impl ToyCurve {
         );
         base::AffinePt::new(x, y)
     }
+    #[cfg(test)]
     fn sum(&self, pts: &[base::AffinePt]) -> base::AffinePt {
         pts.iter()
             .fold(base::AffinePt::INFINITY, |acc, &pt| self.add(acc, pt))
@@ -1315,7 +1323,8 @@ fn exact_scan(
                 .enumerate()
                 .map(|(i, &x)| 2 * x + ((sign_mask >> i) & 1))
                 .collect::<Vec<_>>();
-            let full_sum = fixture.curve.sum(&pts);
+            // Charge every independent group-replay addition, including the identity fold.
+            let full_sum = field.point_sum(&fixture.curve, &pts);
             if group_only {
                 if full_sum == target {
                     witnesses.insert(tuple_key);
@@ -2233,6 +2242,32 @@ fn write_jsonl<T: Serialize>(path: &Path, rows: &[T]) -> Result<(), String> {
     Ok(())
 }
 
+fn write_censored_panel(
+    out_dir: &Path,
+    replicates: usize,
+    only: Option<&str>,
+    summaries: &[ArmSummary],
+    fixture_receipts: &[Value],
+    started: Instant,
+    censored: &str,
+) -> Result<(), String> {
+    write_jsonl(&out_dir.join("summary.jsonl"), summaries)?;
+    let disk_result = json!({
+        "schema": "prime-field-relation-lane2-result/v1", "study_id": STUDY,
+        "status": "censored", "censored": censored,
+        "replicates": replicates, "only": only, "summary_count": summaries.len(),
+        "summary_files": ["summary.jsonl", "summary-part-*.jsonl"],
+        "fixture_receipts": fixture_receipts, "wall_s": started.elapsed().as_secs_f64(),
+        "pcc": "unverified", "wall_tier": "L0-exploratory",
+    });
+    fs::write(
+        out_dir.join("result.json"),
+        serde_json::to_vec_pretty(&disk_result).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 pub fn run_panel(out_dir: &Path, replicates: usize, only: Option<&str>) -> Result<Value, String> {
     let started = Instant::now();
     fs::create_dir_all(out_dir).map_err(|e| e.to_string())?;
@@ -2276,11 +2311,20 @@ pub fn run_panel(out_dir: &Path, replicates: usize, only: Option<&str>) -> Resul
                 ];
                 for (_, arm_index) in arms {
                     if started.elapsed() > Duration::from_secs(1200) {
-                        fs::write(
-                            out_dir.join("CENSORED.txt"),
-                            format!("20-minute outer cap exceeded at {cell} replicate {replicate} arm {arm_index}\n"),
-                        )
-                        .map_err(|e| e.to_string())?;
+                        let censored = format!(
+                            "20-minute outer cap exceeded at {cell} replicate {replicate} arm {arm_index}\n"
+                        );
+                        fs::write(out_dir.join("CENSORED.txt"), &censored)
+                            .map_err(|e| e.to_string())?;
+                        write_censored_panel(
+                            out_dir,
+                            replicates,
+                            only,
+                            &summaries,
+                            &fixture_receipts,
+                            started,
+                            &censored,
+                        )?;
                         return Err("20-minute outer panel cap exceeded".into());
                     }
                     match arm_index {
@@ -2551,6 +2595,51 @@ mod tests {
         for (&target, expected) in &reference {
             let item = run_direct_target(&fixture, 2, target);
             assert_eq!(&item.witnesses, expected);
+        }
+    }
+
+    #[test]
+    fn direct_scan_charges_every_group_replay_addition_exactly() {
+        let fixture = f17_fixtures().remove(0);
+        let target = fixture.curve.points[0];
+        assert_eq!([target.x, target.y], [0, 6]);
+        let (reference, _, reference_ops) = direct_reference(&fixture, 2);
+        let item = run_direct_target(&fixture, 2, target);
+
+        assert_eq!(item.scan.x_candidates, 16);
+        assert_eq!(item.scan.sign_candidates, 64);
+        assert_eq!(item.scan.witnesses, 3);
+        assert_eq!(&item.witnesses, &reference[&target]);
+        assert!(item.exceptional.is_empty());
+        assert_eq!(item.scan.ops, reference_ops);
+        assert_eq!(
+            item.scan.ops,
+            FieldOps {
+                adds: 344,
+                muls: 192,
+                inversions: 56,
+                hash_calls: 0,
+                group_calls: 128,
+                group_doubles: 8,
+                primality_trial_divisions: 0,
+            }
+        );
+        assert_eq!(item.scan.ops.charged(), 2_328);
+        assert_eq!(outcome_charged(&item, &RankStats::default()), 2_328);
+
+        // Retain the original uncounted arithmetic only as a test oracle. Every
+        // production full sum above uses CountField::point_sum instead.
+        for encoded in 0..fixture.xs.len().pow(2) {
+            let x_indices = decode_x_indices(encoded, 2, fixture.xs.len());
+            for sign_mask in 0..4 {
+                let pts = tuple_from_indices(&fixture, &x_indices, sign_mask);
+                let mut field = CountField::new(fixture.curve.p);
+                assert_eq!(
+                    field.point_sum(&fixture.curve, &pts),
+                    fixture.curve.sum(&pts)
+                );
+                assert_eq!(field.ops.group_calls, 2);
+            }
         }
     }
 
