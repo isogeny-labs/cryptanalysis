@@ -93,6 +93,7 @@ The [harmonic measure matrix](HarmonicMeasure.md) averages boundary values and o
 The [Dirichlet-to-Neumann matrix](BoundaryFlux.md) maps boundary values to flux and gives the energy of the harmonic extension.
 The [nested boundary comparison](NestedFlux.md) identifies the energy increase and gives two conditions for equality.
 The [single-vertex update](SinglePivot.md) gives both rank-one differences and the exact energy increase from the new flux.
+The [pivot product formula](PivotDeterminant.md) identifies each inverse column and gives the determinant ratio for any insertion order.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
