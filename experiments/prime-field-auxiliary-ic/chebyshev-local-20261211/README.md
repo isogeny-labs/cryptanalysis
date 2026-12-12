@@ -39,6 +39,7 @@ The [full conjugacy test](ProjectedConjugacy.md) covers involutions with noniden
 The [classification of all involutions](AllInvolutionClasses.md) includes the diagonal kernel and gives the full conjugacy class totals.
 The [class sizes and centralizer orders](InvolutionCentralizers.md) distinguish the vertex and diagonal contributions for each involution.
 The [class-size histograms](InvolutionHistogram.md) give the exact multiplicities and identify all exceptional coincidences.
+The [order-three classification](ProjectedThrees.md) gives labels, conjugators and class sizes for lifts of vertex three-cycles.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
