@@ -161,7 +161,7 @@ the experiment with a supply census.
 
 ## 6. Lean proof map obligation
 
-Create a self-contained Lean 4 module in this directory. Formalize at least:
+Create a self-contained Lean 4 module in this directory. `[pcc:unverified]` Formalize at least:
 common-root vanishing of the polynomial resultant; zero/nonzero product
 certificates over a field; left/right child-selector recovery; and the
 resultant/product miss implication used by RPT. Preserve the hypotheses about

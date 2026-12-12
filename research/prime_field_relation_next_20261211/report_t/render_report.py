@@ -23,6 +23,7 @@ MARKDOWN = ROOT / "REPORT.md"
 SVG = ROOT / "REPORT.svg"
 PDF = ROOT / "REPORT.pdf"
 PNG = Path("/tmp/opencode/lane3-rpt-visual.png")
+JPG = Path("/tmp/opencode/lane3-rpt-visual.jpg")
 FONT_DIR = Path("/usr/share/fonts/truetype/dejavu")
 pdfmetrics.registerFont(TTFont("LaneSans", FONT_DIR / "DejaVuSans.ttf"))
 pdfmetrics.registerFont(TTFont("LaneSansBold", FONT_DIR / "DejaVuSans-Bold.ttf"))
@@ -129,12 +130,15 @@ def markdown_story(text: str, style) -> list:
 
 
 def main() -> None:
-    subprocess.run(["rsvg-convert", "--format=png", "--output", str(PNG), "--width", "1200", "--height", "840", str(SVG)], check=True)
+    subprocess.run(["rsvg-convert", "--format=png", "--output", str(PNG), "--width", "350", "--height", "245", str(SVG)], check=True)
+    from PIL import Image as PILImage
+    with PILImage.open(PNG) as source:
+        source.convert("RGB").save(JPG, format="JPEG", quality=22, optimize=True, progressive=False)
     style = styles()
     story = markdown_story(MARKDOWN.read_text(), style)
     story.append(PageBreak())
     story.append(Paragraph("RPT exactness and charged-cost boundary", style["figure"]))
-    story.append(Image(str(PNG), width=7.5 * inch, height=5.25 * inch))
+    story.append(Image(str(JPG), width=7.5 * inch, height=5.25 * inch))
     story.append(Spacer(1, 8))
     story.append(Paragraph(inline("Editable source: REPORT.svg. Exact selectors and replay pass; row-wise RPT remains Õ(n²), not o(n²). [pcc:unverified]"), style["body"]))
     document = SimpleDocTemplate(
