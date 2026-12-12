@@ -1,7 +1,7 @@
 # Active research tasks
 
 ## Active items
-- [ ] Classify Cartesian decompositions up to relabeling in Lean (Codex, started 2026-12-12, branch codex/chebyshev-unlabeled-decompositions, PR #2689, follows #2688).
+- [x] Classify Cartesian decompositions up to relabeling in Lean (Codex, started 2026-12-12, branch codex/chebyshev-unlabeled-decompositions, PR #2689, follows #2688).
 - [x] Classify labeled Cartesian decompositions of the join graph in Lean (Codex, started 2026-12-12, branch codex/chebyshev-cartesian-decompositions, PR #2688, follows #2687).
 - [x] Classify and count complementary invariant join partitions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-partition-complements, PR #2687, follows #2686).
 - [x] Count quotient tuples and characterize their projection maps in Lean (Codex, started 2026-12-12, branch codex/chebyshev-quotient-tuples, PR #2686, follows #2685).
