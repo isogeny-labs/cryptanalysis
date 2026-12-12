@@ -1,7 +1,7 @@
 # Active research tasks
 
 ## Active items
-- [ ] Classify extensions of triangles to four pairwise adjacent joins in Lean (Codex, started 2026-12-12, branch codex/chebyshev-join-extensions, PR #2676, follows #2675).
+- [x] Classify extensions of triangles to four pairwise adjacent joins in Lean (Codex, started 2026-12-12, branch codex/chebyshev-join-extensions, PR #2676, follows #2675).
 - [x] Classify common neighbors and triple intersections above one rotation in Lean (Codex, started 2026-12-12, branch codex/chebyshev-join-triples, PR #2675, follows #2674).
 - [x] Determine common reflection adjacency above one vertex cycle in Lean (Codex, started 2026-12-12, branch codex/chebyshev-join-adjacency, PR #2674, follows #2673).
 - [x] Classify intersections of full joins with distinct rotations in Lean (Codex, started 2026-12-12, branch codex/chebyshev-join-intersections, PR #2673, follows #2672).
