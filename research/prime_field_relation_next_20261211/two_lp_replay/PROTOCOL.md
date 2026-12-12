@@ -61,8 +61,8 @@ The original G-only relation seeds and original Wiedemann seeds are unchanged. O
 - Per-fresh-cell wall timeout: 300 seconds. The complete unchanged-source historical replay has a 3600-second outer timeout.
 - Address-space limit: 12 GiB per process; no swap or OOM is converted into a zero cost.
 - Compiler: originally Clang `-O3 -Wall -Wextra -Werror -pthread`, no fast-math, with `-lm`; pre-outcome `AMENDMENT-20261211.md` substitutes the available GCC 15.2.0 with identical flags because Clang is absent. The C rho library uses the frozen Release configuration recorded in the receipts.
-- No warmup targets and no target sharing between rho solves. Original replay precedes fresh measurements. Fresh cell order is fixed as above.
-- This shared, non-isolated host earns only **L0 exploratory CPU diagnostics**. No Tier 0/Tier 1 or qualified wall-time speedup is claimed. Operation counts and correctness checks are reported separately.
+- No warmup targets and no target sharing between rho solves. Original replay precedes fresh measurements. Fresh cell order is fixed as above. `[pcc:unverified]`
+- This shared, non-isolated host earns only **L0 exploratory CPU diagnostics**. No Tier 0/Tier 1 or qualified wall-time speedup is claimed. Operation counts and correctness checks are reported separately. `[pcc:unverified]`
 
 `hardware.json` records CPU, caches, kernel/OS, virtualization, cgroups, memory technology as unknown unless independently exposed, affinity, NUMA, throttling, co-runner limits, tool versions, GPU inventory, and the explicitly CPU-only execution status. Each cell receipt records wall time, process user/system CPU time, peak RSS, workers, exit/timeout status, command, source/executable hashes, and output hashes.
 
@@ -92,11 +92,11 @@ Existing `fp_muls`, `fp_invs`, `fn_muls`, EC additions, trials, `S_3` evaluation
 
 Preserve every raw row, applicability skip, failed command, assertion abort, timeout, OOM, invalid scalar, and A/A delta. Do not replace failed cells with smaller instances.
 
-For each IC arm, fit OLS `log2(cold_total_fp_muls) = a + alpha log2(n)` on completed verified curve means, both over all available points and over the original asymptotic `bits >= 20` subset. Also fit cold and online wall slopes, marking them L0 exploratory. Fit rho group-operation and online-wall slopes separately; do not mix field multiplications with group operations. Report point counts, slope, standard error, 95% normal-approximation interval, and `R^2`, with small-sample limitations. Missing counter coverage is stated beside any fit.
+For each IC arm, fit OLS `log2(cold_total_fp_muls) = a + alpha log2(n)` on completed verified curve means, both over all available points and over the original asymptotic `bits >= 20` subset. Also fit cold and online wall slopes, marking them L0 exploratory. Fit rho group-operation and online-wall slopes separately; do not mix field multiplications with group operations. Report point counts, slope, standard error, 95% normal-approximation interval, and `R^2`, with small-sample limitations. Missing counter coverage is stated beside any fit. `[pcc:unverified]`
 
 The historical replay supports the original result only if all reported recovered scalars pass coordinate replay and both 2-LP asymptotic-20+ cold-multiplication slopes lie in the preregistered broad replay interval `[0.70, 0.80]`. The fresh panel separately tests whether that behavior persists on fresh targets. Any correctness failure blocks confirmation. A slope outside the interval is a regression/inconclusive replay, not a license to tune in this task.
 
-Report per-target `rho_online_ms / IC_online_ms` only as an unqualified L0 ratio, with failures retained and no speedup claim. Report each IC arm's distance to rho on identical points. Neither a model-specific `3/4` floor nor a cube-root assertion is a conclusion of this study.
+Report per-target `rho_online_ms / IC_online_ms` only as an unqualified L0 ratio, with failures retained and no speedup claim. Report each IC arm's distance to rho on identical points. Neither a model-specific `3/4` floor nor a cube-root assertion is a conclusion of this study. `[pcc:unverified]`
 
 ## 9. Artifacts and exact next action
 

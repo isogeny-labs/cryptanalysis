@@ -15,13 +15,13 @@ All predictions and resulting observations are `[pcc:unverified]`. These were fr
 - **F2:** the two 2-LP asymptotic-20+ cold-multiplication slopes again fall in `[0.70,0.80]`. An estimate outside the interval, inadequate completed coverage, or a correctness failure makes the fresh replay negative or inconclusive as applicable.
 - **F3:** on overlapping applicable cells, two-stage 2-LP uses fewer cold field multiplications than 1-LP on average, but remains far above matched rho in single-target online wall time at the larger rungs. Per-cell signs and confidence limits are reported; no outcome is hidden if this ordering reverses.
 - **F4:** strong rho's group-operation slope is consistent with generic birthday growth near `0.5` over this finite toy panel, while IC cold slopes remain higher. Finite-panel wall fits may be distorted by setup and shared-host noise and are exploratory only.
-- **F5:** target-embedded 2-LP has no reusable target-dependent graph/LA advantage: rebuilding those stages is charged to every target. If its reported online cost omits any such stage, the accounting is declared defective rather than calling it faster.
+- **F5:** target-embedded 2-LP has no reusable target-dependent graph/LA advantage: rebuilding those stages is charged to every target. If its reported online cost omits any such stage, the accounting is declared defective rather than calling it faster. `[pcc:unverified]`
 
 ## A/A and interpretation limits
 
 - The repeated `nist_a3_L30` 2-LP and rho cells recover identical scalars on identical public points. Wall/CPU differences quantify repeatability only; repeated seeds are not independent replicates.
 - No prediction asserts that `3/4` is universal, that the model saturates a proven lower bound, or that cube-root ECDLP has been demonstrated.
-- A bounded timeout or failed search is not proof of mathematical nonexistence or security. A stage improvement is not an end-to-end improvement, and an unqualified L0 wall ratio is not an admitted speedup.
+- A bounded timeout or failed search is not proof of mathematical nonexistence or security. A stage improvement is not an end-to-end improvement, and an unqualified L0 wall ratio is not an admitted speedup. `[pcc:unverified]`
 
 ## Decision rule
 

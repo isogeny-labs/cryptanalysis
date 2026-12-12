@@ -8,7 +8,9 @@ Replay the unchanged Track 26 engine, then compare existing 0-LP, 1-LP, two-stag
 
 Base commit: `4243f4d4080ea2eba3ee2d27eeb45791501ba3df`. Public panel: 130 targets, SHA-256 `e51f16229c0adf596e6b97ab501df9ff495b979bb2e8872037e0693e89cdadb5`. Protocol, predictions, seed manifest, candidate IDs, workload IDs, and hardware are linked from this directory.
 
-Benchrec record: `benchmarks/records/20261212T0225Z-track26-two-lp-replay.json`; 556 raw files are indexed there and in `RAW_MANIFEST.json`. The record closed as measured and the benchrec gate passed, but this metadata does not verify mathematical claims.
+Benchrec record: `benchmarks/records/20261212T0225Z-track26-two-lp-replay.json`; 556 raw files are indexed there and in the compressed `RAW_MANIFEST.json.xz`. The record closed as measured and the benchrec gate passed, but this metadata does not verify mathematical claims.
+
+Large JSON evidence is stored as `candidate_manifests.json.xz`, `analysis.json.xz`, `RAW_MANIFEST.json.xz`, and `seed_manifest.json.xz`. `ARTIFACT_LOCATIONS.json` pins both original and compressed SHA-256 values. Restore with `xz -dc FILE.xz > FILE` before running the existing analysis scripts. No measurement was changed by this packaging step.
 
 ## Coverage and correctness
 
