@@ -96,6 +96,7 @@ The [single-vertex update](SinglePivot.md) gives both rank-one differences and t
 The [pivot product formula](PivotDeterminant.md) identifies each inverse column and gives the determinant ratio for any insertion order.
 The [deletion determinant inequality](PivotSquare.md) gives log-submodularity on overlapping boundaries and an exact square for two new vertices.
 The [equality criterion](DeletionEquality.md) distinguishes zero and strict determinant differences by the response between the two nonshared parts.
+The [graph separation criterion](GraphSeparation.md) characterizes equality by connectivity after deleting the common boundary.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
