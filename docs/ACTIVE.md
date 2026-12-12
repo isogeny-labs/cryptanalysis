@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [ ] Determine every signed cofactor of the rational quotient Laplacian in Lean (Codex, started 2026-12-12, branch codex/chebyshev-laplacian-cofactors, stacked on PR #2701).
 - [x] Determine the characteristic polynomial and determinant of the rational quotient operator in Lean (Codex, started 2026-12-12, branch codex/chebyshev-characteristic-polynomial, PR #2701, follows #2700).
 - [x] Prove the exact minimal polynomial of the rational quotient operator in Lean (Codex, started 2026-12-12, branch codex/chebyshev-minimal-polynomial, PR #2700, follows #2699).
 - [x] Classify diagonal signs and count inverse entries of each sign in Lean (Codex, started 2026-12-12, branch codex/chebyshev-inverse-rows, PR #2699, follows #2698).
