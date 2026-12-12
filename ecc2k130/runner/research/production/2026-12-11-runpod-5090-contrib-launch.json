@@ -1,0 +1,112 @@
+{
+  "task": "Launch RTX 5090 RunPod contributor workers for the ECC2K-130 Pollard rho (sigma Frobenius DP32 walk) and deliver distinguished points to the owner's local NAS-backed DP endpoint",
+  "date": "2026-12-11",
+  "runtime": "OpenCode (Cyber Frost 35B NVFP4)",
+  "owner_decision": {
+    "question": "Community RTX 5090 capacity was zero at launch time (verified with and without the CUDA filter; 12+ consecutive HTTP 400 'no instances available' from 19:46Z). SECURE had immediate capacity.",
+    "options_offered": [
+      "keep waiting for community 5090 ($0.69/hr)",
+      "SECURE 5090 now ($1.39/hr)",
+      "RTX PRO 6000 SE community ($1.69/hr)",
+      "RTX PRO 4500 community ($0.34/hr)"
+    ],
+    "chosen": "SECURE 5090 now ($1.39/hr)",
+    "decided_at": "2026-12-11T19:53 local (America/Los_Angeles)"
+  },
+  "api": {
+    "note": "RunPod REST v1 (rest.runpod.io/v1) was retired 2026-11-15; the repo's v1-era launchers (ecc2k130/runner/aws/launch_opt_5090.py, scripts/runpod_*.sh) cannot run unmodified. This launch used REST v2.",
+    "base": "https://api.runpod.io/v2",
+    "auth": "Bearer RUNPOD_API_KEY (read from ~/.bashrc, never written to disk or the pods)",
+    "create": "POST /v2/pods",
+    "openapi_snapshot": "runs/ecc2k130-runpod-5090-20261211/openapi.json"
+  },
+  "worker": {
+    "image": "ghcr.io/aburan28/ecc2k130-worker@sha256:25299db686c6b73bb59edc1b5f6591d917ada4e5d933172a4eca7274a71e9421",
+    "image_provenance": "v0.1.0 prerelease, built from merged commit c8cc56d8c98705c7f84a21aae1e042453e0105e6 (ecc2k130/runner/public/README.md); walk identity certicom-ecc2k130-frobenius-v1, DP32, 32-byte records",
+    "walk": "sigma Frobenius walk from the Certicom challenge points, dp weight 32, max-iters 2^32, checkpoint every 60 s, DP upload every 60 s",
+    "gpu_filter": {
+      "gpuTypeId": "NVIDIA GeForce RTX 5090",
+      "allowedCudaVersions": ["13.2"],
+      "note": "Catalog 2026-12-11: 13.2 is the only CUDA version with reported 5090 availability; the image is CUDA 13.3.1 and runs on 13.x drivers via minor-version compatibility (pod KAT gate confirmed at boot)"
+    }
+  },
+  "gateway": {
+    "service": "ecc2k130-dp-endpoint.service (ecc2k130/runner/local/serve_local.py, NAS-backed LocalRegistry)",
+    "campaign": "ecc2k-130",
+    "walk_id": "certicom-ecc2k130-frobenius-v1",
+    "dp_weight": 32,
+    "run_id_band": [40130, 40229],
+    "public_url": "https://parliament-arm-studies-profiles.trycloudflare.com",
+    "url_kind": "ephemeral Cloudflare quick tunnel (restart loop in runs/ecc2k130-runpod-5090-20261211/tunnel.log); a tunnel restart mints a new hostname and requires updating the pods' ECC_API_URL (PATCH /v2/pods/{id} then restart; run IDs and bearer tokens persist in the pod's /data/state.json and the gateway)",
+    "local_state": "/home/adamburan/runs/ecc2k130-dp-endpoint/state",
+    "nas_archive": "/mnt/nas-data/ecc2k130-dp-endpoint/archive/runs/<run>/batches/"
+  },
+  "pods": [
+    {
+      "id": "vh86py1pnqt5wk",
+      "name": "ecc2k130-contrib-5090-12111954-b-b372f3",
+      "run_id": 40132,
+      "cloud": "SECURE",
+      "dataCenterId": "EUR-IS-2",
+      "gpu": "NVIDIA GeForce RTX 5090 (170 SMs, 87040 threads)",
+      "cudaVersion": "13.2",
+      "costPerHr": 1.39,
+      "createdAt": "2026-12-12T03:54:52Z",
+      "walk_started": "2026-12-12T03:56:08Z",
+      "kat": "48/48 known answers reproduced",
+      "measured_at_verification": "14043.6 M it/s, 10206 dp, 0 restarts, 0 dropped (257.5 s uptime)"
+    },
+    {
+      "id": "wftbaju3f3b290",
+      "name": "ecc2k130-contrib-5090-12111954-a-daf411",
+      "run_id": 40133,
+      "cloud": "SECURE",
+      "dataCenterId": "EUR-IS-2",
+      "gpu": "NVIDIA GeForce RTX 5090 (170 SMs, 87040 threads)",
+      "cudaVersion": "13.2",
+      "costPerHr": 1.39,
+      "createdAt": "2026-12-12T03:54:47Z",
+      "walk_started": "2026-12-12T03:56:10Z",
+      "kat": "48/48 known answers reproduced",
+      "measured_at_verification": "13961.6 M it/s, 9459 dp, 0 restarts, 0 dropped (241.1 s uptime)"
+    }
+  ],
+  "dry_run_canary": {
+    "run_id": 40131,
+    "purpose": "verified the public HTTPS path (quick tunnel TLS + join token + register contract) before spending GPU time; the reserved ID carries no data and is a gap, not a restart hazard",
+    "result": "201, token issued, gateway assigned_runs grew to 2"
+  },
+  "verification": {
+    "gateway_health": "assigned_runs=4, campaign ecc2k-130, ok=true (2026-12-12T03:59Z)",
+    "gateway_batches_at_verification": {
+      "40132": "5 batches, 245920 bytes (7685 records), cursor advancing",
+      "40133": "5 batches, 245472 bytes (7671 records), cursor advancing"
+    },
+    "nas_archive": "archive/runs/40132/batches and archive/runs/40133/batches present (5 objects each at verification)",
+    "checkpoints": "state/checkpoints/ has entries for 40132 and 40133",
+    "gpu_utilization": "both pods 100% GPU util via GraphQL runtime telemetry",
+    "local_endpoint_untouched": "run 40130 (local walker) and its sync continued unaffected; pending_batches counts batches awaiting the RDS ingester, which this deployment does not run (the NAS archive is the durable record)"
+  },
+  "persistence_and_stop": {
+    "state": "the worker keeps dps.bin/state.ck/state.json in the pod's /data (50 GB container disk): survives stop/start, lost on terminate. The gateway retains the latest three checkpoint snapshots per run for recovery.",
+    "stop": "POST /v2/pods/{id}/action {\"action\":\"stop\"} (billing stops, /data kept) or DELETE /v2/pods/{id} (terminate, /data lost); or the RunPod console",
+    "cost": "2 x $1.39/hr = $2.78/hr (~$66.7/day) while running",
+    "tunnel": "runs/ecc2k130-runpod-5090-20261211/tunnel.log holds the restart loop; killing it stops DP delivery (pods keep walking, uploads queue)"
+  },
+  "follow_ups": [
+    "Repo launchers still target the retired REST v1; a v2 migration PR for ecc2k130/runner/aws/launch_opt_5090.py, scripts/runpod_*.sh and cloud/fleet.py is owed separately",
+    "A permanent Cloudflare public hostname for the gateway (named tunnel ingress -> http://127.0.0.1:8090) would remove the quick-tunnel hostname fragility; the rho dashboard's per-run panel is pinned to run 40130 and does not show 40132/40133 individually (the received total includes them)"
+  ],
+  "artifacts": {
+    "directory": "/home/adamburan/runs/ecc2k130-runpod-5090-20261211/",
+    "files": [
+      "launch_5090_v2.py (v2 launcher used)",
+      "retry_launch.sh (community retry driver, stopped)",
+      "launch-receipt-20261211T195456-f0a43b.json (create responses)",
+      "worker-log-extract.txt (KAT + rate lines)",
+      "tunnel.log / tunnel-url.txt",
+      "catalog.json, openapi.json (RunPod snapshots)",
+      "dryrun-register.json (canary result, token not stored)"
+    ]
+  }
+}
