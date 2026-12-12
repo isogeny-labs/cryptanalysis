@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.62](https://github.com/isogeny-labs/cryptanalysis/compare/cryptanalysis-v0.1.61...cryptanalysis-v0.1.62) (2026-12-12)
+
+
+### Features
+
+* HyperSolver §4 vectorization — meet-in-the-middle action boxes ([ea11f9d](https://github.com/isogeny-labs/cryptanalysis/commit/ea11f9d609770b512c389af32eb6bd6ff984cb66))
+* **ladder:** HyperSolver §4 vectorization — MITM over action boxes ([4aee70c](https://github.com/isogeny-labs/cryptanalysis/commit/4aee70c8fed2a932f549d67871e8443f37050e97))
+
 ## [0.1.61](https://github.com/isogeny-labs/cryptanalysis/compare/cryptanalysis-v0.1.60...cryptanalysis-v0.1.61) (2026-12-10)
 
 
