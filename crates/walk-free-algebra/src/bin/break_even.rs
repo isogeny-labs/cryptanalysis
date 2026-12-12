@@ -6,7 +6,7 @@ use std::hint::black_box;
 use std::path::Path;
 use std::str::FromStr;
 use std::time::Instant;
-use walk_free_algebra::polynomial::{EvaluationMethod, Polynomial, TaylorTable};
+use walk_free_algebra::polynomial::{EvaluationMethod, LongBatchPolicy, Polynomial, TaylorTable};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const PREFIXES: [usize; 4] = [1, 64, 1024, 8192];
@@ -153,16 +153,38 @@ fn timed_queries(
     Ok(())
 }
 
-/// Time just one known batch length. All three policies use this same path.
+#[derive(Clone, Copy)]
+enum Policy {
+    Fixed(EvaluationMethod),
+    Baseline,
+    Long(LongBatchPolicy),
+}
+
+impl Policy {
+    fn choose(
+        self,
+        fixture: &Fixture,
+        count: usize,
+    ) -> walk_free_algebra::Result<EvaluationMethod> {
+        match self {
+            Self::Fixed(method) => Ok(method),
+            Self::Baseline => fixture.polynomial.suggest_method(&fixture.radii, count),
+            Self::Long(policy) => {
+                fixture
+                    .polynomial
+                    .suggest_long_batch_method(&fixture.radii, count, policy)
+            }
+        }
+    }
+}
+
+/// Time just one known batch length. All policies use this same path.
 /// Write results into a common buffer so the oracle is off the timed path.
-fn batch(fixture: &Fixture, count: usize, fixed: Option<EvaluationMethod>) -> Result<()> {
+fn batch(fixture: &Fixture, count: usize, policy: Policy) -> Result<()> {
     let queries = &fixture.queries[..count];
     let mut outputs = vec![0i128; count];
     let start = Instant::now();
-    let method = match black_box(fixed) {
-        Some(method) => method,
-        None => fixture.polynomial.suggest_method(&fixture.radii, count)?,
-    };
+    let method = black_box(policy).choose(fixture, count)?;
     let dispatched = Instant::now();
     let (compiled, end) = match method {
         EvaluationMethod::Horner => {
@@ -219,17 +241,30 @@ fn main() -> Result<()> {
     {
         return Err("prefixes must be increasing positive counts within the fixture".into());
     }
+    if arm == "inspect" {
+        // Used only for the pre-timing fixture manifest.
+        println!("wide\t{}", fixture.polynomial.wide_gap_count());
+        for count in prefixes {
+            let baseline = Policy::Baseline.choose(&fixture, count)?;
+            let cutoff = Policy::Long(LongBatchPolicy::LowerThreshold).choose(&fixture, count)?;
+            let gaps = Policy::Long(LongBatchPolicy::CheckGaps).choose(&fixture, count)?;
+            println!("{count}\t{baseline:?}\t{cutoff:?}\t{gaps:?}");
+        }
+        return Ok(());
+    }
     if let Some(policy) = arm.to_str().and_then(|v| v.strip_prefix("batch-")) {
         let &[count] = prefixes.as_slice() else {
             return Err("batch policy requires a single query count".into());
         };
-        let fixed = match policy {
-            "horner" => Some(EvaluationMethod::Horner),
-            "taylor" => Some(EvaluationMethod::Taylor),
-            "select" => None,
-            _ => return Err("expected batch-horner, batch-taylor or batch-select".into()),
+        let policy = match policy {
+            "horner" => Policy::Fixed(EvaluationMethod::Horner),
+            "taylor" => Policy::Fixed(EvaluationMethod::Taylor),
+            "select" => Policy::Baseline,
+            "cutoff" => Policy::Long(LongBatchPolicy::LowerThreshold),
+            "gaps" => Policy::Long(LongBatchPolicy::CheckGaps),
+            _ => return Err("unrecognized batch policy".into()),
         };
-        return batch(&fixture, count, fixed);
+        return batch(&fixture, count, policy);
     }
     if arm == "check" {
         return fixture.check();

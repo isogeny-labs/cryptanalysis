@@ -2,10 +2,12 @@ use crate::{Error, Result};
 use std::collections::BTreeMap;
 
 mod factored;
+mod gaps;
 mod horner;
 mod packing;
 mod selector;
 
+pub use gaps::LongBatchPolicy;
 pub use horner::HornerPolynomial;
 pub use packing::MixedRadix;
 pub use selector::EvaluationMethod;
