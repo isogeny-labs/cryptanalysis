@@ -80,9 +80,10 @@ static int load_public_targets(const char *path, int curve_index, PublicTarget o
     while (fgets(line, sizeof(line), fp)) {
         PublicTarget t;
         unsigned long long x, y, rho_seed;
-        int matched = sscanf(line,
-                             "{\"curve_index\":%d,\"target_index\":%d,\"x\":%llu,\"y\":%llu,\"rho_seed\":%llu}",
-                             &t.curve_index, &t.target_index, &x, &y, &rho_seed);
+        int matched = sscanf(
+            line,
+            "{\"curve_index\":%d,\"target_index\":%d,\"x\":%llu,\"y\":%llu,\"rho_seed\":%llu}",
+            &t.curve_index, &t.target_index, &x, &y, &rho_seed);
         if (matched != 5) {
             fprintf(stderr, "malformed public target line: %s", line);
             fclose(fp);
@@ -121,7 +122,8 @@ static void validate_public_target(const OrdinaryCurveP6 *C, const PublicTarget 
 static int make_target(int argc, char **argv)
 {
     if (argc != 6) {
-        fprintf(stderr, "usage: %s make-target CURVE_INDEX TARGET_INDEX TARGET_SEED RHO_SEED\n", argv[0]);
+        fprintf(stderr, "usage: %s make-target CURVE_INDEX TARGET_INDEX TARGET_SEED RHO_SEED\n",
+                argv[0]);
         return 2;
     }
     int ci = parse_curve_index(argv[2]);
@@ -138,12 +140,12 @@ static int make_target(int argc, char **argv)
     ECPoint Q = ec_scalar_mul(d, G, C->a, C->p, NULL);
     PublicTarget t = {ci, ti, Q.x, Q.y, rho_seed};
     validate_public_target(C, &t);
-    printf("{\"curve_index\":%d,\"target_index\":%d,\"x\":%llu,\"y\":%llu,\"rho_seed\":%llu}\n",
-           ci, ti, (unsigned long long)Q.x, (unsigned long long)Q.y,
-           (unsigned long long)rho_seed);
-    fprintf(stderr,
-            "{\"curve_index\":%d,\"target_index\":%d,\"scalar\":%llu,\"target_seed\":\"0x%016llx\"}\n",
-            ci, ti, (unsigned long long)d, (unsigned long long)target_seed);
+    printf("{\"curve_index\":%d,\"target_index\":%d,\"x\":%llu,\"y\":%llu,\"rho_seed\":%llu}\n", ci,
+           ti, (unsigned long long)Q.x, (unsigned long long)Q.y, (unsigned long long)rho_seed);
+    fprintf(
+        stderr,
+        "{\"curve_index\":%d,\"target_index\":%d,\"scalar\":%llu,\"target_seed\":\"0x%016llx\"}\n",
+        ci, ti, (unsigned long long)d, (unsigned long long)target_seed);
     return 0;
 }
 
@@ -154,10 +156,7 @@ static const char *engine_for_mode(int mode)
                        : "PureIC_S3_2LP_GainGraph";
 }
 
-static const char *arm_for_mode(int mode)
-{
-    return mode == 0 ? "0lp" : mode == 1 ? "1lp" : "2lp";
-}
+static const char *arm_for_mode(int mode) { return mode == 0 ? "0lp" : mode == 1 ? "1lp" : "2lp"; }
 
 static int mode_applicable(const OrdinaryCurveP6 *C, int mode)
 {
@@ -225,8 +224,10 @@ static void run_two_stage_replay(const OrdinaryCurveP6 *C, int ci, int mode,
         L = (int)ceil(0.465 * pow((double)C->n, 0.495));
         if (B + L > max_sub_sqrt) L = max_sub_sqrt - B;
         if (L < 2 * L1) {
-            if (max_sub_sqrt - B >= 2 * L1) L = 2 * L1;
-            else L1 = L / 2;
+            if (max_sub_sqrt - B >= 2 * L1)
+                L = 2 * L1;
+            else
+                L1 = L / 2;
         }
     }
 
@@ -272,8 +273,8 @@ static void run_two_stage_replay(const OrdinaryCurveP6 *C, int ci, int mode,
         wctx[t].num_rows_shared = &num_rows;
         wctx[t].col_deg = col_deg;
         wctx[t].ready_cols_shared = &ready_cols;
-        wctx[t].seed = (0x50360000ULL ^ ((uint64_t)mode << 40)) ^
-                       (C->p * 2654435761ULL) ^ (uint64_t)(t + 1);
+        wctx[t].seed =
+            (0x50360000ULL ^ ((uint64_t)mode << 40)) ^ (C->p * 2654435761ULL) ^ (uint64_t)(t + 1);
         pthread_create(&th[t], NULL, gain_graph_sieve_worker_p6, &wctx[t]);
     }
     uint64_t rel_trials = 0, rel_s3 = 0, rel_ec = 0, rel_muls = 0, rel_invs = 0;
@@ -290,8 +291,8 @@ static void run_two_stage_replay(const OrdinaryCurveP6 *C, int ci, int mode,
     double la0 = now_ms();
     uint64_t *z_fb = (uint64_t *)calloc((size_t)B, sizeof(uint64_t));
     OpStats la_st = {0};
-    int ok = wiedemann_solve_inhomogeneous(rows, num_rows, B, C->n, z_fb,
-                                           0x778899AAULL ^ C->p, &la_st);
+    int ok =
+        wiedemann_solve_inhomogeneous(rows, num_rows, B, C->n, z_fb, 0x778899AAULL ^ C->p, &la_st);
     assert(ok == 1 && "Symmetrized Sparse Wiedemann failed in replay");
     double la_ms = now_ms() - la0;
 
@@ -373,7 +374,8 @@ static void run_two_stage_replay(const OrdinaryCurveP6 *C, int ci, int mode,
         double online_ms = descent_ms + replay_ms;
         double cold_ms = setup_ms + locus_ms + relation_ms + la_ms + post_la_ms + online_ms;
         double legacy_cold_muls = (double)rel_muls + (double)la_st.fn_muls + (double)on_muls;
-        double charged_muls = legacy_cold_muls + (double)post_st.fp_muls + (double)replay_st.fp_muls;
+        double charged_muls =
+            legacy_cold_muls + (double)post_st.fp_muls + (double)replay_st.fp_muls;
         ProcessUsage usage = process_usage();
         printf("{\"schema\":\"track26-replay-row/v1\",\"replicate\":\"%s\",\"arm\":\"%s\","
                "\"engine\":\"%s\",\"curve\":\"%s\",\"curve_index\":%d,\"family\":\"%s\","
@@ -392,27 +394,26 @@ static void run_two_stage_replay(const OrdinaryCurveP6 *C, int ci, int mode,
                "\"replay_ms\":%.6f,\"replay_fp_muls\":%llu,\"online_ms\":%.6f,"
                "\"cold_total_ms\":%.6f,\"legacy_cold_total_muls\":%.3f,"
                "\"cold_total_fp_muls\":%.3f,"
-               "\"counter_coverage\":\"legacy relation/LA/online plus post-LA and replay; locus and DSU internal modular operations not fully counted\","
+               "\"counter_coverage\":\"legacy relation/LA/online plus post-LA and replay; locus "
+               "and DSU internal modular operations not fully counted\","
                "\"workers_relation\":%d,\"workers_online\":%d,\"workers_max\":%d,"
                "\"peak_rss_kib\":%ld,\"user_s\":%.6f,\"sys_s\":%.6f}\n",
                replicate, arm_for_mode(mode), eng_name, C->name, ci, C->family, C->bits,
-               (unsigned long long)C->p, (unsigned long long)C->n,
-               (unsigned long long)C->cofactor, targets[k].target_index,
-               (unsigned long long)targets[k].x, (unsigned long long)targets[k].y,
-               (unsigned long long)x_rec, B, L1, L, known_lps, known_l1, kscan.count, num_rows,
-               (unsigned long long)rel_trials, (unsigned long long)rel_s3,
-               (unsigned long long)rel_ec, (unsigned long long)rel_muls,
+               (unsigned long long)C->p, (unsigned long long)C->n, (unsigned long long)C->cofactor,
+               targets[k].target_index, (unsigned long long)targets[k].x,
+               (unsigned long long)targets[k].y, (unsigned long long)x_rec, B, L1, L, known_lps,
+               known_l1, kscan.count, num_rows, (unsigned long long)rel_trials,
+               (unsigned long long)rel_s3, (unsigned long long)rel_ec, (unsigned long long)rel_muls,
                (unsigned long long)rel_invs, (unsigned long long)dsu.hits_0lp,
                (unsigned long long)dsu.hits_1lp, (unsigned long long)dsu.hits_2lp,
                (unsigned long long)dsu.tree_merges_2lp, (unsigned long long)dsu.frustrated_pins,
                (unsigned long long)dsu.balanced_cycles, setup_ms, locus_ms, relation_ms, la_ms,
-               (unsigned long long)la_st.fn_muls, post_la_ms,
-               (unsigned long long)post_st.fp_muls, (unsigned long long)on_trials,
-               (unsigned long long)on_s3, (unsigned long long)on_ec,
+               (unsigned long long)la_st.fn_muls, post_la_ms, (unsigned long long)post_st.fp_muls,
+               (unsigned long long)on_trials, (unsigned long long)on_s3, (unsigned long long)on_ec,
                (unsigned long long)on_muls, (unsigned long long)on_invs, descent_ms, replay_ms,
                (unsigned long long)replay_st.fp_muls, online_ms, cold_ms, legacy_cold_muls,
-               charged_muls, NUM_THREADS_P6, (C->bits >= 33) ? NUM_THREADS_P6 : 1,
-               REPLAY_WORKERS, usage.peak_rss_kib, usage.user_s, usage.sys_s);
+               charged_muls, NUM_THREADS_P6, (C->bits >= 33) ? NUM_THREADS_P6 : 1, REPLAY_WORKERS,
+               usage.peak_rss_kib, usage.user_s, usage.sys_s);
         fflush(stdout);
     }
 
@@ -443,8 +444,10 @@ static void run_embedded_replay(const OrdinaryCurveP6 *C, int ci,
     int L = (int)ceil(0.465 * pow((double)C->n, 0.495));
     if (B + L > max_sub_sqrt) L = max_sub_sqrt - B;
     if (L < 2 * L1) {
-        if (max_sub_sqrt - B >= 2 * L1) L = 2 * L1;
-        else L1 = L / 2;
+        if (max_sub_sqrt - B >= 2 * L1)
+            L = 2 * L1;
+        else
+            L1 = L / 2;
     }
 
     double setup0 = now_ms();
@@ -492,8 +495,8 @@ static void run_embedded_replay(const OrdinaryCurveP6 *C, int ci,
             wctx[t].num_rows_shared = &num_rows;
             wctx[t].col_deg = col_deg;
             wctx[t].ready_cols_shared = &ready_cols;
-            wctx[t].seed = (0xACE60000ULL ^ ((uint64_t)ch << 36)) ^
-                           (C->p * 2246822519ULL) ^ (uint64_t)(t + 1);
+            wctx[t].seed =
+                (0xACE60000ULL ^ ((uint64_t)ch << 36)) ^ (C->p * 2246822519ULL) ^ (uint64_t)(t + 1);
             pthread_create(&th[t], NULL, gain_graph_sieve_worker_p6, &wctx[t]);
         }
         uint64_t rel_trials = 0, rel_s3 = 0, rel_ec = 0, rel_muls = 0, rel_invs = 0;
@@ -532,8 +535,8 @@ static void run_embedded_replay(const OrdinaryCurveP6 *C, int ci,
         assert(verified && "embedded coordinate-only scalar replay failed");
         double online_ms = relation_ms + la_ms + post_la_ms + replay_ms;
         double cold_ms = setup_ms + locus_ms + online_ms;
-        double charged_muls = (double)rel_muls + (double)la_st.fn_muls +
-                              (double)post_st.fp_muls + (double)replay_st.fp_muls;
+        double charged_muls = (double)rel_muls + (double)la_st.fn_muls + (double)post_st.fp_muls +
+                              (double)replay_st.fp_muls;
         ProcessUsage usage = process_usage();
         printf("{\"schema\":\"track26-replay-row/v1\",\"replicate\":\"%s\",\"arm\":\"embed2lp\","
                "\"engine\":\"PureIC_Cold_2LP_TargetEmbed\",\"curve\":\"%s\",\"curve_index\":%d,"
@@ -552,26 +555,25 @@ static void run_embedded_replay(const OrdinaryCurveP6 *C, int ci,
                "\"replay_ms\":%.6f,\"replay_fp_muls\":%llu,\"online_ms\":%.6f,"
                "\"cold_total_ms\":%.6f,\"legacy_cold_total_muls\":%.3f,"
                "\"cold_total_fp_muls\":%.3f,"
-               "\"counter_coverage\":\"legacy relation/LA plus post-LA and replay; locus and DSU internal modular operations not fully counted; descent is embedded in LA\","
+               "\"counter_coverage\":\"legacy relation/LA plus post-LA and replay; locus and DSU "
+               "internal modular operations not fully counted; descent is embedded in LA\","
                "\"workers_relation\":%d,\"workers_online\":%d,\"workers_max\":%d,"
                "\"peak_rss_kib\":%ld,\"user_s\":%.6f,\"sys_s\":%.6f}\n",
                replicate, C->name, ci, C->family, C->bits, (unsigned long long)C->p,
-               (unsigned long long)C->n, (unsigned long long)C->cofactor,
-               targets[ch].target_index, (unsigned long long)targets[ch].x,
-               (unsigned long long)targets[ch].y, (unsigned long long)x_rec, B, L1, L, num_rows,
-               (unsigned long long)rel_trials, (unsigned long long)rel_s3,
-               (unsigned long long)rel_ec, (unsigned long long)rel_muls,
+               (unsigned long long)C->n, (unsigned long long)C->cofactor, targets[ch].target_index,
+               (unsigned long long)targets[ch].x, (unsigned long long)targets[ch].y,
+               (unsigned long long)x_rec, B, L1, L, num_rows, (unsigned long long)rel_trials,
+               (unsigned long long)rel_s3, (unsigned long long)rel_ec, (unsigned long long)rel_muls,
                (unsigned long long)rel_invs, (unsigned long long)dsu.hits_0lp,
                (unsigned long long)dsu.hits_1lp, (unsigned long long)dsu.hits_2lp,
                (unsigned long long)dsu.tree_merges_2lp, (unsigned long long)dsu.frustrated_pins,
                (unsigned long long)dsu.balanced_cycles, setup_ms, locus_ms, relation_ms, la_ms,
-               (unsigned long long)la_st.fn_muls, post_la_ms,
-               (unsigned long long)post_st.fp_muls, (unsigned long long)rel_trials,
-               (unsigned long long)rel_s3, (unsigned long long)rel_ec,
-               (unsigned long long)rel_muls, (unsigned long long)rel_invs, replay_ms,
-               (unsigned long long)replay_st.fp_muls, online_ms, cold_ms, charged_muls,
-               charged_muls, NUM_THREADS_P6, NUM_THREADS_P6, REPLAY_WORKERS,
-               usage.peak_rss_kib, usage.user_s, usage.sys_s);
+               (unsigned long long)la_st.fn_muls, post_la_ms, (unsigned long long)post_st.fp_muls,
+               (unsigned long long)rel_trials, (unsigned long long)rel_s3,
+               (unsigned long long)rel_ec, (unsigned long long)rel_muls,
+               (unsigned long long)rel_invs, replay_ms, (unsigned long long)replay_st.fp_muls,
+               online_ms, cold_ms, charged_muls, charged_muls, NUM_THREADS_P6, NUM_THREADS_P6,
+               REPLAY_WORKERS, usage.peak_rss_kib, usage.user_s, usage.sys_s);
         fflush(stdout);
         free(z_sol);
         free(col_deg);
@@ -648,16 +650,15 @@ static void run_rho_replay(const OrdinaryCurveP6 *C, int ci,
                "\"online_ms\":%.6f,\"cold_total_ms\":%.6f,\"workers_online\":%u,"
                "\"workers_max\":%d,\"peak_rss_kib\":%ld,\"user_s\":%.6f,\"sys_s\":%.6f}\n",
                replicate, C->name, ci, C->family, C->bits, (unsigned long long)C->p,
-               (unsigned long long)C->n, (unsigned long long)C->cofactor,
-               targets[k].target_index, (unsigned long long)targets[k].x,
-               (unsigned long long)targets[k].y, rc == CA_OK ? "completed" : "failed",
-               verified ? "true" : "false", (unsigned long long)recovered, (int)rc,
-               (unsigned long long)targets[k].rho_seed, (unsigned long long)st.group_ops,
-               (unsigned long long)st.table_entries, (unsigned long long)st.collisions,
-               (unsigned long long)st.bytes_peak, st.seconds, st.threads, info.aut_order,
-               setup_ms, solve_ms, replay_ms, (unsigned long long)replay_ops, online_ms,
-               setup_ms + online_ms, st.threads, REPLAY_WORKERS, usage.peak_rss_kib,
-               usage.user_s, usage.sys_s);
+               (unsigned long long)C->n, (unsigned long long)C->cofactor, targets[k].target_index,
+               (unsigned long long)targets[k].x, (unsigned long long)targets[k].y,
+               rc == CA_OK ? "completed" : "failed", verified ? "true" : "false",
+               (unsigned long long)recovered, (int)rc, (unsigned long long)targets[k].rho_seed,
+               (unsigned long long)st.group_ops, (unsigned long long)st.table_entries,
+               (unsigned long long)st.collisions, (unsigned long long)st.bytes_peak, st.seconds,
+               st.threads, info.aut_order, setup_ms, solve_ms, replay_ms,
+               (unsigned long long)replay_ops, online_ms, setup_ms + online_ms, st.threads,
+               REPLAY_WORKERS, usage.peak_rss_kib, usage.user_s, usage.sys_s);
         fflush(stdout);
     }
 }
@@ -677,11 +678,16 @@ int main(int argc, char **argv)
     PublicTarget targets[REPLAY_TARGETS];
     load_public_targets(argv[4], ci, targets);
     const OrdinaryCurveP6 *C = &ORDINARY_CURVES_P6[ci];
-    if (strcmp(arm, "0lp") == 0) run_two_stage_replay(C, ci, 0, targets, argv[5]);
-    else if (strcmp(arm, "1lp") == 0) run_two_stage_replay(C, ci, 1, targets, argv[5]);
-    else if (strcmp(arm, "2lp") == 0) run_two_stage_replay(C, ci, 2, targets, argv[5]);
-    else if (strcmp(arm, "embed2lp") == 0) run_embedded_replay(C, ci, targets, argv[5]);
-    else if (strcmp(arm, "rho") == 0) run_rho_replay(C, ci, targets, argv[5]);
+    if (strcmp(arm, "0lp") == 0)
+        run_two_stage_replay(C, ci, 0, targets, argv[5]);
+    else if (strcmp(arm, "1lp") == 0)
+        run_two_stage_replay(C, ci, 1, targets, argv[5]);
+    else if (strcmp(arm, "2lp") == 0)
+        run_two_stage_replay(C, ci, 2, targets, argv[5]);
+    else if (strcmp(arm, "embed2lp") == 0)
+        run_embedded_replay(C, ci, targets, argv[5]);
+    else if (strcmp(arm, "rho") == 0)
+        run_rho_replay(C, ci, targets, argv[5]);
     else {
         fprintf(stderr, "unknown arm: %s\n", arm);
         return 2;
