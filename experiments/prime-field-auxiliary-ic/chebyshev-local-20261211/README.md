@@ -42,6 +42,7 @@ The [class-size histograms](InvolutionHistogram.md) give the exact multiplicitie
 The [order-three classification](ProjectedThrees.md) gives labels, conjugators and class sizes for lifts of vertex three-cycles.
 The [complete order-three counts](OrderThreeClasses.md) use vertex colorings to add all diagonal classes and elements.
 The [inversion and subgroup counts](OrderThreeSubgroups.md) give inverse-stable classes and conjugacy classes of cyclic subgroups of order three.
+The [strong reality classification](StrongReality.md) determines exactly when an element of order three has an inverting involution.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
