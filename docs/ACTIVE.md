@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [x] Classify common neighbors and triple intersections above one rotation in Lean (Codex, started 2026-12-12, branch codex/chebyshev-join-triples, PR #2675, follows #2674).
 - [x] Determine common reflection adjacency above one vertex cycle in Lean (Codex, started 2026-12-12, branch codex/chebyshev-join-adjacency, PR #2674, follows #2673).
 - [x] Classify intersections of full joins with distinct rotations in Lean (Codex, started 2026-12-12, branch codex/chebyshev-join-intersections, PR #2673, follows #2672).
 - [x] Classify ambient conjugacy and centralizers throughout the rotation interval in Lean (Codex, started 2026-12-12, branch codex/chebyshev-interval-conjugacy, PR #2672, follows #2671).
