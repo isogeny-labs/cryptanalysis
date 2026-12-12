@@ -1,0 +1,105 @@
+{
+  "schema": "fixed-m-tensor.native-commands/v1",
+  "source_base": "81782b7101bd5e79f97138726c0363d397487310",
+  "overlay": "native/forced-recursion.patch",
+  "runner": "native/forced_native_source_cell.rs",
+  "commands": [
+    {
+      "id": "N1-cargo-check",
+      "status": "failed_before_runner_check",
+      "exit": 101,
+      "reason": "runner imported package name crypto instead of library name crypto_lib",
+      "raw": "evidence/raw/N1-cargo-check.txt"
+    },
+    {
+      "id": "N1-cargo-check-repaired",
+      "status": "passed",
+      "exit": 0,
+      "command": "CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/opencode/fixed-m-tensor-target cargo check --locked --release --bin forced_native_source_cell",
+      "raw": "evidence/raw/N1-cargo-check-repaired.txt"
+    },
+    {
+      "id": "N1-R1",
+      "benchrec": "benchmarks/records/20261212T0231Z-fixed-m-forced-native-source.json",
+      "status": "censored",
+      "child_exit": -15,
+      "wall_s": 7525.585,
+      "command": "cargo run --locked --release --manifest-path /tmp/opencode/fixed-m-tensor-crypto/Cargo.toml --bin forced_native_source_cell -- <absolute evidence/native-cell.json>",
+      "raw": "evidence/raw/N1-native-rho-R1.txt",
+      "result": "no native-cell.json, certificate, native meter snapshot, rho result or replay"
+    },
+    {
+      "id": "N1-rho-only-interrupted-index-adapter",
+      "benchrec": "benchmarks/records/20261212T0447Z-fixed-m-forced-native-diagnostic.json",
+      "status": "invalid_interrupted_before_scientific_run",
+      "reason": "stopped to replace subgroup-index adapter with coordinates-only adapter",
+      "raw": "evidence/raw/N1-rho-only.txt"
+    },
+    {
+      "id": "N1-rho-only-coordinates",
+      "benchrec": "benchmarks/records/20261212T0550Z-fixed-m-coordinate-rho.json",
+      "status": "completed_runner_failed_scientific_solve",
+      "exit": 0,
+      "command": "forced_native_source_cell --rho-only <absolute evidence/rho-only.json>",
+      "raw": "evidence/raw/N1-rho-only-coordinates.txt",
+      "result": "recovered=null, verified=false at 1000000 steps; native-meter/v1=1857679"
+    },
+    {
+      "id": "N1-forced-progress",
+      "benchrec": "benchmarks/records/20261212T0617Z-fixed-m-forced-native-progress.json",
+      "status": "censored",
+      "exit": 124,
+      "command": "timeout --signal=TERM 1800s /home/adamburan/work/fixed-m-tensor-target/release/forced_native_source_cell <absolute evidence/native-diagnostic.json>",
+      "raw": "evidence/raw/N1-forced-progress.txt",
+      "result": "zero completed forced counts; no native-diagnostic.json"
+    },
+    {
+      "id": "N1-rho-panel",
+      "benchrec": "benchmarks/records/20261212T0649Z-fixed-m-rho-seed-panel.json",
+      "status": "in_flight",
+      "command": "forced_native_source_cell --rho-panel <absolute evidence/rho-panel.json>",
+      "raw": "evidence/raw/N1-rho-panel.txt"
+    },
+    {
+      "id": "N1-clippy",
+      "status": "passed",
+      "exit": 0,
+      "command": "cargo clippy --locked --release --bin forced_native_source_cell --no-deps -- -D warnings",
+      "raw": "evidence/raw/N1-clippy.txt"
+    },
+    {
+      "id": "N1-forced-control-lib",
+      "status": "passed",
+      "exit": 0,
+      "command": "cargo test --locked --release -p hashed-ecdl-tensor --lib forced_small_packet_recursion_matches_independent_direct_contraction -- --nocapture",
+      "raw": "evidence/raw/N1-forced-control-lib.txt"
+    },
+    {
+      "id": "F3-factorization-control",
+      "status": "passed",
+      "exit": 0,
+      "command": "cargo test --locked --release -p hashed-ecdl-tensor --lib complete_factorization_handles_primes_powers_and_identity -- --nocapture",
+      "raw": "evidence/raw/F3-factorization-control.txt"
+    },
+    {
+      "id": "N1-final-build",
+      "status": "passed",
+      "exit": 0,
+      "command": "cargo build --locked --release --bin forced_native_source_cell",
+      "raw": "evidence/raw/N1-final-build.txt",
+      "binary_sha256": "8ed2b9957bf7c49f58e800179e28a192109ef821f82567a44a2b69f3b249d408"
+    },
+    {
+      "id": "N1-all-lib-tests",
+      "status": "passed",
+      "exit": 0,
+      "command": "cargo test --locked --release -p hashed-ecdl-tensor --lib",
+      "raw": "evidence/raw/N1-all-lib-tests.txt",
+      "result": "221 passed; 0 failed"
+    }
+  ],
+  "failed_test_builds_retained": [
+    "evidence/raw/N1-forced-control.txt (module-private forced flag)",
+    "evidence/raw/N1-forced-control-repaired.txt (unrelated pre-existing factor_base_lsh integration API mismatches)"
+  ]
+}

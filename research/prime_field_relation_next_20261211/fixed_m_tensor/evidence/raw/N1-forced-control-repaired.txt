@@ -1,0 +1,91 @@
+   Compiling hashed-ecdl-tensor v0.1.0 (/tmp/opencode/fixed-m-tensor-crypto/crates/hashed-ecdl-tensor)
+warning: struct `BitSampleIndex` is never constructed
+  --> crates/hashed-ecdl-tensor/src/factor_base_lsh.rs:14:19
+   |
+14 | pub(crate) struct BitSampleIndex {
+   |                   ^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: associated items `new`, `signature`, and `contains_exact` are never used
+  --> crates/hashed-ecdl-tensor/src/factor_base_lsh.rs:21:19
+   |
+20 | impl BitSampleIndex {
+   | ------------------- associated items in this implementation
+21 |     pub(crate) fn new(
+   |                   ^^^
+...
+79 |     fn signature(&self, point: &Point) -> Option<u32> {
+   |        ^^^^^^^^^
+...
+97 |     pub(crate) fn contains_exact(
+   |                   ^^^^^^^^^^^^^^
+
+warning: `hashed-ecdl-tensor` (lib) generated 2 warnings
+error[E0425]: cannot find function `solve_joint_lsh` in module `prepared`
+   --> crates/hashed-ecdl-tensor/tests/factor_base_lsh.rs:123:35
+    |
+123 |         let candidate = prepared::solve_joint_lsh(
+    |                                   ^^^^^^^^^^^^^^^ not found in `prepared`
+    |
+note: similarly named function `solve_joint` defined here
+   --> crates/hashed-ecdl-tensor/src/prepared.rs:449:1
+    |
+449 | / pub fn solve_joint(
+450 | |     curve: &Curve,
+451 | |     target: &Point,
+452 | |     config: &Config,
+...   |
+456 | |     meter: &mut Meter,
+457 | | ) -> Result<Certificate> {
+    | |________________________^
+help: a function with a similar name exists
+    |
+123 -         let candidate = prepared::solve_joint_lsh(
+123 +         let candidate = prepared::solve_joint(
+    |
+
+error[E0599]: no method named `enable_lsh` found for struct `PairTable<S>` in the current scope
+  --> crates/hashed-ecdl-tensor/tests/factor_base_lsh.rs:55:23
+   |
+55 |                 index.enable_lsh(bits, seed, &mut work).unwrap();
+   |                       ^^^^^^^^^^ method not found in `PairTable`
+
+error[E0609]: no field `lsh_probes` on type `hashed_ecdl_tensor::prepared::Statistics`
+  --> crates/hashed-ecdl-tensor/tests/factor_base_lsh.rs:74:46
+   |
+74 |                         assert_eq!(lsh_stats.lsh_probes, lsh_stats.lookups);
+   |                                              ^^^^^^^^^^ unknown field
+   |
+   = note: available fields are: `preparations`, `prepared_points`, `queries`, `lookups`, `replays`
+
+error[E0599]: no method named `enable_lsh` found for struct `PairTable<S>` in the current scope
+  --> crates/hashed-ecdl-tensor/tests/factor_base_lsh.rs:88:19
+   |
+88 |     assert!(table.enable_lsh(11, 7, &mut work).is_err());
+   |                   ^^^^^^^^^^ method not found in `PairTable`
+
+error[E0599]: no method named `enable_lsh` found for struct `PairTable<S>` in the current scope
+  --> crates/hashed-ecdl-tensor/tests/factor_base_lsh.rs:89:11
+   |
+89 |     table.enable_lsh(1, 7, &mut work).unwrap();
+   |           ^^^^^^^^^^ method not found in `PairTable`
+
+error[E0599]: no method named `enable_lsh` found for struct `PairTable<S>` in the current scope
+  --> crates/hashed-ecdl-tensor/tests/factor_base_lsh.rs:90:19
+   |
+90 |     assert!(table.enable_lsh(1, 8, &mut work).is_err());
+   |                   ^^^^^^^^^^ method not found in `PairTable`
+
+error[E0609]: no field `lsh_probes` on type `hashed_ecdl_tensor::prepared::Statistics`
+   --> crates/hashed-ecdl-tensor/tests/factor_base_lsh.rs:140:28
+    |
+140 |         assert!(statistics.lsh_probes > 0);
+    |                            ^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `preparations`, `prepared_points`, `queries`, `lookups`, `replays`
+
+Some errors have detailed explanations: E0425, E0599, E0609.
+For more information about an error, try `rustc --explain E0425`.
+error: could not compile `hashed-ecdl-tensor` (test "factor_base_lsh") due to 7 previous errors
+warning: build failed, waiting for other jobs to finish...
