@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [x] Count maximal and maximum cliques above one projected rotation in Lean (Codex, started 2026-12-12, branch codex/chebyshev-clique-counts, PR #2678, follows #2677).
 - [x] Classify maximal cliques of joins above one rotation group in Lean (Codex, started 2026-12-12, branch codex/chebyshev-maximal-joins, PR #2677, follows #2676).
 - [x] Classify extensions of triangles to four pairwise adjacent joins in Lean (Codex, started 2026-12-12, branch codex/chebyshev-join-extensions, PR #2676, follows #2675).
 - [x] Classify common neighbors and triple intersections above one rotation in Lean (Codex, started 2026-12-12, branch codex/chebyshev-join-triples, PR #2675, follows #2674).
