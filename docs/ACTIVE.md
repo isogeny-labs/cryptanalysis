@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [ ] Determine the rational Green matrix and effective resistances in Lean (Codex, started 2026-12-12, branch codex/chebyshev-green-matrix, stacked on PR #2702).
 - [x] Determine every signed cofactor of the rational quotient Laplacian in Lean (Codex, started 2026-12-12, branch codex/chebyshev-laplacian-cofactors, PR #2702, follows #2701).
 - [x] Determine the characteristic polynomial and determinant of the rational quotient operator in Lean (Codex, started 2026-12-12, branch codex/chebyshev-characteristic-polynomial, PR #2701, follows #2700).
 - [x] Prove the exact minimal polynomial of the rational quotient operator in Lean (Codex, started 2026-12-12, branch codex/chebyshev-minimal-polynomial, PR #2700, follows #2699).
