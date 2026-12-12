@@ -7,8 +7,8 @@ use std::time::Instant;
 use walk_free_algebra::circuit::{dense_product, horner, ProductCircuit};
 use walk_free_algebra::coverage::{self, Shell};
 use walk_free_algebra::polynomial::{
-    check_packed_range, pack_signed, unpack_signed, Crt, HornerPolynomial, Polynomial, TaylorTable,
-    Term,
+    check_packed_range, pack_signed, unpack_signed, Crt, HornerPolynomial, MixedRadix, Polynomial,
+    TaylorTable, Term,
 };
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -40,6 +40,22 @@ fn shell_fields(shell: &Shell) -> [u128; 7] {
     ]
 }
 
+fn packing_precision(range: i128) -> Result<u32> {
+    let mut product = 30i128;
+    let mut power = 1;
+    while product < range {
+        product = product
+            .checked_mul(30)
+            .ok_or("packed CRT modulus overflow")?;
+        power += 1;
+    }
+    Ok(power)
+}
+
+fn packing_crt(power: u32) -> walk_free_algebra::Result<Crt> {
+    Crt::new(&[2i128.pow(power), 3i128.pow(power), 5i128.pow(power)])
+}
+
 struct ReplayCase {
     polynomial: Polynomial,
     horner: HornerPolynomial,
@@ -49,6 +65,8 @@ struct ReplayCase {
     next: Option<Vec<i128>>,
     step: i128,
     packed_crt: Crt,
+    fixed_bounds: Vec<i128>,
+    packed_cursor: usize,
 }
 
 impl ReplayCase {
@@ -69,11 +87,7 @@ impl ReplayCase {
             .max(2)
             .checked_pow(4)
             .ok_or("packed range overflow")?;
-        let mut power = 1;
-        while 30i128.pow(power) < range {
-            power += 1;
-        }
-        let packed_crt = Crt::new(&[2i128.pow(power), 3i128.pow(power), 5i128.pow(power)])?;
+        let packed_crt = packing_crt(packing_precision(range)?)?;
         check_packed_range(&packed_crt, 4, table.bound())?;
         Ok(Self {
             polynomial,
@@ -84,6 +98,8 @@ impl ReplayCase {
             next: None,
             step: 0,
             packed_crt,
+            fixed_bounds: Vec::new(),
+            packed_cursor: 0,
         })
     }
 
@@ -115,6 +131,8 @@ impl ReplayCase {
             self.step += 1;
             Ok(0)
         } else {
+            let radii: Vec<_> = point.iter().map(|x| x.abs()).collect();
+            self.fixed_bounds.push(self.polynomial.bound(&radii)?);
             let residues = self.table.residues(&point)?;
             for (&residue, &modulus) in residues.iter().zip(self.table.moduli()) {
                 assert_eq!(residue, expected.rem_euclid(modulus));
@@ -123,7 +141,7 @@ impl ReplayCase {
         }
     }
 
-    fn record_packed_word(&self, values: &[i128], expected: i128) -> Result<()> {
+    fn record_packed_word(&mut self, values: &[i128], expected: i128) -> Result<[u32; 4]> {
         let bound = self.table.bound();
         assert_eq!(pack_signed(values, bound)?, expected);
         let radix = (2 * bound + 1).max(2);
@@ -138,7 +156,41 @@ impl ReplayCase {
         let recovered = self.packed_crt.combine(&residues)?;
         assert_eq!(recovered, expected);
         assert_eq!(unpack_signed(recovered, values.len(), bound)?, values);
-        Ok(())
+
+        let end = self.packed_cursor + values.len();
+        let bounds = self
+            .fixed_bounds
+            .get(self.packed_cursor..end)
+            .ok_or("missing lane bounds")?;
+        let max_bound = *bounds.iter().max().ok_or("missing packed values")?;
+        let widths: Vec<_> = bounds.iter().map(|&b| (-b, b)).collect();
+        let mixed = MixedRadix::new(&widths)?;
+        let uniform = MixedRadix::new(&vec![(-max_bound, max_bound); values.len()])?;
+        let mixed_precision = packing_precision(mixed.range_size())?;
+        let uniform_precision = packing_precision(uniform.range_size())?;
+        let crt = packing_crt(mixed_precision)?;
+        let residues: Vec<_> = crt
+            .moduli()
+            .iter()
+            .map(|modulus| {
+                values
+                    .iter()
+                    .zip(&widths)
+                    .rev()
+                    .fold(0, |acc, (&value, &(lo, hi))| {
+                        (acc * (hi - lo + 1) + (value - lo)) % modulus
+                    })
+            })
+            .collect();
+        assert_eq!(crt.combine(&residues)?, mixed.pack(values)?);
+        assert_eq!(mixed.recover(&crt, &residues)?, values);
+        self.packed_cursor = end;
+        Ok([
+            uniform.bit_width(),
+            mixed.bit_width(),
+            uniform_precision,
+            mixed_precision,
+        ])
     }
 }
 
@@ -279,9 +331,11 @@ fn replay(path: &Path, exact: &mut impl Write, timing: &mut Option<File>) -> Res
                 }
             }
             ["K", values, word] => {
-                case.as_ref()
+                let metrics = case
+                    .as_mut()
                     .ok_or("missing polynomial")?
                     .record_packed_word(&list(values)?, word.parse()?)?;
+                writeln!(exact, "mixed_packed\t{}\t{}", packed + 1, csv(&metrics))?;
                 packed += 1;
             }
             ["C", family, modulus, factors, coefficients] => {
