@@ -406,17 +406,16 @@ fn representatives(
             continue;
         }
         let t_mod = t % p;
-        let w0 = if t_mod == 0 {
-            if !point.y.is_multiple_of(p) {
-                return Err("zero representative with nonzero source ordinate".into());
-            }
-            0
-        } else {
-            totals.ordinate_inversions += 1;
-            ((point.y as u128
-                * mod_inv_u64(t_mod, p).ok_or("noninvertible representative")? as u128)
-                % p as u128) as u64
-        };
+        if t_mod == 0 {
+            // The normalized construction divides the source equation by t^2.
+            // Such a representative is therefore outside this interface's
+            // eligible domain, even when the source point is (0,0).
+            continue;
+        }
+        totals.ordinate_inversions += 1;
+        let w0 = ((point.y as u128
+            * mod_inv_u64(t_mod, p).ok_or("noninvertible representative")? as u128)
+            % p as u128) as u64;
         result.push((t, w0 as i64));
         if result.len() == config.representatives {
             break;
@@ -456,10 +455,22 @@ fn build_lift(
     let u_num = BigInt::from(w) * w - &sigma_big * &t2 * &t2 - &a0 * &t2 - &sigma_big * &b0;
     let v_num = BigInt::from(z) * z - &tau_big * &u2 * &u2 - &a0 * &u2 - &tau_big * &b0;
     totals.exact_division_calls += 2;
-    let u_scaled =
-        exact_division(u_num, p_big.clone()).ok_or("internal residue failure in first ordinate")?;
-    let v_scaled = exact_division(v_num, p_big.clone())
-        .ok_or("internal residue failure in second ordinate")?;
+    let u_scaled = exact_division(u_num.clone(), p_big.clone()).ok_or_else(|| {
+        format!(
+            "internal residue failure in first ordinate: p={p} source=({},{}) sign={sigma} t={t} w={w} numerator_mod_p={}",
+            source_p.x,
+            source_p.y,
+            u_num.mod_floor(&p_big)
+        )
+    })?;
+    let v_scaled = exact_division(v_num.clone(), p_big.clone()).ok_or_else(|| {
+        format!(
+            "internal residue failure in second ordinate: p={p} source=({},{}) sign={tau} u={u} z={z} numerator_mod_p={}",
+            source_q.x,
+            source_q.y,
+            v_num.mod_floor(&p_big)
+        )
+    })?;
     let determinant = &tau_big * &t2 - &sigma_big * &u2;
     if determinant.is_zero() {
         totals.zero_denominators += 1;
@@ -1388,6 +1399,19 @@ mod tests {
                 assert!(arm["candidate_cells"].as_u64() > Some(0));
             }
         }
+    }
+
+    #[test]
+    fn zero_modulus_representatives_are_not_normalized() {
+        let mut totals = SearchTotals::default();
+        let config = SearchConfig {
+            t_max: 64,
+            representatives: 4,
+            shift: 0,
+            relation_bound: 1,
+        };
+        let reps = representatives(31, SourcePoint { x: 0, y: 0 }, 1, config, &mut totals).unwrap();
+        assert!(reps.iter().all(|(t, _)| !u64::is_multiple_of(*t, 31)));
     }
 
     #[test]
