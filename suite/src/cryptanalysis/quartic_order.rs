@@ -433,6 +433,7 @@ fn geometry(large: bool) -> (Curve, [N; 2]) {
     };
     (c, [point(0), point(1)])
 }
+pub mod contact;
 pub mod factor;
 pub mod rank;
 pub mod residual;

@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 fn add(c: &Curve, a: &Space, b: &Space) -> Space {
     c.flip_sum(&c.flip_sum(a, b), &c.zero())
 }
-fn combine(c: &Curve, v: &[Space], w: &Row) -> Space {
+pub(super) fn combine(c: &Curve, v: &[Space], w: &Row) -> Space {
     assert_eq!(v.len(), w.len());
     let mut sum = c.zero();
     for (d, x) in v.iter().zip(w) {
@@ -71,7 +71,7 @@ fn nine(c: &Curve, v: &[Space]) -> (usize, usize) {
     println!("relations_on_lifts={h:?}");
     (r, torsion.len() - h.len())
 }
-fn inputs224() -> (Curve, N, Vec<Space>) {
+pub(super) fn inputs224() -> (Curve, N, Vec<Space>) {
     let tape = include_bytes!("../../../../research/p224_rank_20261213/tape.bin");
     assert_eq!(tape.len(), 16704);
     assert_eq!(
