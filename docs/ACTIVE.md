@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [ ] Mirror the `pcc` `verify_lean` file-pin fix from `crypto` (owner of the shared-code lock entry), PR isogeny-labs/crypto#8043: the verifier bound `decl_sha256` but never compared a `lean` proof's pinned **file** digest, and the `claim:pinned digest mismatch` canary was planted only on a `solve` claim. Canary 70/70 -> 73/73; on the unfixed verifier the new class returns `not_covered`, i.e. the tampered file is not rejected (Claude Code, started 2026-12-13, branch claude/pcc-lean-file-pin-mirror-20261213) [pcc:unverified]
 - [x] Measure whether the lift window pays: run the `lift-bounded` oracle at `shift=1` (729 prescribed lifts per candidate instead of 1) under the trunk lead-sweep protocol, paired against the recorded `shift=0` phase-1 census on the same fields and seeds, with a new `lift_exact_certified_naive` counter splitting the window's new exact lifts from the naive ones; preregistered prediction and kill in the lead spec (Claude Code, started 2026-12-13, branch claude/lift-window-179712948523800)
 - [x] Classify the sharp defect gap for cubic multiset grids in all characteristics (Codex, started 2026-12-12, branch research/s4-grid-gap-20261212, PR #2737)
 - [x] Compute the original grevlex profile by degree blocks with arbitrary quartic defect (Codex, started 2026-12-12, branch research/s4-grid-blocks-20261212, PR #2734)

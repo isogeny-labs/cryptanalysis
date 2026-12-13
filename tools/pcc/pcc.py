@@ -780,6 +780,25 @@ def verify_lean(proof: dict[str, Any], repo: Path, reasons: list[str], notes: li
     if not isinstance(name, str) or not name or not isinstance(want, str) or not HEX64_RE.match(want):
         reasons.append("lean: theorem and decl_sha256 are required")
         return "fail"
+    # A `sha256` on the proof pins the whole file, not just the declaration
+    # text that `decl_sha256` binds. The pin is recorded by the producer, so
+    # it is only assurance if the verifier compares it: a file may be swapped
+    # wholesale while the pinned theorem's own statement text is unchanged.
+    # A directory target (a Lake project) has no file digest to compare.
+    file_pin = proof.get("sha256")
+    if file_pin is not None:
+        if not isinstance(file_pin, str) or not HEX64_RE.match(file_pin):
+            reasons.append("lean: sha256 pin is not a sha256 digest")
+            return "fail"
+        if not target.is_file():
+            reasons.append(f"lean: sha256 pins {target.name}, which is not a file")
+            return "fail"
+        got_file = sha256_file(target)
+        if got_file != file_pin:
+            reasons.append(
+                f"lean: {proof.get('project') or proof.get('path')} hashes to {got_file[:12]}…, "
+                f"pinned {file_pin[:12]}… (file changed)")
+            return "fail"
     sources = lean_sources(target)
     if not sources:
         reasons.append("lean: no .lean sources")
@@ -1493,6 +1512,11 @@ class Fixture:
         self.decl_sha = sha256_bytes(found[1].encode())
         self.claim("lean", "theorem", [{"kind": "lean", "project": "lean", "theorem": "two_mul_eq",
                                         "decl_sha256": self.decl_sha}])
+        # The same theorem, pinned as a single file rather than a Lake project,
+        # so the canary corpus covers the file digest as well as decl_sha256.
+        self.claim("lean-file", "theorem", [{"kind": "lean", "theorem": "two_mul_eq",
+                                             "decl_sha256": self.decl_sha,
+                                             **self.pin("lean/Toy.lean")}])
 
         self.write("runs/raw.jsonl", '{"gae": 10}\n{"gae": 12}\n')
         self.replay = {"status": "verified", "scalars_verified": True, "runs": [{"id": "r1"}, {"id": "r2"}]}
@@ -1566,6 +1590,7 @@ def _run_canaries(fx: Fixture) -> list[tuple[str, str, str, list[str]]]:
     for n in ("solve", "zk", "measurement", "execution"):
         check(f"clean:{n}", "pass", n)
     check("clean:lean", "pass_or_not_covered", "lean")
+    check("clean:lean-file", "pass_or_not_covered", "lean-file")
     check("clean:attestation(statement claim never verifies)", "not_covered", "attestation")
 
     # certificate
@@ -1632,6 +1657,14 @@ def _run_canaries(fx: Fixture) -> list[tuple[str, str, str, list[str]]]:
                            c.__setitem__("proofs", [dict(c["proofs"][0], decl_sha256=sha256_bytes(
                                lean_find_declaration([copy / "lean/Toy.lean"], "two_mul_eq")[1].encode()))])))
     check("lean:theorem renamed away", "fail", "lean", lambda copy, c: c["proofs"][0].__setitem__("theorem", "no_such"))
+
+    # The file carrying the theorem is changed without repinning, while the
+    # pinned declaration's own text is untouched: decl_sha256 still matches, so
+    # only the file pin can catch it.
+    check("lean:pinned file digest mismatch", "fail", "lean-file",
+          lambda copy, c: lean_edit(copy, lambda t: t + "\n-- appended after pinning\n"))
+    check("lean:sha256 pins a directory", "fail", "lean-file",
+          lambda copy, c: c["proofs"][0].__setitem__("path", "lean"))
 
     # replay / recompute
     def no_sig(copy, c):
