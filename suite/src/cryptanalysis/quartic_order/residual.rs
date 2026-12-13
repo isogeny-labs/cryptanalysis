@@ -71,11 +71,7 @@ fn nine(c: &Curve, v: &[Space]) -> (usize, usize) {
     println!("relations_on_lifts={h:?}");
     (r, torsion.len() - h.len())
 }
-/// Replay the four fixed inputs and print exact primary subgroup sizes.
-///
-/// # Panics
-/// On invalid input, wrong orders or failed dimension checks.
-pub fn replay() {
+fn inputs224() -> (Curve, N, Vec<Space>) {
     let tape = include_bytes!("../../../../research/p224_rank_20261213/tape.bin");
     assert_eq!(tape.len(), 16704);
     assert_eq!(
@@ -98,6 +94,36 @@ pub fn replay() {
         let sum = c.flip_sum(&c.flip_sum(&a, &b), &c.flip_sum(&d, &c.zero()));
         inputs.push(sum);
     }
+    (c, m, inputs)
+}
+/// Check the three fixed sums at 47.
+///
+/// # Panics
+/// On invalid inputs, unexpected field parameters or arithmetic failure.
+pub fn replay47() {
+    let (c, m, inputs) = inputs224();
+    assert_eq!(&m % 2209u32, N::from(282u32));
+    assert_eq!(&c.p % 47u8, N::from(21u8));
+    let mut v = vec![];
+    for (i, x) in inputs[1..].iter().enumerate() {
+        let d = c.multiple(x, &(&m / 47u8));
+        println!("sum={} zero={}", i + 1, c.trivial(&d));
+        v.push(d);
+    }
+    assert_eq!(v.len(), 3);
+    let k = relations(&c, &v, 47);
+    println!(
+        "directions={} rank={} relations={k:?}",
+        1 + 47 + 47 * 47,
+        3 - k.len()
+    );
+}
+/// Replay the four fixed inputs and print exact primary subgroup sizes.
+///
+/// # Panics
+/// On invalid input, wrong orders or failed dimension checks.
+pub fn replay() {
+    let (c, m, inputs) = inputs224();
     let mut projected = vec![];
     for (i, a) in inputs.iter().enumerate() {
         let d = c.multiple(a, &(&m / 99u8));
@@ -129,6 +155,45 @@ pub fn replay() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn even_the_full_small_cofactor_allows_another_trace() {
+        let (p, n) = params(false);
+        let abs_t = &p + one() - &n;
+        let m = &p + one() + &abs_t;
+        let q = super::super::num("177594041488131583478651368420021457");
+        let h = &m / &q;
+        assert_eq!(&q * &h, m);
+        assert_eq!(&h % 4653u32, z());
+        assert_eq!(&h % 2u8, one());
+        let delta = 2u8 * &h;
+        assert!(delta < abs_t);
+        let other = &abs_t - &delta;
+        assert_ne!(abs_t, other);
+        assert!(abs_t.pow(2) < 4u8 * &p && other.pow(2) < 4u8 * &p);
+        let alt_m = &p + one() + &other;
+        assert_eq!(&alt_m % &h, z());
+        assert_ne!(&alt_m % &q, z());
+        assert_eq!((&p + one() - &other) % &n, delta);
+        assert_eq!(&abs_t % 2u8, &other % 2u8);
+    }
+    #[test]
+    fn residual_constraints_admit_a_shift() {
+        let (p, n) = params(false);
+        let abs_t = &p + one() - n;
+        let m = &p + one() + &abs_t;
+        let shift = 2i64 * 9 * 11 * 47;
+        let a = -2 * shift;
+        let b = shift * shift;
+        assert_eq!(a % (66 * 47), 0);
+        assert_eq!(b % (13068 * 47 * 47), 0);
+        assert_eq!((b + 36 * a) % 81, 0);
+        assert_eq!(&m % 81u8, N::from(36u8));
+        assert!(abs_t.pow(2) < 4u8 * &p);
+        let alt = &abs_t - N::from(shift.unsigned_abs());
+        assert!(alt != abs_t && alt.pow(2) < 4u8 * &p);
+        assert_eq!((&m - N::from(shift.unsigned_abs())) % 4653u32, z());
+        assert_ne!(39204 % 2209, 0);
+    }
     #[test]
     fn duplicate_and_counted_order() {
         // #2754, F3 Fermat, L(1)=64. Two hyperflexes give a class
