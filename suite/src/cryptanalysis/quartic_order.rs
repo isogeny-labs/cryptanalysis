@@ -437,6 +437,8 @@ pub mod contact;
 pub mod factor;
 pub mod rank;
 pub mod residual;
+pub mod restriction;
+pub mod triples;
 /// Check both fixed fixtures. A false result at n alone is inconclusive.
 ///
 /// # Panics

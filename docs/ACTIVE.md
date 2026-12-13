@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [x] Construct intrinsic quotient polarization evaluations on P-224 (Codex, started 2026-12-13, branch codex/p224-quotient-values-20261213) PR #2782
 - [x] Construct intrinsic P-224 contact sections from rational three-torsion (Codex, started 2026-12-13, branch codex/p224-contact-sections-20261213) PR #2780
 - [x] Test exact P-224 rank at 47 on the three fixed sums (Codex, started 2026-12-13, branch codex/p224-rank47-20261213) PR #2777
 - [x] Bound the P-224 residual coefficients via bitangents and rational 3-primary classes (Codex, started 2026-12-13, branch codex/p224-residual-20261213) PR #2774

@@ -75,7 +75,7 @@ fn split(f: Row, p: &N) -> Row {
     }
     panic!("unresolved fiber")
 }
-fn fiber(c: &Curve, y: &N) -> Row {
+pub(super) fn fiber(c: &Curve, y: &N) -> Row {
     let p = &c.p;
     let mut f = vec![z(); 5];
     for (i, j, a) in &c.terms {
