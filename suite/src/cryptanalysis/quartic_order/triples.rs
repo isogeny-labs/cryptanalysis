@@ -6,20 +6,20 @@ use super::{
 fn eval(v: &Row, x: &N, p: &N) -> N {
     v.iter().rev().fold(z(), |a, b| (a * x + b) % p)
 }
-fn values(x: &N, y: &N, p: &N) -> Row {
+pub(super) fn values(x: &N, y: &N, p: &N) -> Row {
     basis(3)
         .iter()
         .map(|&(i, j)| x.pow(i as u32) * y.pow(j as u32) % p)
         .collect()
 }
-fn dot(v: &Row, w: &Row, p: &N) -> N {
+pub(super) fn dot(v: &Row, w: &Row, p: &N) -> N {
     assert_eq!(v.len(), w.len());
     v.iter().zip(w).map(|(a, b)| a * b).sum::<N>() % p
 }
 // Find h in H^0(L+R) via the quartic V=f²h(Y−y_R Z).
 // Both V and its multiples by g/f and (g/f)^2 are quartic
 // sections vanishing on the residual three points of the line.
-fn extend(c: &Curve, u: &Space, x: &N, y: &N) -> Row {
+pub(super) fn extend(c: &Curve, u: &Space, x: &N, y: &N) -> Row {
     let p = &c.p;
     let mut f = vec![z(); 5];
     for (i, j, a) in &c.terms {
@@ -67,7 +67,7 @@ fn extend(c: &Curve, u: &Space, x: &N, y: &N) -> Row {
         .find(|a| dot(a, &at, p) != z())
         .expect("pole at R")
 }
-fn det(a: &Row, b: &Row, d: &Row, p: &N) -> N {
+pub(super) fn det(a: &Row, b: &Row, d: &Row, p: &N) -> N {
     (&a[0] * &b[1] * &d[2]
         + &a[1] * &b[2] * &d[0]
         + &a[2] * &b[0] * &d[1]
