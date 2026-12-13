@@ -1,0 +1,15 @@
+T-626, milestone 2. Freeze before generating any new inputs or observing solver counts.
+Compare against the frozen selected Rust kernels of PR #2733 (85d3649e54f90bee6f696e9f50882d038c93dd28) and PR #2734 (077c36943f8c9166c36cd3de0a72481982cddc69). Reuse all 38 previous cases with their old and held panel labels. Replay all previous stage counts including the earlier #2730 method and the unselected block arm on those cases. Test every ordered relation and coefficient, check every evaluation, and check independent elimination at w <= 8. Preserve every regression. Report fresh cases separately. Arithmetic charges are the same as #2734 including target building, grid scan, all rank and correction stages, field products in inversions and emission. Indexing, memory access and integer counts are separate from field arithmetic. No timings.
+
+Selector before observing results. At maximal size use #2733. Otherwise determine all complete root slices during the grid scan by counting hits at each node once per multiset containing it. Let b be the remaining cardinality. If at least one slice is complete and b <= 5w, solve the smaller interpolation problem after subtracting the complete slices. Fall back to the general selector of #2734 on other inputs. Also measure the partial-slice path without the b cutoff on every eligible positive-defect input. For the original near and interior families the target is at least 25 percent lower combined field counts against #2733, with no selector increases on any of the 38 previous cases. Include family and individual changes.
+
+New deterministic fixtures. Let D[i]=(offset+step*i) mod q, i starting at zero. Use each indicated width prefix. H(d)=d^3-u*d^2+v*d-r, Lh=product of H(D[i]) for i<h. Repetitions of widths within a family are correlated. No randomness.
+sumline     q43 offset 3 step 11 widths 12,20,28,32   L3*(u+v+2r+7)
+prodline    q47 offset 0 step 13 widths 16,24,28,32   L3*(r-11)
+pairplane   q53 offset 5 step 23 widths 16,24,28,32   L2*(u^2+v*r+9)
+oneslice    q59 offset 9 step 19 widths 12,20,28,32   L1*(u^3+v*r+5)
+binary      q16 offset 1 step 5 widths 13,16         L3*(u+v+r+1)
+ternary     q27 offset 4 step 7 widths 17,23         L3*(u+v+r+1)
+The last two use little-endian base-p encodings modulo X^4+X+1 over F2 and X^3+2X+1 over F3. The arithmetic adapter must count extension-field operations and encode integer constants in the prime subfield. Exponentiation uses exponent q-2. Use exact complete coefficients on these inputs as well. Verify extension arithmetic and representative zero-coordinate, repeated-root and empty cases in smaller controls. Additional experiments after observing any results on these inputs are exploratory.
+
+Separate the O(w^4) guarantee when b=O(w) from the arbitrary positive-defect bound and any further classes. No production CLI modification. Do not claim an unconditional quartic bound from finite-width savings.

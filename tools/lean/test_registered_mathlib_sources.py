@@ -34,7 +34,12 @@ class RegisteredMathlibControls(unittest.TestCase):
 
     def test_original_sources_projects_and_queries_are_bound(self):
         rows = gate.registered_mathlib_sources()
-        self.assertEqual(len(rows), 11)
+        self.assertEqual(len(rows), 12)
+        peel = rows['suite/research/s4_grid_peel_20261212/GridPeel.lean']
+        self.assertEqual(peel['role'], 'mathlib-proof')
+        self.assertEqual(peel['native_names'], [
+            'GridPeel.prefixDecision', 'GridPeel.uniqueLift', 'GridPeel.recover', 'GridPeel.budget',
+        ])
         gap = rows['suite/research/s4_grid_gap_20261212/GridGap.lean']
         self.assertEqual(gap['role'], 'mathlib-proof')
         self.assertEqual(gap['native_names'], [
