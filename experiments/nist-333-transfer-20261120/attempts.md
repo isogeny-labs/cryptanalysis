@@ -424,3 +424,17 @@ question.
    for the NIST finite-field fibers.  Elliptic subvarieties involving
    non-scalar elements of `End(E)`, the finite-field theta nulls, descent, and
    the Serre obstruction remain open.
+
+## 2026-12-13 — PR #2585 interrupted symmetric run
+
+At revision `50bda4b38`, the operator read the expected orientation digest for
+`two_P_plus_R` before selection. The fixture remains useful for regression
+checks only. The frozen protocol's input restriction was breached. A later
+comparison inside the verifier cannot restore blinding. [pcc:unverified]
+
+On reconnection, no Julia process remained. The local directory
+`runs/source-only-symmetric-recovery/` held metadata (SHA-256
+`80a0110ee25e02d73b4b880f7521c66ebdb1142f8cd22d2a89ed5abb3e1ed75a`)
+and the two emitted scripts. No basis, solver logs, execution receipt or
+result survived. Termination cause and mathematical outcome are unknown.
+The one-hour limit alone does not establish a timeout. [pcc:unverified]
