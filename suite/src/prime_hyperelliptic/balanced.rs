@@ -186,17 +186,33 @@ pub struct SplitHyperellipticCurveP {
     pub p: BigUint,
     pub f: FpPoly,
     infinity_polynomial: FpPoly,
+    admission: FieldAdmission,
 }
 
 impl SplitHyperellipticCurveP {
     /// Checked construction of the supported monic split-sextic model.
     pub fn try_new(p: BigUint, f: FpPoly) -> Result<Self, BalancedHyperellipticError> {
-        validate_modulus(&p)?;
+        Self::try_new_with_admission(p, f, FieldAdmission::Strict)
+    }
+
+    /// Construct under an explicit field admission. [`FieldAdmission::Strict`]
+    /// reproduces [`SplitHyperellipticCurveP::try_new`] exactly;
+    /// [`FieldAdmission::ProbableStrongMR`] admits a modulus that passed the
+    /// module's deterministic strong-MR screen with no compositeness witness
+    /// but lies outside the primality-proof range, making every group-theoretic
+    /// conclusion conditional on the modulus being prime.
+    pub fn try_new_with_admission(
+        p: BigUint,
+        f: FpPoly,
+        admission: FieldAdmission,
+    ) -> Result<Self, BalancedHyperellipticError> {
+        validate_modulus_with_admission(&p, admission)?;
         let infinity_polynomial = polynomial_part_at_infinity(&p, &f)?;
         let curve = Self {
             p,
             f,
             infinity_polynomial,
+            admission,
         };
         curve.validate()?;
         Ok(curve)
@@ -204,7 +220,7 @@ impl SplitHyperellipticCurveP {
 
     /// Recheck the public field, equation, smoothness, and infinity data.
     pub fn validate(&self) -> Result<(), BalancedHyperellipticError> {
-        validate_modulus(&self.p)?;
+        validate_modulus_with_admission(&self.p, self.admission)?;
         if self.f.p != self.p {
             return Err(BalancedHyperellipticError::CurvePolynomialFieldMismatch);
         }
@@ -632,18 +648,49 @@ fn canonical_polynomial(polynomial: &FpPoly, p: &BigUint) -> bool {
             .is_none_or(|coefficient| !coefficient.is_zero())
 }
 
-fn validate_modulus(p: &BigUint) -> Result<(), BalancedHyperellipticError> {
+/// How a modulus may be admitted into the checked prime-field backend.
+///
+/// [`FieldAdmission::Strict`] is the backend's default and only accepts a
+/// modulus inside the deterministic primality-proof range (`u64` or the
+/// strict Sorenson--Webster `psi_13` bound after the recorded strong
+/// Miller--Rabin tests).
+///
+/// [`FieldAdmission::ProbableStrongMR`] additionally accepts a modulus the
+/// module's deterministic screen ran to completion with no compositeness
+/// witness but which lies outside the proof range — the status
+/// `UnsupportedWithoutPrimalityCertificate`. Every group-theoretic
+/// conclusion drawn on such a field then carries the explicit premise
+/// "the modulus is prime", which stays an input assumption. This mirrors
+/// the covers catalog's own `field_check` convention ("primality remains
+/// an input assumption") and is for conditional certificates only; it must
+/// never be used where the strict proof range was required.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FieldAdmission {
+    /// Require a deterministic primality proof (u64 or psi_13 range).
+    Strict,
+    /// Accept a no-witness strong-MR screen pass outside the proof range;
+    /// conclusions are conditional on the modulus being prime.
+    ProbableStrongMR,
+}
+
+fn validate_modulus_with_admission(
+    p: &BigUint,
+    admission: FieldAdmission,
+) -> Result<(), BalancedHyperellipticError> {
     if p == &BigUint::from(2u32) {
         return Err(BalancedHyperellipticError::ModulusNotOddPrime);
     }
     match prime_proof_status(p) {
         PrimeProofStatus::ProvedU64 | PrimeProofStatus::ProvedPsi13 => Ok(()),
         PrimeProofStatus::Composite => Err(BalancedHyperellipticError::ModulusNotOddPrime),
-        PrimeProofStatus::UnsupportedWithoutPrimalityCertificate => {
-            Err(BalancedHyperellipticError::UnsupportedPrimalityProofRange {
-                exclusive_upper_bound_decimal: PSI13_EXCLUSIVE_BOUND_DECIMAL,
-            })
-        }
+        PrimeProofStatus::UnsupportedWithoutPrimalityCertificate => match admission {
+            FieldAdmission::Strict => {
+                Err(BalancedHyperellipticError::UnsupportedPrimalityProofRange {
+                    exclusive_upper_bound_decimal: PSI13_EXCLUSIVE_BOUND_DECIMAL,
+                })
+            }
+            FieldAdmission::ProbableStrongMR => Ok(()),
+        },
     }
 }
 

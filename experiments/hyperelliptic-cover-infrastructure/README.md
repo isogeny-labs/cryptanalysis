@@ -1,23 +1,20 @@
 # Hyperelliptic cover infrastructure
 
 This directory records the bounded library mirror from
-[`isogeny-labs/crypto`](https://github.com/isogeny-labs/crypto/tree/4b1134d7066c9efcb68ad549bc1ceb52953b6a4c).
-The genus-three rational-cover source and adapted prime-module routing are
-pinned to merged producer commit
-`4b1134d7066c9efcb68ad549bc1ceb52953b6a4c`. The projective Edwards and
-Montgomery model adapters and both composed degree-two covers retain their
-per-file pins to `0ef48efe0ae9593e2420f3b3795e6b5530684606`; the unchanged
-direct cover dependency remains pinned to
-`5c6e43a6f0cffe0afc4c962ff54056716cf6437e`; balanced-Jacobian and
-deterministic-primality files remain pinned to
-`153ac585d3b1ece0ebb0d49312b13267f651c94b`. Other files retain their per-file
-source revisions in the machine-readable manifest; its binary HCDLP record
-separately binds the reviewed cryptanalysis-only wide-order successor.
+[`isogeny-labs/crypto`](https://github.com/isogeny-labs/crypto/tree/13a26504db9a45f1e8763ceddbdbd619d70e0d01).
+Binary transfer arithmetic is pinned to producer commit
+`5829623030e4b1a71b870b4cff25f99e846e2a37`; odd-characteristic balanced,
+quadratic-extension, direct-transfer, one-infinity, and polynomial arithmetic
+are pinned to `13a26504db9a45f1e8763ceddbdbd619d70e0d01`. Unchanged model adapters,
+rational-cover code, `Fp2`, and primality proof-status code retain their older
+per-file revisions in the machine-readable manifest. The manifest separately
+binds the reviewed cryptanalysis-only binary HCDLP successor, the private
+operation-pricing no-op shim, and the fixed-base probable-prime forwarder.
 The upstream
 [audit and evidence](https://github.com/aburan28/crypto/tree/d167ce0af49c22947b6d40f373b35df75e13e82e/research/hyperelliptic_cover_infrastructure_20261006)
 separate curve construction, Jacobian arithmetic, transfer, subgroup
 preservation, and measured advantage. The upstream standalone
-[`hyperelliptic-cover`](https://github.com/aburan28/crypto/blob/153ac585d3b1ece0ebb0d49312b13267f651c94b/src/bin/hyperelliptic_cover.rs)
+[`hyperelliptic-cover`](https://github.com/isogeny-labs/crypto/blob/13a26504db9a45f1e8763ceddbdbd619d70e0d01/src/bin/hyperelliptic_cover.rs)
 command exposes the certificate replay, structured arithmetic, and binary
 certificate-catalog interface. This mirror intentionally adds no solver, CLI,
 sweeper, or generated catalog. It mirrors the reusable library API and bounded
@@ -41,7 +38,8 @@ squarefreeness/nonsingularity, map metadata, projective boundary, counters,
 verification digests, catalog disposition, and claim boundary without calling
 the producer. This is custody and an implementation-separated fixture check;
 the producer arithmetic and sweeper remain crypto-owned and are not copied.
-`source-parity.json` is therefore unchanged. [pcc:unverified]
+Those sweeper fixtures are not source-parity records; the later reusable
+library mirror below is tracked separately. [pcc:unverified]
 
 For the prime smoke target
 `E: y^2=x^3+a*x+b` over `F_5` and each retained shift `c`, put
@@ -91,10 +89,9 @@ construction and not a full quartic Jacobian solver. [pcc:unverified]
 The normalized-cover library components are the typed projective Edwards
 adapter and its composed quadratic-cover runtime from clean crypto producer
 `0ef48efe0ae9593e2420f3b3795e6b5530684606`. The same files retain the
-Montgomery adapter and composition, while their direct cover dependency stays
-pinned to `5c6e43a6f0cffe0afc4c962ff54056716cf6437e` and balanced arithmetic stays
-pinned to `153ac585d3b1ece0ebb0d49312b13267f651c94b`. The current binary catalog
-successor was cleanly regenerated from producer
+Montgomery adapter and composition; their current direct-cover and balanced
+dependencies are byte-exact to `13a26504db9a45f1e8763ceddbdbd619d70e0d01`.
+The current binary catalog successor was cleanly regenerated from producer
 `e0ae0fe5d09c0492a8b50600e88d0b9da68afef1` and is carried by final package
 head `22f195741f2f68f37e56ffe134fe2b48fe172245`. The exact
 `docs/curves/binary-subgroup-transfer-certificates.json` bytes are 500,924
@@ -151,6 +148,18 @@ code-path-independent evidence for that fixture, not an independent review or
 general genus-two certificate. The generic F5 and shifted F7 source-law
 oracles remain open. [pcc:unverified]
 
+The mirrored
+[`prime_extension_balanced_transfer_oracle.rs`](../../suite/tests/prime_extension_balanced_transfer_oracle.rs)
+is implementation-separated evidence for exactly two split-sextic fixtures,
+over `GF(5^2)` and `GF(7^2)`. It independently enumerates 441 and 1,443
+balanced classes, exhaustively checks a fixture-specific bijection with the
+product of two elliptic quotients, and compares production arithmetic and both
+transfer maps.
+The default `GF(49)` test checks every class, map, and certificate plus a
+deterministic 96-column addition slice; the full 2,082,249-pair production
+comparison remains ignored/manual. This is not a family theorem, a benchmark,
+or catalog-wide evidence. [pcc:unverified]
+
 That producer revision also adds a separate exact `F_2` control for
 `E: y^2+xy=x^3+1`, `H: v^2+u^2v=u^7+u`, and
 `phi(u,v)=(u^3,uv+1)`. It constructs 20 source classes from principal
@@ -162,9 +171,12 @@ Crypto producer `e0ae0fe5d09c0492a8b50600e88d0b9da68afef1` separately freezes a
 non-production fixed-`GF(8)` oracle that constructs all 486 source classes,
 checks all 114,791,256 associativity triples and 236,196 ordered transfer
 pairs, and records the fixture-specific `L(9*infinity)` completeness argument.
-Its clean Rust 1.98 replay and resource receipt remain a local unsigned draft,
-not signed review or catalog-wide support. Both test sources remain
-crypto-owned and are not copied here. [pcc:unverified]
+That oracle is now mirrored as
+[`binary_cover_transfer_oracle.rs`](../../suite/tests/binary_cover_transfer_oracle.rs)
+with only the crate import changed. Its source law and transfer implementation
+remain fixture-specific evidence, not signed review, catalog-wide support, a
+solver, or a performance result. The separate `F_2` control remains
+crypto-owned and is not copied here. [pcc:unverified]
 
 The earlier exact-head package replay is preserved as historical evidence in
 [the 2026-11-18 receipt](package-replay-receipt.json). It covers crypto head
@@ -268,28 +280,40 @@ unsupported rows, a Jacobian index-calculus solver, or computational advantage.
   Image-endomorphism and normalized torsion-projector certificates check their
   stated identities for the supplied class; they do not establish the supplied
   order. The exhaustive 486-class `GF(8)` table remains a separate control for
-  its one fixed model. Other models use the general residue-field path and do
-  not thereby gain an independent map oracle. [pcc:unverified]
+  its one fixed model. Degree-four and degree-five effective-support and norm
+  fixtures exercise only the production path. Other models and support degrees
+  use the general residue-field path and do not thereby gain an independent map
+  oracle. [pcc:unverified]
 - Odd-characteristic arithmetic keeps one-infinity odd-degree curves and
   split-sextic two-infinity curves in separate representations. The balanced
   `(u,v,n_plus)` implementation supports monic squarefree genus-two sextics
   over prime fields proved either by the complete deterministic `u64` test or
-  by the strict Sorenson--Webster `psi_13` gate. Values outside that proof
-  range return structured `unsupported_without_primality_certificate`, while
-  a deterministic compositeness witness makes the input invalid. For the
-  direct short-Weierstrass `prime_quadratic_pullback_v1` family, it implements
-  arbitrary-class pushforward, rational-point pullback, the deck action, and
-  checked identities `pi_*pi^*=[2]` and `pi^*pi_*=1+deck_*`. Its named
-  generator certificate uses a checked odd annihilator and does not assert
-  exact order or primality. The widened boundary includes exactly the two
-  live 73-bit pilot rows over `p=5902977611310272157103`; it is not a general
-  claim for larger prime fields. Separate typed compositions support
-  Montgomery and twisted or scaled Edwards targets admitted by the same proof
-  gate. The Edwards boundary is the explicit four-coordinate `P^3` graph
-  completion, including both exceptional affine points and both `Z=0`
-  boundary charts. Extension fields, proof-uncovered primes, and nonsplit
-  infinity remain unsupported. The
-  exhaustive `F_{p²}` counter keeps its explicit `p ≤ 4096` enumeration bound.
+  by the strict Sorenson--Webster `psi_13` gate. The strict constructor rejects
+  proof-uncovered values; the separately named `ProbableStrongMR` admission
+  accepts a fixed-base Miller--Rabin pass conditionally and records that
+  condition on the curve and cover. A compositeness witness still makes the
+  input invalid. The one-infinity backend uses the deterministic word path at
+  `p <= u64`, the same fixed-base screen above one word, and caches that result;
+  a pass is proved only below `psi_13` and is probable above it. For the direct
+  short-Weierstrass `prime_quadratic_pullback_v1` family, the implementation
+  supplies arbitrary-class pushforward, rational-point pullback, the deck
+  action, and checked identities `pi_*pi^*=[2]` and
+  `pi^*pi_*=1+deck_*`. Its named-generator certificate uses a checked odd
+  annihilator and does not assert exact order or primality. Separate typed
+  compositions support Montgomery and twisted or scaled Edwards targets under
+  the strict deterministic admission/proof gate. The Edwards boundary is the
+  four-coordinate `P^3` graph completion, including both exceptional affine
+  points and both `Z=0` boundary charts.
+
+  The distinct quadratic-extension implementation supports an explicitly
+  recorded basis `GF(p)[t]/(t^2+c1*t+c0)` for proved word-sized odd `p`, a
+  monic irreducible quadratic modulus, split genus-two sextics with labelled
+  infinity branches, and the degree-two short-Weierstrass cover. It checks
+  both transfer identities and never infers or changes the basis. Exhaustive
+  balanced enumeration remains toy-only at `GF(5^2)` and `GF(7^2)`; higher
+  extension degree, nonsplit infinity, and unsupported enumeration are not
+  nonexistence results. The separate one-infinity `F_{p²}` point counter keeps
+  its explicit `p <= 4096` enumeration bound.
   [pcc:unverified]
 - The mirrored `PrimeMontgomeryAdapterP` implements the checked degree-one
   isomorphism between a nonsingular Montgomery model
@@ -326,14 +350,14 @@ unsupported rows, a Jacobian index-calculus solver, or computational advantage.
   `E: y^2=x^3+a*x+b`. It validates a nonsingular target, nonzero `gamma`, a
   monic squarefree degree-seven genus-three source, the defining-equation
   identity, and theorem-derived degree, separability, and infinity witnesses.
-  The mirror's one-infinity dependency remains word-size only: `p <= u64`.
-  A producer-admitted wider `psi_13` prime therefore returns the structured
-  mirror error
-  `Source(UnsupportedPrimeModulusSize { maximum_bits: 64 })`; wider-prime
-  parity is explicitly not claimed. The module maps checked rational source
-  points only. It supplies no arbitrary divisor-class pullback or pushforward,
-  composition identity, subgroup certificate, search/sweeper completeness,
-  solver, or advantage evidence. [pcc:unverified]
+  This constructor retains its own strict deterministic gate: proved `u64` or
+  proved `psi_13`, with a structured
+  `UnsupportedPrimalityProofRange` result outside that range. It does not use
+  the one-infinity backend's broader probable admission. The module maps
+  checked rational source points only. It supplies no arbitrary divisor-class
+  pullback or pushforward, composition identity, subgroup certificate,
+  search/sweeper completeness, solver, or advantage evidence.
+  [pcc:unverified]
 
 Generic pullback/pushforward across other cover families, full-Jacobian
 relation collection or target decomposition, production key recovery,
@@ -359,38 +383,43 @@ full-Jacobian index calculus, scaling, or a speed result. See the mirrored
 
 ## Source parity
 
-The latest mirrored implementation source is merged crypto producer
-`4b1134d7066c9efcb68ad549bc1ceb52953b6a4c` for the byte-exact genus-three
-rational cover and adapted prime-module routing. The projective Edwards and
-Montgomery model adapters and their composed quadratic covers retain their
-per-file pins to `0ef48efe0ae9593e2420f3b3795e6b5530684606`. The unchanged
-direct cover dependency remains pinned to
-`5c6e43a6f0cffe0afc4c962ff54056716cf6437e`; balanced arithmetic and
-deterministic primality remain pinned to
-`153ac585d3b1ece0ebb0d49312b13267f651c94b`. The original audit baseline is
-`5874ce8b393dccc4c735cc7ca5a47de7fe196c59`. Unchanged prime-field files remain
-bound to `3b8664a466efd56121509cd77866a07e3cb55741`. The SHA-256 values below record
-the mirrored file identities. From the repository root, run
+The implementation head represented here is crypto producer
+`13a26504db9a45f1e8763ceddbdbd619d70e0d01`; the binary transfer and its
+independent oracle use their earlier identical producer revision
+`5829623030e4b1a71b870b4cff25f99e846e2a37`. The original audit baseline is
+`5874ce8b393dccc4c735cc7ca5a47de7fe196c59`. Unchanged files keep their
+historical per-file revisions. From the repository root, run
 `cargo run --locked --manifest-path suite/Cargo.toml --bin hyperelliptic-source-parity --`
 to check the local mirror. Append `--crypto-root PATH` after `--` to load every
 source file with `git show <file.source_commit>:<source_path>` from a crypto
-checkout and compare the recorded source bytes.
+checkout and compare the recorded source bytes. Schema v4 requires all 23
+source/mirror pairs; deleting a record is itself a verification failure.
 
 | Crypto source | Source revision | Cryptanalysis mirror | SHA-256 status |
 | --- | --- | --- | --- |
 | `src/binary_ecc/hyperelliptic.rs` | `333c0f0a2390c57f245730ab9294e7ee905d9cd3` | `suite/src/binary_ecc/hyperelliptic.rs` | reviewed wide-order-rho successor: source `816d2316e80b74220b912ff0c3cfc8d1173d67aacc945fff4a2e63c5afa59c15`, mirror `c213ae9a4a21e7b7af064ce4ba054dda11d0d2899486739a0a11ec8ce6d46b3f` |
-| `src/binary_ecc/cover_transfer.rs` | `6cb5ab1edb141b48b9a9767fc63fe95ba1aac217` | `suite/src/binary_ecc/cover_transfer.rs` | exact: `e1336ef5e5fb6ab32d58be956e72a8732adc43aca30d46a4f8ce45b03cdcdad5` |
-| `src/binary_ecc/mod.rs` | `6cb5ab1edb141b48b9a9767fc63fe95ba1aac217` | `suite/src/binary_ecc/mod.rs` | adapter: source `22668e7636d35b175c80505307d40cae32f1a1b1e8bec9b1c0239bebb11b3d51`, mirror `6132f6c2b287e86a03116d332d468f3d99aa0161a97e99caa243c95bd8b67ef1` |
-| `src/prime_hyperelliptic/balanced.rs` | `153ac585d3b1ece0ebb0d49312b13267f651c94b` | `suite/src/prime_hyperelliptic/balanced.rs` | exact: `5a5f275021cf901e44a2a2a0e3fb9238e55da2772a1620ec153d0d8e4461d451` |
-| `src/prime_hyperelliptic/cover_transfer.rs` | `5c6e43a6f0cffe0afc4c962ff54056716cf6437e` | `suite/src/prime_hyperelliptic/cover_transfer.rs` | exact: `10bb0b0fd2c35b8fafb9e5570c01c5ff597f43a71bdac49a9b9f7e51ad5093a4` |
-| `src/prime_hyperelliptic/curve.rs` | `3b8664a466efd56121509cd77866a07e3cb55741` | `suite/src/prime_hyperelliptic/curve.rs` | exact: `7a769bfb7abfe92ce06da7c02340f2a2426827d8066ebef510375149b8c3d5ad` |
+| `src/binary_ecc/cover_transfer.rs` | `5829623030e4b1a71b870b4cff25f99e846e2a37` | `suite/src/binary_ecc/cover_transfer.rs` | exact: `2e33419979251c1365dd264ca823e2c24ddeeb2045f56e15809a0542c0cd9595` |
+| `src/binary_ecc/mod.rs` | `5829623030e4b1a71b870b4cff25f99e846e2a37` | `suite/src/binary_ecc/mod.rs` | adapter: source `d678c33b5187d31ff691e000604c0322624985d09caee24dffdc094e84f954d9`, mirror `b266cf9af081009329b0ca100cf827427228e349b344b0226e240d30da7e3596` |
+| `src/cryptanalysis/curve_traits/arith.rs` | `13a26504db9a45f1e8763ceddbdbd619d70e0d01` | `suite/src/cryptanalysis/curve_traits.rs` | probable-prime forwarder: source `3e5468c640775052ed091d89af50c178352745b54d962235a977dbd41c06a2b9`, mirror `bb9355d447a6c527cf476a69676c89d7807da04afcd0b86250e63d4ee6f39f79` |
+| `src/cryptanalysis/isogeny_class_search.rs` | `13a26504db9a45f1e8763ceddbdbd619d70e0d01` | `suite/src/cryptanalysis/isogeny_class_search.rs` | exact: `495f41452ec343c42118ac533443eb67a1a8a79dc765679abfe1d3cea052ae43` |
+| `src/cryptanalysis/mod.rs` | `13a26504db9a45f1e8763ceddbdbd619d70e0d01` | `suite/src/cryptanalysis/mod.rs` | private route: source `0cf9e1f503a03e9249e3a8d720dafda35b765e828633a0f27749ffd8241c9e4b`, mirror `813fd8b3b88e748f6c21af0bae5f8850d49747bec2ad4c785b18b8ab56f6ed8b` |
+| `tests/binary_cover_transfer_oracle.rs` | `5829623030e4b1a71b870b4cff25f99e846e2a37` | `suite/tests/binary_cover_transfer_oracle.rs` | crate-import adapter: source `159d00e0dd48b5ab923469936919d64eaf5e2b1eeeb49119d8899b1dc9d2fbe1`, mirror `ce0e7f09d81b5dab7f38a7ed89801bc3eea7c6a8a33b61f65c66f1e9c6a85537` |
+| `tests/prime_extension_balanced_transfer_oracle.rs` | `13a26504db9a45f1e8763ceddbdbd619d70e0d01` | `suite/tests/prime_extension_balanced_transfer_oracle.rs` | crate-import adapter: source `48513b10d0e829f2fadb4212b7238e80524829cde268aaf77ee55079ba5cbf61`, mirror `a23f446e337cfbbf86a3ea1d0af5245ec196a15deb8d797a1f39fc86e016aae3` |
+| `src/prime_hyperelliptic/balanced.rs` | `13a26504db9a45f1e8763ceddbdbd619d70e0d01` | `suite/src/prime_hyperelliptic/balanced.rs` | exact: `a900897741a7bfcec0ac9441ee632a1b3af4af7187ab0c5adcc609325b8f533b` |
+| `src/prime_hyperelliptic/balanced_k2.rs` | `13a26504db9a45f1e8763ceddbdbd619d70e0d01` | `suite/src/prime_hyperelliptic/balanced_k2.rs` | exact: `b10d2c1487e8b99b8ee4909f4c5163c9b065869d67b85f7b9b18707850600b55` |
+| `src/prime_hyperelliptic/cover_transfer.rs` | `13a26504db9a45f1e8763ceddbdbd619d70e0d01` | `suite/src/prime_hyperelliptic/cover_transfer.rs` | exact: `2ed8c6afb9d8321d75018f1502ec83949fafb11bde9edc06175d9b5692ea6385` |
+| `src/prime_hyperelliptic/cover_transfer_k2.rs` | `13a26504db9a45f1e8763ceddbdbd619d70e0d01` | `suite/src/prime_hyperelliptic/cover_transfer_k2.rs` | exact: `8571f27d0a5e98bc77aa9596f5b75f2c5f0d3fce0cd89798b5f886e935c86555` |
+| `src/prime_hyperelliptic/curve.rs` | `13a26504db9a45f1e8763ceddbdbd619d70e0d01` | `suite/src/prime_hyperelliptic/curve.rs` | exact: `4d336e5b0770030f71d77af008893802e934a07a1fa3a747866c0c1580d12a6c` |
+| `src/prime_hyperelliptic/extension_field.rs` | `13a26504db9a45f1e8763ceddbdbd619d70e0d01` | `suite/src/prime_hyperelliptic/extension_field.rs` | exact: `6229d22594de29ff9b00de7ae791e08d3343c470afba2d2715270c3680b420af` |
 | `src/prime_hyperelliptic/fp2.rs` | `3b8664a466efd56121509cd77866a07e3cb55741` | `suite/src/prime_hyperelliptic/fp2.rs` | exact: `b833bdff5247f2eea0cde7feb89d0378cfe8305671f9065d2dae7ab538c03e55` |
 | `src/prime_hyperelliptic/model_transfer.rs` | `0ef48efe0ae9593e2420f3b3795e6b5530684606` | `suite/src/prime_hyperelliptic/model_transfer.rs` | exact: `91b188548d085232530ddb55e3c9e2b9cdef8521e615bd293b4790d004fbccd2` |
 | `src/prime_hyperelliptic/normalized_cover_transfer.rs` | `0ef48efe0ae9593e2420f3b3795e6b5530684606` | `suite/src/prime_hyperelliptic/normalized_cover_transfer.rs` | exact: `34d01715cdb20c7956a308039fe62f09ed75ff9acc51287bf15c9b97510412b7` |
-| `src/prime_hyperelliptic/mod.rs` | `4b1134d7066c9efcb68ad549bc1ceb52953b6a4c` | `suite/src/prime_hyperelliptic/mod.rs` | declared module adapter: source `9feac3b6d38e9506432c228a44041d1a5bbd4721b26b7893681731a2a11da410`, mirror `68d2979575f344aa7d65006eb809f2d06d7a120cdcd39e03a91fb80bbecbcde1` |
+| `src/prime_hyperelliptic/mod.rs` | `13a26504db9a45f1e8763ceddbdbd619d70e0d01` | `suite/src/prime_hyperelliptic/mod.rs` | adapter: source `ea7dd1b7f5a70d548ba06defbfdd797c8b3c43e20feac5df9601dcf308dbeef4`, mirror `89aa4dde36b01d0eeeed2c0b818a94a6f7aafc69917672be11209ae78594fff5` |
 | `src/prime_hyperelliptic/rational_cover.rs` | `4b1134d7066c9efcb68ad549bc1ceb52953b6a4c` | `suite/src/prime_hyperelliptic/rational_cover.rs` | exact: `5755cb8f4779e1aaa23b301ec00ccd14c6f98cb3f7b8d13338f2b87a6443a269` |
-| `src/prime_hyperelliptic/fp_poly.rs` | `3b8664a466efd56121509cd77866a07e3cb55741` | `suite/src/prime_hyperelliptic/fp_poly.rs` | selected domain-binding adapter: source `b5d1a1ba5e95d8d0dd06b71757567fb559adbdd09b1ab623ae76e0049ee593c2`, mirror `44f7af14d22bed78d85c4bd009ccce7197fa9257e7ff56164c8d891303e49590` |
+| `src/prime_hyperelliptic/fp_poly.rs` | `13a26504db9a45f1e8763ceddbdbd619d70e0d01` | `suite/src/prime_hyperelliptic/fp_poly.rs` | exact: `20bba7310673b1591d1f8c2dc1b6bf851e9a310801a803d31bf7a6bb1e189f44` |
+| `src/prime_hyperelliptic/ops.rs` | `13a26504db9a45f1e8763ceddbdbd619d70e0d01` | `suite/src/prime_hyperelliptic/ops.rs` | private no-op adapter: source `668c2ea7804578fe09b8b3dc2dd905b1564be5ebbf0f5e6571d785fa7ad842f4`, mirror `5896b0b213dccfcbad20a326e659bf9832b5acb7833821896a808d15a64ba93f` |
 | `src/prime_hyperelliptic/primality.rs` | `153ac585d3b1ece0ebb0d49312b13267f651c94b` | `suite/src/prime_hyperelliptic/primality.rs` | exact: `3b055ac166717960963e4e80b7d75eaba6c1681a7bc2e7ddfbb0d4af4d5aaf1c` |
+| `src/utils/mod.rs` | `13a26504db9a45f1e8763ceddbdbd619d70e0d01` | `suite/src/utils/mod.rs` | exact: `f2e3414962f6a06fbacacae5b01ba020fa95d6cf05074a256ed70d8522619400` |
 
 Cryptanalysis commit `948a52864659314d8aaeb60747bac1323dff68b7`
 subsequently widened the binary HCDLP rho start-scalar and step-budget handling.
@@ -400,19 +429,23 @@ file hashes and predecessor/successor fragments. The binary module adapter
 preserves two existing unlinked rustdoc references, omits crypto-only `efd`,
 operation-tally, and trace-zero modules, retains the cover/Jacobian exports,
 and adds only the reviewed wide-order HCDLP exports. Its remaining bytes match
-after those declared transformations. The polynomial adapter
-ports the required coefficient-field equality guard and regression test,
-while preserving cryptanalysis's pre-existing lack of crypto's unrelated
-`pow_mod` helper. The prime-module adapter omits crypto's operation-pricing and
-unrelated quadratic-extension modules plus the crypto-only sweeper-helper
-re-export, retains the existing model and composed-cover exports, adds the
-public rational-cover export, and records the mirror-only word-size boundary
-assertion. The rational-cover implementation
-itself is byte-exact; its call into the mirror's existing one-infinity backend
-preserves the structured 64-bit limit, so this custody does not claim
-`psi_13` execution parity. The projective Edwards/Montgomery model adapter,
-composed transfer module, direct cover, balanced arithmetic, and
-deterministic-primality modules remain byte-exact at their recorded per-file
-revisions. Exact
-machine-readable identities and
-adapter rules live in [`source-parity.json`](source-parity.json).
+after those declared transformations.
+
+The prime-module adapter omits crypto-owned catalog replay and its helper
+re-export, changes the operation-pricing module to a private compatibility
+module, and otherwise retains the producer routing, including the exact
+quadratic-extension modules. The private compatibility hooks are no-ops: this
+mirror does not claim producer operation tallies or priced advantage. The
+producer's full curve-traits registry also remains omitted; the one required
+primality predicate forwards privately to the already byte-exact fixed-base
+implementation. Both integration tests use one literal crate-import rewrite.
+Full deterministic adapter output and both source and mirror digests are
+checked before parity; mutated bytes fail before an adapter can normalize them.
+Custody-only modes pin full-file digests plus their reviewed source and mirror
+fragments.
+
+This custody establishes source identity and bounded tests only. It does not
+establish a catalog-wide subgroup certificate, completeness of a cover search,
+a Jacobian index-calculus solver, key recovery, or computational advantage.
+Exact machine-readable identities and adapter rules live in
+[`source-parity.json`](source-parity.json).

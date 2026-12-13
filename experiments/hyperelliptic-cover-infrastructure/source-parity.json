@@ -1,10 +1,10 @@
 {
-  "schema_version": "hyperelliptic-cover-source-parity/v3",
+  "schema_version": "hyperelliptic-cover-source-parity/v4",
   "source_repository": "https://github.com/isogeny-labs/crypto",
   "source_branch": "main",
-  "source_implementation_commit": "4b1134d7066c9efcb68ad549bc1ceb52953b6a4c",
+  "source_implementation_commit": "13a26504db9a45f1e8763ceddbdbd619d70e0d01",
   "source_baseline_commit": "5874ce8b393dccc4c735cc7ca5a47de7fe196c59",
-  "captured_at": "2026-11-30T16:01:24Z",
+  "captured_at": "2026-12-13T16:46:35Z",
   "files": [
     {
       "source_commit": "333c0f0a2390c57f245730ab9294e7ee905d9cd3",
@@ -27,44 +27,128 @@
       ]
     },
     {
-      "source_commit": "6cb5ab1edb141b48b9a9767fc63fe95ba1aac217",
+      "source_commit": "5829623030e4b1a71b870b4cff25f99e846e2a37",
       "source_path": "src/binary_ecc/cover_transfer.rs",
       "mirror_path": "suite/src/binary_ecc/cover_transfer.rs",
-      "source_sha256": "e1336ef5e5fb6ab32d58be956e72a8732adc43aca30d46a4f8ce45b03cdcdad5",
-      "mirror_sha256": "e1336ef5e5fb6ab32d58be956e72a8732adc43aca30d46a4f8ce45b03cdcdad5",
+      "source_sha256": "2e33419979251c1365dd264ca823e2c24ddeeb2045f56e15809a0542c0cd9595",
+      "mirror_sha256": "2e33419979251c1365dd264ca823e2c24ddeeb2045f56e15809a0542c0cd9595",
       "mode": "exact"
     },
     {
-      "source_commit": "6cb5ab1edb141b48b9a9767fc63fe95ba1aac217",
+      "source_commit": "5829623030e4b1a71b870b4cff25f99e846e2a37",
       "source_path": "src/binary_ecc/mod.rs",
       "mirror_path": "suite/src/binary_ecc/mod.rs",
-      "source_sha256": "22668e7636d35b175c80505307d40cae32f1a1b1e8bec9b1c0239bebb11b3d51",
-      "mirror_sha256": "6132f6c2b287e86a03116d332d468f3d99aa0161a97e99caa243c95bd8b67ef1",
+      "source_sha256": "d678c33b5187d31ff691e000604c0322624985d09caee24dffdc094e84f954d9",
+      "mirror_sha256": "b266cf9af081009329b0ca100cf827427228e349b344b0226e240d30da7e3596",
       "mode": "binary_module_rustdoc_adapter",
-      "adapter_version": "unlinked-private-field-helper-unrelated-module-omission-and-wide-order-rho-exports/v3"
+      "adapter_version": "unlinked-private-field-helper-unrelated-module-omission-and-wide-order-rho-exports/v4"
     },
     {
-      "source_commit": "153ac585d3b1ece0ebb0d49312b13267f651c94b",
+      "source_commit": "13a26504db9a45f1e8763ceddbdbd619d70e0d01",
+      "source_path": "src/cryptanalysis/curve_traits/arith.rs",
+      "mirror_path": "suite/src/cryptanalysis/curve_traits.rs",
+      "source_sha256": "3e5468c640775052ed091d89af50c178352745b54d962235a977dbd41c06a2b9",
+      "mirror_sha256": "bb9355d447a6c527cf476a69676c89d7807da04afcd0b86250e63d4ee6f39f79",
+      "mode": "curve_traits_primality_compatibility",
+      "adapter_version": "probable-prime-forwarder/v1",
+      "source_required_fragments": [
+        "use crate::cryptanalysis::isogeny_class_search::is_probable_prime;",
+        "pub fn is_prime(n: &BigUint) -> bool",
+        "is_probable_prime(&BigInt::from(n.clone()))"
+      ],
+      "mirror_required_fragments": [
+        "pub(crate) mod arith",
+        "pub(crate) fn is_prime(n: &BigUint) -> bool",
+        "super::super::isogeny_class_search::is_probable_prime(&BigInt::from(n.clone()))"
+      ]
+    },
+    {
+      "source_commit": "13a26504db9a45f1e8763ceddbdbd619d70e0d01",
+      "source_path": "src/cryptanalysis/isogeny_class_search.rs",
+      "mirror_path": "suite/src/cryptanalysis/isogeny_class_search.rs",
+      "source_sha256": "495f41452ec343c42118ac533443eb67a1a8a79dc765679abfe1d3cea052ae43",
+      "mirror_sha256": "495f41452ec343c42118ac533443eb67a1a8a79dc765679abfe1d3cea052ae43",
+      "mode": "exact"
+    },
+    {
+      "source_commit": "13a26504db9a45f1e8763ceddbdbd619d70e0d01",
+      "source_path": "src/cryptanalysis/mod.rs",
+      "mirror_path": "suite/src/cryptanalysis/mod.rs",
+      "source_sha256": "0cf9e1f503a03e9249e3a8d720dafda35b765e828633a0f27749ffd8241c9e4b",
+      "mirror_sha256": "813fd8b3b88e748f6c21af0bae5f8850d49747bec2ad4c785b18b8ab56f6ed8b",
+      "mode": "cryptanalysis_curve_traits_route",
+      "adapter_version": "private-primality-route/v1",
+      "source_required_fragments": [
+        "pub mod curve_traits;"
+      ],
+      "mirror_required_fragments": [
+        "pub(crate) mod curve_traits;"
+      ]
+    },
+    {
+      "source_commit": "5829623030e4b1a71b870b4cff25f99e846e2a37",
+      "source_path": "tests/binary_cover_transfer_oracle.rs",
+      "mirror_path": "suite/tests/binary_cover_transfer_oracle.rs",
+      "source_sha256": "159d00e0dd48b5ab923469936919d64eaf5e2b1eeeb49119d8899b1dc9d2fbe1",
+      "mirror_sha256": "ce0e7f09d81b5dab7f38a7ed89801bc3eea7c6a8a33b61f65c66f1e9c6a85537",
+      "mode": "crate_import_adapter",
+      "adapter_version": "crypto-lib-to-cryptanalysis-suite/v1"
+    },
+    {
+      "source_commit": "13a26504db9a45f1e8763ceddbdbd619d70e0d01",
+      "source_path": "tests/prime_extension_balanced_transfer_oracle.rs",
+      "mirror_path": "suite/tests/prime_extension_balanced_transfer_oracle.rs",
+      "source_sha256": "48513b10d0e829f2fadb4212b7238e80524829cde268aaf77ee55079ba5cbf61",
+      "mirror_sha256": "a23f446e337cfbbf86a3ea1d0af5245ec196a15deb8d797a1f39fc86e016aae3",
+      "mode": "crate_import_adapter",
+      "adapter_version": "crypto-lib-to-cryptanalysis-suite/v1"
+    },
+    {
+      "source_commit": "13a26504db9a45f1e8763ceddbdbd619d70e0d01",
       "source_path": "src/prime_hyperelliptic/balanced.rs",
       "mirror_path": "suite/src/prime_hyperelliptic/balanced.rs",
-      "source_sha256": "5a5f275021cf901e44a2a2a0e3fb9238e55da2772a1620ec153d0d8e4461d451",
-      "mirror_sha256": "5a5f275021cf901e44a2a2a0e3fb9238e55da2772a1620ec153d0d8e4461d451",
+      "source_sha256": "a900897741a7bfcec0ac9441ee632a1b3af4af7187ab0c5adcc609325b8f533b",
+      "mirror_sha256": "a900897741a7bfcec0ac9441ee632a1b3af4af7187ab0c5adcc609325b8f533b",
       "mode": "exact"
     },
     {
-      "source_commit": "5c6e43a6f0cffe0afc4c962ff54056716cf6437e",
+      "source_commit": "13a26504db9a45f1e8763ceddbdbd619d70e0d01",
+      "source_path": "src/prime_hyperelliptic/balanced_k2.rs",
+      "mirror_path": "suite/src/prime_hyperelliptic/balanced_k2.rs",
+      "source_sha256": "b10d2c1487e8b99b8ee4909f4c5163c9b065869d67b85f7b9b18707850600b55",
+      "mirror_sha256": "b10d2c1487e8b99b8ee4909f4c5163c9b065869d67b85f7b9b18707850600b55",
+      "mode": "exact"
+    },
+    {
+      "source_commit": "13a26504db9a45f1e8763ceddbdbd619d70e0d01",
       "source_path": "src/prime_hyperelliptic/cover_transfer.rs",
       "mirror_path": "suite/src/prime_hyperelliptic/cover_transfer.rs",
-      "source_sha256": "10bb0b0fd2c35b8fafb9e5570c01c5ff597f43a71bdac49a9b9f7e51ad5093a4",
-      "mirror_sha256": "10bb0b0fd2c35b8fafb9e5570c01c5ff597f43a71bdac49a9b9f7e51ad5093a4",
+      "source_sha256": "2ed8c6afb9d8321d75018f1502ec83949fafb11bde9edc06175d9b5692ea6385",
+      "mirror_sha256": "2ed8c6afb9d8321d75018f1502ec83949fafb11bde9edc06175d9b5692ea6385",
       "mode": "exact"
     },
     {
-      "source_commit": "3b8664a466efd56121509cd77866a07e3cb55741",
+      "source_commit": "13a26504db9a45f1e8763ceddbdbd619d70e0d01",
+      "source_path": "src/prime_hyperelliptic/cover_transfer_k2.rs",
+      "mirror_path": "suite/src/prime_hyperelliptic/cover_transfer_k2.rs",
+      "source_sha256": "8571f27d0a5e98bc77aa9596f5b75f2c5f0d3fce0cd89798b5f886e935c86555",
+      "mirror_sha256": "8571f27d0a5e98bc77aa9596f5b75f2c5f0d3fce0cd89798b5f886e935c86555",
+      "mode": "exact"
+    },
+    {
+      "source_commit": "13a26504db9a45f1e8763ceddbdbd619d70e0d01",
       "source_path": "src/prime_hyperelliptic/curve.rs",
       "mirror_path": "suite/src/prime_hyperelliptic/curve.rs",
-      "source_sha256": "7a769bfb7abfe92ce06da7c02340f2a2426827d8066ebef510375149b8c3d5ad",
-      "mirror_sha256": "7a769bfb7abfe92ce06da7c02340f2a2426827d8066ebef510375149b8c3d5ad",
+      "source_sha256": "4d336e5b0770030f71d77af008893802e934a07a1fa3a747866c0c1580d12a6c",
+      "mirror_sha256": "4d336e5b0770030f71d77af008893802e934a07a1fa3a747866c0c1580d12a6c",
+      "mode": "exact"
+    },
+    {
+      "source_commit": "13a26504db9a45f1e8763ceddbdbd619d70e0d01",
+      "source_path": "src/prime_hyperelliptic/extension_field.rs",
+      "mirror_path": "suite/src/prime_hyperelliptic/extension_field.rs",
+      "source_sha256": "6229d22594de29ff9b00de7ae791e08d3343c470afba2d2715270c3680b420af",
+      "mirror_sha256": "6229d22594de29ff9b00de7ae791e08d3343c470afba2d2715270c3680b420af",
       "mode": "exact"
     },
     {
@@ -92,13 +176,13 @@
       "mode": "exact"
     },
     {
-      "source_commit": "4b1134d7066c9efcb68ad549bc1ceb52953b6a4c",
+      "source_commit": "13a26504db9a45f1e8763ceddbdbd619d70e0d01",
       "source_path": "src/prime_hyperelliptic/mod.rs",
       "mirror_path": "suite/src/prime_hyperelliptic/mod.rs",
-      "source_sha256": "9feac3b6d38e9506432c228a44041d1a5bbd4721b26b7893681731a2a11da410",
-      "mirror_sha256": "68d2979575f344aa7d65006eb809f2d06d7a120cdcd39e03a91fb80bbecbcde1",
-      "mode": "prime_module_operation_pricing_omission",
-      "adapter_version": "operation-pricing-extension-field-omission-and-word-size-rational-cover/v2"
+      "source_sha256": "ea7dd1b7f5a70d548ba06defbfdd797c8b3c43e20feac5df9601dcf308dbeef4",
+      "mirror_sha256": "89aa4dde36b01d0eeeed2c0b818a94a6f7aafc69917672be11209ae78594fff5",
+      "mode": "prime_module_cryptanalysis_adapter",
+      "adapter_version": "catalog-replay-omission-and-private-noop-pricing-shim/v3"
     },
     {
       "source_commit": "4b1134d7066c9efcb68ad549bc1ceb52953b6a4c",
@@ -109,16 +193,38 @@
       "mode": "exact"
     },
     {
-      "source_commit": "3b8664a466efd56121509cd77866a07e3cb55741",
+      "source_commit": "13a26504db9a45f1e8763ceddbdbd619d70e0d01",
       "source_path": "src/prime_hyperelliptic/fp_poly.rs",
       "mirror_path": "suite/src/prime_hyperelliptic/fp_poly.rs",
-      "source_sha256": "b5d1a1ba5e95d8d0dd06b71757567fb559adbdd09b1ab623ae76e0049ee593c2",
-      "mirror_sha256": "44f7af14d22bed78d85c4bd009ccce7197fa9257e7ff56164c8d891303e49590",
-      "mode": "selected_domain_binding",
-      "adapter_version": "coefficient-field-equality/v1",
-      "required_fragments": [
-        "if self.p != other.p {\n            return false;\n        }",
-        "fn equality_includes_the_coefficient_field()"
+      "source_sha256": "20bba7310673b1591d1f8c2dc1b6bf851e9a310801a803d31bf7a6bb1e189f44",
+      "mirror_sha256": "20bba7310673b1591d1f8c2dc1b6bf851e9a310801a803d31bf7a6bb1e189f44",
+      "mode": "exact"
+    },
+    {
+      "source_commit": "13a26504db9a45f1e8763ceddbdbd619d70e0d01",
+      "source_path": "src/prime_hyperelliptic/ops.rs",
+      "mirror_path": "suite/src/prime_hyperelliptic/ops.rs",
+      "source_sha256": "668c2ea7804578fe09b8b3dc2dd905b1564be5ebbf0f5e6571d785fa7ad842f4",
+      "mirror_sha256": "5896b0b213dccfcbad20a326e659bf9832b5acb7833821896a808d15a64ba93f",
+      "mode": "prime_operation_pricing_noop_shim",
+      "adapter_version": "called-operation-noop-compatibility/v1",
+      "source_required_fragments": [
+        "pub struct ValidationGuard;",
+        "pub fn validating() -> ValidationGuard",
+        "pub fn fp_add(n: u64)",
+        "pub fn fp_mul(n: u64)",
+        "pub fn fp_sqr(n: u64)",
+        "pub fn fp_inv(n: u64)",
+        "pub fn word_op(n: u64)"
+      ],
+      "mirror_required_fragments": [
+        "pub(crate) struct ValidationGuard;",
+        "pub(crate) fn validating() -> ValidationGuard",
+        "pub(crate) fn fp_add(_count: u64)",
+        "pub(crate) fn fp_mul(_count: u64)",
+        "pub(crate) fn fp_sqr(_count: u64)",
+        "pub(crate) fn fp_inv(_count: u64)",
+        "pub(crate) fn word_op(_count: u64)"
       ]
     },
     {
@@ -127,6 +233,14 @@
       "mirror_path": "suite/src/prime_hyperelliptic/primality.rs",
       "source_sha256": "3b055ac166717960963e4e80b7d75eaba6c1681a7bc2e7ddfbb0d4af4d5aaf1c",
       "mirror_sha256": "3b055ac166717960963e4e80b7d75eaba6c1681a7bc2e7ddfbb0d4af4d5aaf1c",
+      "mode": "exact"
+    },
+    {
+      "source_commit": "13a26504db9a45f1e8763ceddbdbd619d70e0d01",
+      "source_path": "src/utils/mod.rs",
+      "mirror_path": "suite/src/utils/mod.rs",
+      "source_sha256": "f2e3414962f6a06fbacacae5b01ba020fa95d6cf05074a256ed70d8522619400",
+      "mirror_sha256": "f2e3414962f6a06fbacacae5b01ba020fa95d6cf05074a256ed70d8522619400",
       "mode": "exact"
     }
   ]

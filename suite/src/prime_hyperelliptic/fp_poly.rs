@@ -9,6 +9,8 @@
 use num_bigint::BigUint;
 use num_traits::{One, Zero};
 
+use super::ops;
+
 /// A polynomial `Σ c_i · x^i` with coefficients in `F_p`.
 #[derive(Clone, Debug)]
 pub struct FpPoly {
@@ -97,6 +99,7 @@ impl FpPoly {
     pub fn add(&self, other: &Self) -> Self {
         debug_assert_eq!(self.p, other.p);
         let n = self.coeffs.len().max(other.coeffs.len());
+        ops::fp_add(n as u64);
         let mut out = Vec::with_capacity(n);
         for i in 0..n {
             out.push((self.coeff(i) + other.coeff(i)) % &self.p);
@@ -112,6 +115,7 @@ impl FpPoly {
     pub fn sub(&self, other: &Self) -> Self {
         debug_assert_eq!(self.p, other.p);
         let n = self.coeffs.len().max(other.coeffs.len());
+        ops::fp_add(n as u64);
         let mut out = Vec::with_capacity(n);
         for i in 0..n {
             let lhs = self.coeff(i);
@@ -128,6 +132,7 @@ impl FpPoly {
     }
 
     pub fn neg(&self) -> Self {
+        ops::fp_add(self.coeffs.iter().filter(|c| !c.is_zero()).count() as u64);
         let coeffs = self
             .coeffs
             .iter()
@@ -153,6 +158,8 @@ impl FpPoly {
         }
         let d1 = self.degree().unwrap();
         let d2 = other.degree().unwrap();
+        // A product of a polynomial with itself squares its diagonal terms.
+        let squaring = std::ptr::eq(self, other);
         let mut out = vec![BigUint::zero(); d1 + d2 + 1];
         for i in 0..=d1 {
             if self.coeffs[i].is_zero() {
@@ -162,6 +169,12 @@ impl FpPoly {
                 if other.coeffs[j].is_zero() {
                     continue;
                 }
+                if squaring && i == j {
+                    ops::fp_sqr(1);
+                } else {
+                    ops::fp_mul(1);
+                }
+                ops::fp_add(1);
                 let prod = (&self.coeffs[i] * &other.coeffs[j]) % &self.p;
                 out[i + j] = (&out[i + j] + prod) % &self.p;
             }
@@ -179,6 +192,7 @@ impl FpPoly {
         if s.is_zero() {
             return Self::zero(self.p.clone());
         }
+        ops::fp_mul(self.coeffs.len() as u64);
         let coeffs = self.coeffs.iter().map(|c| (c * &s) % &self.p).collect();
         Self {
             p: self.p.clone(),
@@ -208,11 +222,13 @@ impl FpPoly {
                 break;
             }
             let coef = (&r.coeffs[r_deg] * &d_lead_inv) % &p;
+            ops::fp_mul(1);
             let shift = r_deg - d_deg;
             if q.coeffs.len() <= shift {
                 q.coeffs.resize(shift + 1, BigUint::zero());
             }
             q.coeffs[shift] = (&q.coeffs[shift] + &coef) % &p;
+            ops::fp_add(1);
             // r -= coef · x^shift · divisor
             let mut sub_coeffs = vec![BigUint::zero(); d_deg + 1 + shift];
             for (i, dc) in divisor.coeffs.iter().enumerate() {
@@ -220,6 +236,7 @@ impl FpPoly {
                     continue;
                 }
                 sub_coeffs[i + shift] = (&coef * dc) % &p;
+                ops::fp_mul(1);
             }
             let sub = Self {
                 p: p.clone(),
@@ -234,6 +251,27 @@ impl FpPoly {
 
     pub fn rem(&self, divisor: &Self) -> Self {
         self.divrem(divisor).1
+    }
+
+    /// Binary exponentiation in `F_p[x] / (modulus)`.
+    ///
+    /// The exponent is public and this routine is variable-time. It is used by
+    /// finite-field factorisation and Frobenius root extraction, not protocol
+    /// code handling secrets.
+    pub fn pow_mod(&self, exponent: &BigUint, modulus: &Self) -> Self {
+        assert!(!modulus.is_zero(), "polynomial modulus must be non-zero");
+        debug_assert_eq!(self.p, modulus.p);
+        let mut accumulator = Self::one(self.p.clone());
+        let mut base = self.rem(modulus);
+        for bit in 0..exponent.bits() {
+            if exponent.bit(bit) {
+                accumulator = accumulator.mul(&base).rem(modulus);
+            }
+            if bit + 1 < exponent.bits() {
+                base = base.mul(&base).rem(modulus);
+            }
+        }
+        accumulator
     }
 
     /// Euclidean GCD, returned monic.
@@ -287,6 +325,8 @@ impl FpPoly {
     /// Evaluate `self(x_val) ∈ F_p` via Horner's rule.
     pub fn eval(&self, x_val: &BigUint) -> BigUint {
         let mut acc = BigUint::zero();
+        ops::fp_mul(self.coeffs.len() as u64);
+        ops::fp_add(self.coeffs.len() as u64);
         for c in self.coeffs.iter().rev() {
             acc = (&acc * x_val + c) % &self.p;
         }
@@ -305,7 +345,10 @@ impl FpPoly {
         }
         match d1 {
             None => true,
-            Some(d) => (0..=d).all(|i| self.coeff(i) == other.coeff(i)),
+            Some(d) => (0..=d).all(|i| {
+                ops::word_op(1);
+                self.coeff(i) == other.coeff(i)
+            }),
         }
     }
 }
@@ -318,15 +361,28 @@ impl PartialEq for FpPoly {
 
 impl Eq for FpPoly {}
 
-/// Modular inverse `a^{-1} mod p` via Fermat's little theorem.
+/// Modular inverse `a^{-1} mod p` by an extended Euclidean algorithm.
 /// Returns `None` for `a ≡ 0 (mod p)`.
+///
+/// On a word-sized odd `p` this is the binary extended Euclid, the
+/// algorithm `bitop/v1` prices a `field_inv` as; off the word size it is
+/// the division-based Euclid of [`crate::utils::mod_inverse`].  It used
+/// to be a Fermat exponentiation, which `num-bigint` computes with a
+/// fixed 4-bit window over whole limbs (about 90 products whatever the
+/// size of `p`), so the executed work was some 40× what was charged.
 pub fn fp_inv(a: &BigUint, p: &BigUint) -> Option<BigUint> {
     let a = a % p;
     if a.is_zero() {
         return None;
     }
-    let exp = p - BigUint::from(2u32);
-    Some(a.modpow(&exp, p))
+    // One inversion, charged as the one priced primitive it executes.
+    ops::fp_inv(1);
+    match (a.to_u64_digits().as_slice(), p.to_u64_digits().as_slice()) {
+        ([x], [m]) if *m % 2 == 1 && *m < 1 << 63 => {
+            crate::utils::inv_binary_u64(*x, *m).map(BigUint::from)
+        }
+        _ => crate::utils::mod_inverse(&a, p),
+    }
 }
 
 #[cfg(test)]
@@ -391,6 +447,20 @@ mod tests {
         let f = FpPoly::from_coeffs(vec![BigUint::from(4u32), BigUint::from(7u32)], p.clone());
         let m = f.monic();
         assert_eq!(m.lead(), BigUint::one());
+    }
+
+    #[test]
+    fn pow_mod_matches_small_field() {
+        let p = BigUint::from(7u32);
+        let modulus = FpPoly::from_coeffs(
+            vec![BigUint::one(), BigUint::zero(), BigUint::one()],
+            p.clone(),
+        );
+        let x = FpPoly::x(p);
+        assert_eq!(
+            x.pow_mod(&BigUint::from(5u32), &modulus),
+            FpPoly::from_coeffs(vec![BigUint::zero(), BigUint::one()], modulus.p.clone())
+        );
     }
 
     #[test]

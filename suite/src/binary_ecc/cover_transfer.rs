@@ -23,8 +23,10 @@
 //! The implementation constructs and validates the equations, maps rational
 //! points, constructs `phi^*([P]-[O])` in reduced Mumford form, and pushes
 //! arbitrary reduced Mumford classes forward.  The arbitrary-class path
-//! factors the degree-at-most-three support over the base field and evaluates
-//! each closed point by summing its residue-field Frobenius orbit.  The exact
+//! factors the degree-at-most-three reduced support over the base field and
+//! evaluates each closed point by summing its residue-field Frobenius orbit.
+//! Effective supports of degree at most five have the same public component
+//! certificate surface for Riemann--Roch relation audits.  The exact
 //! exhaustive `GF(8)` fixture `a=1`, `b=3` retains its independently built
 //! 486-class lookup table as a complete cross-check.  This module contains no
 //! discrete-log solver or performance claim.
@@ -225,6 +227,25 @@ pub struct JacobianPushforwardCertificate {
     pub general_pushforward: BinaryPoint,
     pub support_reconstruction_holds: bool,
     pub component_sum_holds: bool,
+}
+
+/// Replayable pushforward of an effective source divisor of degree at most
+/// five.
+///
+/// Unlike [`JacobianPushforwardCertificate`], this certificate does not claim
+/// that `(support, source_v)` is reduced Mumford form.  It checks the source
+/// equation modulo the support, factors the support with multiplicity, norms
+/// every irreducible closed point, reconstructs the complete support, and
+/// sums the resulting target points.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EffectiveSupportPushforwardCertificate {
+    pub support: F2mPoly,
+    pub source_v: F2mPoly,
+    pub components: Vec<ClosedPointPushforwardCertificate>,
+    pub reconstructed_support: F2mPoly,
+    pub component_image_sum: BinaryPoint,
+    pub source_equation_holds: bool,
+    pub support_reconstruction_holds: bool,
 }
 
 /// Closed-point certificate for one point-class pullback.
@@ -1137,6 +1158,100 @@ impl OrdinaryBinaryCover {
         })
     }
 
+    /// Factor and push forward an effective source support of degree at most
+    /// five, retaining irreducible closed points and multiplicities.
+    ///
+    /// This is the general-norm evidence surface used by degree-five
+    /// Riemann--Roch relation experiments. `source_v` is reduced modulo
+    /// `support` before checking the source equation and evaluating each
+    /// factor.
+    pub fn effective_support_pushforward_certificate(
+        &self,
+        support: &F2mPoly,
+        source_v: &F2mPoly,
+    ) -> Result<EffectiveSupportPushforwardCertificate, CoverTransferError> {
+        if support.m != self.m {
+            return Err(CoverTransferError::FieldWidthMismatch {
+                object: "effective support",
+                expected: self.m,
+                actual: support.m,
+            });
+        }
+        if source_v.m != self.m {
+            return Err(CoverTransferError::FieldWidthMismatch {
+                object: "effective source v",
+                expected: self.m,
+                actual: source_v.m,
+            });
+        }
+        let degree = support
+            .degree()
+            .ok_or(CoverTransferError::CertificateFailure(
+                "effective support is the zero polynomial",
+            ))?;
+        if !(1..=5).contains(&degree) {
+            return Err(CoverTransferError::CertificateFailure(
+                "effective support degree must lie between one and five",
+            ));
+        }
+        if support.lead() != F2mElement::one(self.m) {
+            return Err(CoverTransferError::CertificateFailure(
+                "effective support must be monic",
+            ));
+        }
+
+        let reduced_v = source_v.rem(support, &self.irreducible);
+        let source_equation_remainder = reduced_v
+            .mul(&reduced_v, &self.irreducible)
+            .add(&self.source.h.mul(&reduced_v, &self.irreducible))
+            .add(&self.source.f)
+            .rem(support, &self.irreducible);
+        let source_equation_holds = source_equation_remainder.is_zero();
+        if !source_equation_holds {
+            return Err(CoverTransferError::PointNotOnCover);
+        }
+
+        let factors = self.factor_small_support(support)?;
+        let reconstructed_support = factors
+            .iter()
+            .fold(F2mPoly::one(self.m), |product, factor| {
+                product.mul(factor, &self.irreducible)
+            });
+        let support_reconstruction_holds = reconstructed_support == *support;
+        if !support_reconstruction_holds {
+            return Err(CoverTransferError::CertificateFailure(
+                "effective closed-point factors did not reconstruct the support",
+            ));
+        }
+
+        let mut components = Vec::with_capacity(factors.len());
+        let mut component_image_sum = BinaryPoint::Infinity;
+        for factor in factors {
+            let factor_degree = factor
+                .degree()
+                .ok_or(CoverTransferError::CertificateFailure(
+                    "effective support factor is zero",
+                ))?;
+            let image = self.pushforward_irreducible_support(&factor, &reduced_v)?;
+            component_image_sum = self.target_add(&component_image_sum, &image)?;
+            components.push(ClosedPointPushforwardCertificate {
+                support: factor,
+                degree: factor_degree,
+                image,
+            });
+        }
+
+        Ok(EffectiveSupportPushforwardCertificate {
+            support: support.clone(),
+            source_v: reduced_v,
+            components,
+            reconstructed_support,
+            component_image_sum,
+            source_equation_holds,
+            support_reconstruction_holds,
+        })
+    }
+
     /// Evaluate `e=phi^* phi_*` on an arbitrary reduced class.
     pub fn elliptic_image_endomorphism(
         &self,
@@ -1299,9 +1414,9 @@ impl OrdinaryBinaryCover {
             factors.push(polynomial.clone());
             return Ok(());
         }
-        if degree > 3 || polynomial.lead() != F2mElement::one(self.m) {
+        if degree > 5 || polynomial.lead() != F2mElement::one(self.m) {
             return Err(CoverTransferError::CertificateFailure(
-                "small-support factorization requires a monic polynomial of degree at most three",
+                "small-support factorization requires a monic polynomial of degree at most five",
             ));
         }
 
@@ -1334,41 +1449,62 @@ impl OrdinaryBinaryCover {
             return self.factor_split_parts(polynomial, &repeated_part, factors);
         }
 
+        // Distinct-degree factorization. For degree at most five, every
+        // reducible squarefree polynomial has a factor of degree at most two.
+        // If the gcd is the whole polynomial, all components have degree
+        // dividing `factor_degree`; an absolute trace then separates the
+        // equal-degree components deterministically.
         let x = F2mPoly::x(self.m);
-        let mut x_to_q = x.rem(polynomial, &self.irreducible);
-        for _ in 0..self.m {
-            x_to_q = x_to_q.square_mod(polynomial, &self.irreducible);
-        }
-        let rational_part = polynomial.gcd(&x_to_q.add(&x), &self.irreducible);
-        let rational_degree = rational_part.degree().unwrap_or(0);
-        if rational_degree == 0 {
-            factors.push(polynomial.clone());
-            return Ok(());
-        }
-        if rational_degree < degree {
-            return self.factor_split_parts(polynomial, &rational_part, factors);
+        let mut x_to_q_power = x.rem(polynomial, &self.irreducible);
+        for factor_degree in 1..=degree / 2 {
+            for _ in 0..self.m {
+                x_to_q_power = x_to_q_power.square_mod(polynomial, &self.irreducible);
+            }
+            let degree_part = polynomial.gcd(&x_to_q_power.add(&x), &self.irreducible);
+            let degree_part_degree = degree_part.degree().unwrap_or(0);
+            if degree_part_degree > 0 && degree_part_degree < degree {
+                return self.factor_split_parts(polynomial, &degree_part, factors);
+            }
+            if degree_part_degree == degree {
+                return self.factor_equal_degree_product(polynomial, factor_degree, factors);
+            }
         }
 
-        // Absolute traces Tr(c*x) separate distinct rational roots because
-        // the finite-field trace pairing is nondegenerate.
-        for bit in 0..self.m {
-            let coefficient = F2mElement::from_bit_positions(&[bit], self.m);
-            let mut conjugate = x
-                .scalar_mul(&coefficient, &self.irreducible)
-                .rem(polynomial, &self.irreducible);
-            let mut trace = F2mPoly::zero(self.m);
-            for _ in 0..self.m {
-                trace = trace.add(&conjugate);
-                conjugate = conjugate.square_mod(polynomial, &self.irreducible);
-            }
-            let split = polynomial.gcd(&trace, &self.irreducible);
-            let split_degree = split.degree().unwrap_or(0);
-            if split_degree > 0 && split_degree < degree {
-                return self.factor_split_parts(polynomial, &split, factors);
+        factors.push(polynomial.clone());
+        Ok(())
+    }
+
+    fn factor_equal_degree_product(
+        &self,
+        polynomial: &F2mPoly,
+        factor_degree: usize,
+        factors: &mut Vec<F2mPoly>,
+    ) -> Result<(), CoverTransferError> {
+        let degree = polynomial
+            .degree()
+            .ok_or(CoverTransferError::CertificateFailure(
+                "cannot trace-split the zero polynomial",
+            ))?;
+        let trace_length = self.m as usize * factor_degree;
+        for power in 0..degree {
+            for bit in 0..self.m {
+                let coefficient = F2mElement::from_bit_positions(&[bit], self.m);
+                let mut conjugate =
+                    F2mPoly::monomial(coefficient, power).rem(polynomial, &self.irreducible);
+                let mut trace = F2mPoly::zero(self.m);
+                for _ in 0..trace_length {
+                    trace = trace.add(&conjugate);
+                    conjugate = conjugate.square_mod(polynomial, &self.irreducible);
+                }
+                let split = polynomial.gcd(&trace, &self.irreducible);
+                let split_degree = split.degree().unwrap_or(0);
+                if split_degree > 0 && split_degree < degree {
+                    return self.factor_split_parts(polynomial, &split, factors);
+                }
             }
         }
         Err(CoverTransferError::CertificateFailure(
-            "absolute-trace factorization did not split rational support",
+            "absolute-trace factorization did not split equal-degree support",
         ))
     }
 
@@ -1403,9 +1539,9 @@ impl OrdinaryBinaryCover {
             let v = source_v.eval(&u, &self.irreducible);
             return self.map_point(&BinaryCoverPoint::Affine { u, v });
         }
-        if !(2..=3).contains(&degree) {
+        if !(2..=5).contains(&degree) {
             return Err(CoverTransferError::CertificateFailure(
-                "residue-field support degree exceeds three",
+                "residue-field support degree exceeds five",
             ));
         }
 
@@ -2039,6 +2175,112 @@ mod tests {
             }
         }
         divisors
+    }
+
+    fn f2_poly(code: usize, length: usize) -> F2mPoly {
+        F2mPoly::from_coeffs(
+            (0..length)
+                .map(|bit| F2mElement::from_biguint(&BigUint::from((code >> bit) & 1), 1))
+                .collect(),
+            1,
+        )
+    }
+
+    fn first_f2_closed_point_of_degree(
+        cover: &OrdinaryBinaryCover,
+        degree: usize,
+    ) -> Option<(F2mPoly, F2mPoly)> {
+        let curve = cover.source_curve();
+        for support_code in 0..(1usize << degree) {
+            let mut coefficients = f2_poly(support_code, degree).coeffs;
+            coefficients.resize(degree, F2mElement::zero(1));
+            coefficients.push(F2mElement::one(1));
+            let support = F2mPoly::from_coeffs(coefficients, 1);
+            let factors = cover.factor_small_support(&support).ok()?;
+            if factors.len() != 1 || factors[0] != support {
+                continue;
+            }
+            for v_code in 0..(1usize << degree) {
+                let v = f2_poly(v_code, degree);
+                let equation = v
+                    .mul(&v, &curve.irr)
+                    .add(&curve.h.mul(&v, &curve.irr))
+                    .add(&curve.f)
+                    .rem(&support, &curve.irr);
+                if equation.is_zero() {
+                    return Some((support, v));
+                }
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn factorization_handles_degree_five_and_repeated_support() {
+        let c = OrdinaryBinaryCover::new(
+            1,
+            IrreduciblePoly {
+                degree: 1,
+                low_terms: vec![0],
+            },
+            F2mElement::zero(1),
+            F2mElement::one(1),
+        )
+        .unwrap();
+        let x = F2mPoly::x(1);
+        let x_plus_one = x.add(&F2mPoly::one(1));
+        let irreducible_cubic = F2mPoly::from_coeffs(
+            vec![
+                F2mElement::one(1),
+                F2mElement::one(1),
+                F2mElement::zero(1),
+                F2mElement::one(1),
+            ],
+            1,
+        );
+        let support = x_plus_one
+            .mul(&x_plus_one, &c.irreducible)
+            .mul(&irreducible_cubic, &c.irreducible);
+        let factors = c.factor_small_support(&support).unwrap();
+        let mut degrees: Vec<_> = factors
+            .iter()
+            .map(|factor| factor.degree().unwrap())
+            .collect();
+        degrees.sort_unstable();
+        assert_eq!(degrees, vec![1, 1, 3]);
+        assert_eq!(
+            factors
+                .iter()
+                .fold(F2mPoly::one(1), |product, factor| product
+                    .mul(factor, &c.irreducible)),
+            support
+        );
+    }
+
+    #[test]
+    fn effective_degree_four_and_five_norm_certificates_close() {
+        let c = OrdinaryBinaryCover::new(
+            1,
+            IrreduciblePoly {
+                degree: 1,
+                low_terms: vec![0],
+            },
+            F2mElement::zero(1),
+            F2mElement::one(1),
+        )
+        .unwrap();
+        for degree in [4usize, 5] {
+            let (support, v) = first_f2_closed_point_of_degree(&c, degree)
+                .unwrap_or_else(|| panic!("missing degree-{degree} closed point"));
+            let certificate = c
+                .effective_support_pushforward_certificate(&support, &v)
+                .unwrap();
+            assert!(certificate.source_equation_holds);
+            assert!(certificate.support_reconstruction_holds);
+            assert_eq!(certificate.components.len(), 1);
+            assert_eq!(certificate.components[0].degree, degree);
+            assert!(c.target_is_on_curve(&certificate.component_image_sum));
+        }
     }
 
     #[test]

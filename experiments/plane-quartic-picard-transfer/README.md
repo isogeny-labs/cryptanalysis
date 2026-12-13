@@ -33,10 +33,9 @@ certificate-overclaim, conditionally disabled module, and path-redirected
 module mutations to fail closed.
 The small Cargo harness imports the exact mirrored files and lints only that
 surface at Rust 1.87. Whole-suite Clippy is not used as a proxy because the
-current suite lock requires Rust 1.88 or later and unrelated main-branch files
-carry strict-Clippy debt; the workflow separately compiles the real suite and
-requires exactly 14 Picard and 10 transfer tests before running both focused
-test sets under pinned Rust 1.98.
+unrelated main-branch files carry strict-Clippy debt; the workflow separately
+compiles the real suite and requires exactly 14 Picard and 10 transfer tests
+before running both focused test sets under pinned Rust 1.98.
 
 ## Exact fixture custody
 

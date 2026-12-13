@@ -320,7 +320,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: isogeny-labs/crypto
-          ref: 333c0f0a2390c57f245730ab9294e7ee905d9cd3
+          ref: 13a26504db9a45f1e8763ceddbdbd619d70e0d01
           fetch-depth: 1
           path: crypto-source
       - name: Fetch every retained hyperelliptic source revision
@@ -359,9 +359,13 @@ jobs:
       - name: Hyperelliptic mirror parity
         run: cargo run --locked --bin hyperelliptic-source-parity -- --crypto-root ../crypto-source
       - name: Check
-        run: cargo check --all-targets
+        run: cargo check --locked --all-targets
       - name: Test
-        run: cargo test --release --lib
+        run: cargo test --locked --release --lib
+      - name: Binary transfer integration oracle
+        run: cargo test --locked --release --test binary_cover_transfer_oracle
+      - name: Prime-extension balanced-transfer integration oracle
+        run: cargo test --locked --release --test prime_extension_balanced_transfer_oracle
 
   rust-supply-chain:
     name: Rust supply chain (cargo-deny)

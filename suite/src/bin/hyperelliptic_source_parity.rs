@@ -8,17 +8,180 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-const SCHEMA_VERSION: &str = "hyperelliptic-cover-source-parity/v3";
+const SCHEMA_VERSION: &str = "hyperelliptic-cover-source-parity/v4";
 const BINARY_ADAPTER_MODE: &str = "binary_module_rustdoc_adapter";
 const BINARY_ADAPTER_VERSION: &str =
-    "unlinked-private-field-helper-unrelated-module-omission-and-wide-order-rho-exports/v3";
+    "unlinked-private-field-helper-unrelated-module-omission-and-wide-order-rho-exports/v4";
 const BINARY_HCDLP_SUCCESSOR_MODE: &str = "binary_hcdlp_wide_order_successor";
 const BINARY_HCDLP_SUCCESSOR_VERSION: &str = "wide-order-rho-custody/v1";
-const PRIME_MODULE_ADAPTER_MODE: &str = "prime_module_operation_pricing_omission";
+const PRIME_MODULE_ADAPTER_MODE: &str = "prime_module_cryptanalysis_adapter";
 const PRIME_MODULE_ADAPTER_VERSION: &str =
-    "operation-pricing-extension-field-omission-and-word-size-rational-cover/v2";
-const DOMAIN_BINDING_MODE: &str = "selected_domain_binding";
-const DOMAIN_BINDING_VERSION: &str = "coefficient-field-equality/v1";
+    "catalog-replay-omission-and-private-noop-pricing-shim/v3";
+const PRIME_OPS_ADAPTER_MODE: &str = "prime_operation_pricing_noop_shim";
+const PRIME_OPS_ADAPTER_VERSION: &str = "called-operation-noop-compatibility/v1";
+const CURVE_TRAITS_PRIMALITY_MODE: &str = "curve_traits_primality_compatibility";
+const CURVE_TRAITS_PRIMALITY_VERSION: &str = "probable-prime-forwarder/v1";
+const CURVE_TRAITS_ROUTE_MODE: &str = "cryptanalysis_curve_traits_route";
+const CURVE_TRAITS_ROUTE_VERSION: &str = "private-primality-route/v1";
+const CRATE_IMPORT_ADAPTER_MODE: &str = "crate_import_adapter";
+const CRATE_IMPORT_ADAPTER_VERSION: &str = "crypto-lib-to-cryptanalysis-suite/v1";
+
+const REQUIRED_FILE_PAIRS: &[(&str, &str)] = &[
+    (
+        "src/binary_ecc/hyperelliptic.rs",
+        "suite/src/binary_ecc/hyperelliptic.rs",
+    ),
+    (
+        "src/binary_ecc/cover_transfer.rs",
+        "suite/src/binary_ecc/cover_transfer.rs",
+    ),
+    ("src/binary_ecc/mod.rs", "suite/src/binary_ecc/mod.rs"),
+    (
+        "src/cryptanalysis/curve_traits/arith.rs",
+        "suite/src/cryptanalysis/curve_traits.rs",
+    ),
+    (
+        "src/cryptanalysis/isogeny_class_search.rs",
+        "suite/src/cryptanalysis/isogeny_class_search.rs",
+    ),
+    ("src/cryptanalysis/mod.rs", "suite/src/cryptanalysis/mod.rs"),
+    (
+        "tests/binary_cover_transfer_oracle.rs",
+        "suite/tests/binary_cover_transfer_oracle.rs",
+    ),
+    (
+        "tests/prime_extension_balanced_transfer_oracle.rs",
+        "suite/tests/prime_extension_balanced_transfer_oracle.rs",
+    ),
+    (
+        "src/prime_hyperelliptic/balanced.rs",
+        "suite/src/prime_hyperelliptic/balanced.rs",
+    ),
+    (
+        "src/prime_hyperelliptic/balanced_k2.rs",
+        "suite/src/prime_hyperelliptic/balanced_k2.rs",
+    ),
+    (
+        "src/prime_hyperelliptic/cover_transfer.rs",
+        "suite/src/prime_hyperelliptic/cover_transfer.rs",
+    ),
+    (
+        "src/prime_hyperelliptic/cover_transfer_k2.rs",
+        "suite/src/prime_hyperelliptic/cover_transfer_k2.rs",
+    ),
+    (
+        "src/prime_hyperelliptic/curve.rs",
+        "suite/src/prime_hyperelliptic/curve.rs",
+    ),
+    (
+        "src/prime_hyperelliptic/extension_field.rs",
+        "suite/src/prime_hyperelliptic/extension_field.rs",
+    ),
+    (
+        "src/prime_hyperelliptic/fp2.rs",
+        "suite/src/prime_hyperelliptic/fp2.rs",
+    ),
+    (
+        "src/prime_hyperelliptic/fp_poly.rs",
+        "suite/src/prime_hyperelliptic/fp_poly.rs",
+    ),
+    (
+        "src/prime_hyperelliptic/model_transfer.rs",
+        "suite/src/prime_hyperelliptic/model_transfer.rs",
+    ),
+    (
+        "src/prime_hyperelliptic/normalized_cover_transfer.rs",
+        "suite/src/prime_hyperelliptic/normalized_cover_transfer.rs",
+    ),
+    (
+        "src/prime_hyperelliptic/mod.rs",
+        "suite/src/prime_hyperelliptic/mod.rs",
+    ),
+    (
+        "src/prime_hyperelliptic/ops.rs",
+        "suite/src/prime_hyperelliptic/ops.rs",
+    ),
+    (
+        "src/prime_hyperelliptic/primality.rs",
+        "suite/src/prime_hyperelliptic/primality.rs",
+    ),
+    (
+        "src/prime_hyperelliptic/rational_cover.rs",
+        "suite/src/prime_hyperelliptic/rational_cover.rs",
+    ),
+    ("src/utils/mod.rs", "suite/src/utils/mod.rs"),
+];
+
+const PRIME_OPS_NOOP_SHIM: &[u8] =
+    br#"//! Compatibility hooks for producer arithmetic that records operation tallies.
+//!
+//! Cryptanalysis intentionally does not mirror the producer's pricing runtime.
+//! These private no-op hooks preserve the arithmetic source bytes without
+//! exposing or implying operation-count evidence.
+
+/// No-op guard matching the producer's validation-scope hook.
+pub(crate) struct ValidationGuard;
+
+/// Enter a no-op validation scope.
+#[inline]
+pub(crate) fn validating() -> ValidationGuard {
+    ValidationGuard
+}
+
+/// Ignore a producer field-addition tally.
+#[inline]
+pub(crate) fn fp_add(_count: u64) {}
+
+/// Ignore a producer field-multiplication tally.
+#[inline]
+pub(crate) fn fp_mul(_count: u64) {}
+
+/// Ignore a producer field-squaring tally.
+#[inline]
+pub(crate) fn fp_sqr(_count: u64) {}
+
+/// Ignore a producer field-inversion tally.
+#[inline]
+pub(crate) fn fp_inv(_count: u64) {}
+
+/// Ignore a producer word-operation tally.
+#[inline]
+pub(crate) fn word_op(_count: u64) {}
+"#;
+
+const CURVE_TRAITS_PRIMALITY_SHIM: &[u8] =
+    br#"//! Minimal compatibility surface for producer arithmetic mirrored elsewhere.
+//!
+//! The producer's full curve-traits registry remains crypto-owned.  The
+//! hyperelliptic one-infinity backend calls only its fixed-base probable-prime
+//! predicate, which is forwarded here to the already mirrored implementation.
+
+pub(crate) mod arith {
+    use num_bigint::{BigInt, BigUint};
+
+    /// Apply the shared fixed-base Miller--Rabin screen.
+    ///
+    /// A pass is a proof only below the Sorenson--Webster `psi_13` bound; it
+    /// is a probable-prime admission above that bound.
+    pub(crate) fn is_prime(n: &BigUint) -> bool {
+        super::super::isogeny_class_search::is_probable_prime(&BigInt::from(n.clone()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::arith::is_prime;
+    use num_bigint::BigUint;
+    use num_traits::One;
+
+    #[test]
+    fn forwarded_screen_accepts_wide_primes_and_rejects_wide_composites() {
+        let wide_prime = (BigUint::one() << 64usize) + BigUint::from(13u32);
+        assert!(is_prime(&wide_prime));
+        assert!(!is_prime(&(wide_prime * BigUint::from(3u32))));
+    }
+}
+"#;
 
 #[derive(Parser, Debug)]
 #[command(name = "hyperelliptic-source-parity")]
@@ -98,79 +261,8 @@ fn binary_module_adapter(data: &[u8]) -> Vec<u8> {
 }
 
 fn prime_module_adapter(data: &[u8]) -> Vec<u8> {
-    let normalized = replace_all(
-        data,
-        "//! - [`curve::HyperellipticCurveP`] — `C : y² = f(x)` over a checked odd\n\
-//!   modulus, with `f` monic and squarefree of exact degree `2g+1`. The\n\
-//!   one-infinity backend is deterministic through 64 bits and retains a\n\
-//!   cached probable-prime screen for wider moduli.\n"
-            .as_bytes(),
-        "//! - [`curve::HyperellipticCurveP`] — `C : y² = f(x)` over a checked odd\n\
-//!   modulus, with `f` monic and squarefree of exact degree `2g+1`. The\n\
-//!   one-infinity backend accepts only proved word-sized primes (`p <= u64`);\n\
-//!   wider moduli return structured `UnsupportedPrimeModulusSize`.\n"
-            .as_bytes(),
-    );
-    let normalized = replace_all(
-        &normalized,
-        "//! - [`extension_field::QuadraticField`],\n\
-//!   [`balanced_k2::SplitHyperellipticCurveK2`], and\n\
-//!   [`cover_transfer_k2::QuadraticCoverK2`] — exact recorded polynomial-basis\n\
-//!   `GF(p^2)` arithmetic, a distinct balanced split-sextic Jacobian backend,\n\
-//!   and degree-two pullback/pushforward maps.  The basis is never changed or\n\
-//!   inferred from the field cardinality, and higher extension degrees remain\n\
-//!   fail-closed.\n"
-            .as_bytes(),
-        b"",
-    );
-    let normalized = replace_all(
-        &normalized,
-        "//! - [`rational_cover::PrimeGenus3QuadraticCoverP`] — checked geometry for\n\
-//!   the odd-prime degree-two rational pullback with a monic degree-seven,\n\
-//!   one-infinity genus-three source.  This constructor does not promote the\n\
-//!   existing bounded point pullback into an arbitrary-class pushforward or\n\
-//!   subgroup certificate.\n"
-            .as_bytes(),
-        "//! - [`rational_cover::PrimeGenus3QuadraticCoverP`] — checked geometry for\n\
-//!   the odd-prime degree-two rational pullback with a monic degree-seven,\n\
-//!   one-infinity genus-three source.  In this mirror the one-infinity\n\
-//!   backend keeps this constructor at `p <= u64`; the producer's wider\n\
-//!   strict `psi_13` admission is not mirrored.  This constructor does not\n\
-//!   promote the existing bounded point pullback into an arbitrary-class\n\
-//!   pushforward or subgroup certificate.\n"
-            .as_bytes(),
-    );
-    let normalized = replace_all(
-        &normalized,
-        "//!   of genus two over checked odd prime fields; [`balanced_k2`] provides the\n\
-//!   corresponding exact-basis implementation only for admitted quadratic\n\
-//!   extensions. Non-split infinity, extension degrees other than two, and\n\
-//!   higher-genus even-degree models remain unsupported.\n"
-            .as_bytes(),
-        "//!   of genus two over checked odd prime fields.  Extension fields,\n\
-//!   non-split infinity, and higher-genus even-degree models remain\n\
-//!   unsupported.\n"
-            .as_bytes(),
-    );
-    let normalized = replace_all(&normalized, b"pub mod balanced_k2;\n", b"");
-    let normalized = replace_all(&normalized, b"pub mod cover_transfer_k2;\n", b"");
-    let normalized = replace_all(&normalized, b"pub mod extension_field;\n", b"");
-    let normalized = replace_all(&normalized, b"pub mod ops;\n", b"");
-    let normalized = replace_all(
-        &normalized,
-        b"pub use balanced_k2::{\n    BalancedDivisorK2, BalancedK2Error, SplitHyperellipticCurveK2,\n    MAX_BALANCED_K2_ENUMERATION_ORDER,\n};\n",
-        b"",
-    );
-    let normalized = replace_all(
-        &normalized,
-        b"pub use cover_transfer_k2::{\n    QuadraticCoverK2, QuadraticCoverK2Error, QuadraticEllipticPointK2,\n    QuadraticPullPushCertificateK2, QuadraticPushPullCertificateK2,\n    QuadraticSubgroupTransferStatusK2,\n};\n",
-        b"",
-    );
-    let normalized = replace_all(
-        &normalized,
-        b"pub use extension_field::{QuadraticElement, QuadraticField, QuadraticFieldError, QuadraticPoly};\n",
-        b"",
-    );
+    let normalized = replace_all(data, b"pub mod catalog_replay;\n", b"");
+    let normalized = replace_all(&normalized, b"pub mod ops;\n", b"mod ops;\n");
     let normalized = replace_all(
         &normalized,
         b"pub(crate) use rational_cover::genus3_quadratic_source_coefficients;\n",
@@ -178,9 +270,55 @@ fn prime_module_adapter(data: &[u8]) -> Vec<u8> {
     );
     replace_all(
         &normalized,
-        b"pub use rational_cover::{\n    PrimeGenus3DegreeSeparabilityWitness, PrimeGenus3GeometryCertificate,\n    PrimeGenus3LocalValuationWitness, PrimeGenus3QuadraticCoverError, PrimeGenus3QuadraticCoverP,\n    PrimeGenus3SourcePointP,\n};\n",
-        b"pub use rational_cover::{\n    PrimeGenus3DegreeSeparabilityWitness, PrimeGenus3GeometryCertificate,\n    PrimeGenus3LocalValuationWitness, PrimeGenus3QuadraticCoverError, PrimeGenus3QuadraticCoverP,\n    PrimeGenus3SourcePointP,\n};\n\n#[cfg(test)]\nmod rational_cover_mirror_tests {\n    use super::*;\n    use num_bigint::BigUint;\n\n    #[test]\n    fn rational_cover_retains_word_size_source_boundary() {\n        let p = BigUint::parse_bytes(b\"5902977611310272157103\", 10).unwrap();\n        assert_eq!(\n            PrimeGenus3QuadraticCoverP::try_new(\n                p,\n                BigUint::from(1u32),\n                BigUint::from(1u32),\n                BigUint::from(1u32),\n            )\n            .unwrap_err(),\n            PrimeGenus3QuadraticCoverError::Source(\n                PrimeHyperellipticError::UnsupportedPrimeModulusSize {\n                    maximum_bits: MAX_CHECKED_PRIME_BITS,\n                }\n            )\n        );\n    }\n}\n",
+        b"pub use catalog_replay::{\n    assess_direct_prime_named_subgroup, bind_direct_prime_named_subgroup,\n    classify_direct_prime_admission, declared_annihilator, parse_catalog_unsigned,\n    parse_hex_coordinate, replay_direct_prime_named_subgroup, representation_ids,\n    CatalogReplayFailure, DirectPrimeAdmission, DirectPrimeFiberKind,\n    DirectPrimeNamedSubgroupAssessment, DirectPrimeNamedSubgroupBinding,\n    DirectPrimeReplayCertificate,\n};\n",
+        b"",
     )
+}
+
+fn prime_ops_adapter(data: &[u8]) -> Vec<u8> {
+    const REQUIRED_HOOKS: &[&[u8]] = &[
+        b"pub fn validating() -> ValidationGuard",
+        b"pub fn fp_add(n: u64)",
+        b"pub fn fp_mul(n: u64)",
+        b"pub fn fp_sqr(n: u64)",
+        b"pub fn fp_inv(n: u64)",
+        b"pub fn word_op(n: u64)",
+    ];
+    if REQUIRED_HOOKS.iter().all(|hook| contains(data, hook)) {
+        PRIME_OPS_NOOP_SHIM.to_vec()
+    } else {
+        Vec::new()
+    }
+}
+
+fn curve_traits_primality_adapter(data: &[u8]) -> Vec<u8> {
+    const REQUIRED_SOURCE: &[&[u8]] = &[
+        b"use crate::cryptanalysis::isogeny_class_search::is_probable_prime;",
+        b"pub fn is_prime(n: &BigUint) -> bool",
+        b"is_probable_prime(&BigInt::from(n.clone()))",
+    ];
+    if REQUIRED_SOURCE
+        .iter()
+        .all(|fragment| contains(data, fragment))
+    {
+        CURVE_TRAITS_PRIMALITY_SHIM.to_vec()
+    } else {
+        Vec::new()
+    }
+}
+
+fn occurrence_count(data: &[u8], needle: &[u8]) -> usize {
+    data.windows(needle.len())
+        .filter(|candidate| *candidate == needle)
+        .count()
+}
+
+fn crate_import_adapter(data: &[u8]) -> Vec<u8> {
+    const SOURCE_CRATE: &[u8] = b"crypto_lib::";
+    if occurrence_count(data, SOURCE_CRATE) != 1 {
+        return Vec::new();
+    }
+    replace_all(data, SOURCE_CRATE, b"cryptanalysis_suite::")
 }
 
 fn is_lower_hex(value: &str, length: usize) -> bool {
@@ -195,6 +333,19 @@ fn is_relative_file_path(path: &Path) -> bool {
         && path
             .components()
             .all(|component| matches!(component, Component::Normal(_) | Component::CurDir))
+}
+
+fn validate_required_file_pairs(manifest: &Manifest, errors: &mut Vec<String>) {
+    for &(source, mirror) in REQUIRED_FILE_PAIRS {
+        let present = manifest.files.iter().any(|record| {
+            record.source_path == Path::new(source) && record.mirror_path == Path::new(mirror)
+        });
+        if !present {
+            errors.push(format!(
+                "missing required source-parity record {source} -> {mirror}"
+            ));
+        }
+    }
 }
 
 fn validate_manifest(manifest: &Manifest, errors: &mut Vec<String>) {
@@ -346,34 +497,116 @@ fn validate_manifest(manifest: &Manifest, errors: &mut Vec<String>) {
                     ));
                 }
             }
-            DOMAIN_BINDING_MODE => {
-                if record.adapter_version.as_deref() != Some(DOMAIN_BINDING_VERSION) {
+            PRIME_OPS_ADAPTER_MODE => {
+                if record.adapter_version.as_deref() != Some(PRIME_OPS_ADAPTER_VERSION) {
                     errors.push(format!(
-                        "{mirror}: unsupported domain-binding adapter version {:?}",
+                        "{mirror}: unsupported prime-operation shim version {:?}",
                         record.adapter_version
                     ));
                 }
-                if record.required_fragments.is_empty() {
+                if !record.required_fragments.is_empty() {
                     errors.push(format!(
-                        "{mirror}: selected-domain binding needs required_fragments"
+                        "{mirror}: prime-operation shim uses source/mirror-specific fragments"
                     ));
                 }
-                if record.required_fragments.iter().any(String::is_empty) {
+                if record.source_required_fragments.is_empty()
+                    || record.mirror_required_fragments.is_empty()
+                {
                     errors.push(format!(
-                        "{mirror}: selected-domain fragments must not be empty"
+                        "{mirror}: prime-operation shim needs source and mirror fragments"
                     ));
                 }
-                if !record.source_required_fragments.is_empty()
+                if record
+                    .source_required_fragments
+                    .iter()
+                    .chain(&record.mirror_required_fragments)
+                    .any(String::is_empty)
+                {
+                    errors.push(format!(
+                        "{mirror}: prime-operation shim fragments must not be empty"
+                    ));
+                }
+            }
+            CURVE_TRAITS_PRIMALITY_MODE => {
+                if record.adapter_version.as_deref() != Some(CURVE_TRAITS_PRIMALITY_VERSION) {
+                    errors.push(format!(
+                        "{mirror}: unsupported curve-traits primality adapter version {:?}",
+                        record.adapter_version
+                    ));
+                }
+                if !record.required_fragments.is_empty() {
+                    errors.push(format!(
+                        "{mirror}: curve-traits primality adapter uses source/mirror-specific fragments"
+                    ));
+                }
+                if record.source_required_fragments.is_empty()
+                    || record.mirror_required_fragments.is_empty()
+                {
+                    errors.push(format!(
+                        "{mirror}: curve-traits primality adapter needs source and mirror fragments"
+                    ));
+                }
+                if record
+                    .source_required_fragments
+                    .iter()
+                    .chain(&record.mirror_required_fragments)
+                    .any(String::is_empty)
+                {
+                    errors.push(format!(
+                        "{mirror}: curve-traits primality fragments must not be empty"
+                    ));
+                }
+            }
+            CURVE_TRAITS_ROUTE_MODE => {
+                if record.adapter_version.as_deref() != Some(CURVE_TRAITS_ROUTE_VERSION) {
+                    errors.push(format!(
+                        "{mirror}: unsupported curve-traits route version {:?}",
+                        record.adapter_version
+                    ));
+                }
+                if !record.required_fragments.is_empty() {
+                    errors.push(format!(
+                        "{mirror}: curve-traits route uses source/mirror-specific fragments"
+                    ));
+                }
+                if record.source_required_fragments.is_empty()
+                    || record.mirror_required_fragments.is_empty()
+                {
+                    errors.push(format!(
+                        "{mirror}: curve-traits route needs source and mirror fragments"
+                    ));
+                }
+                if record
+                    .source_required_fragments
+                    .iter()
+                    .chain(&record.mirror_required_fragments)
+                    .any(String::is_empty)
+                {
+                    errors.push(format!(
+                        "{mirror}: curve-traits route fragments must not be empty"
+                    ));
+                }
+            }
+            CRATE_IMPORT_ADAPTER_MODE => {
+                if record.adapter_version.as_deref() != Some(CRATE_IMPORT_ADAPTER_VERSION) {
+                    errors.push(format!(
+                        "{mirror}: unsupported crate-import adapter version {:?}",
+                        record.adapter_version
+                    ));
+                }
+                if !record.required_fragments.is_empty()
+                    || !record.source_required_fragments.is_empty()
                     || !record.mirror_required_fragments.is_empty()
                 {
                     errors.push(format!(
-                        "{mirror}: selected-domain binding cannot declare source/mirror-specific fragments"
+                        "{mirror}: crate-import adapter cannot declare required_fragments"
                     ));
                 }
             }
             mode => errors.push(format!("{mirror}: unsupported parity mode {mode:?}")),
         }
     }
+    validate_required_file_pairs(manifest, errors);
 }
 
 fn read_recorded_file(path: &Path, errors: &mut Vec<String>) -> Option<Vec<u8>> {
@@ -384,6 +617,67 @@ fn read_recorded_file(path: &Path, errors: &mut Vec<String>) -> Option<Vec<u8>> 
             None
         }
     }
+}
+
+fn verify_digest(label: &str, expected: &str, data: &[u8], errors: &mut Vec<String>) -> bool {
+    let actual = digest(data);
+    if actual == expected {
+        true
+    } else {
+        errors.push(format!("{label}: expected {expected}, got {actual}"));
+        false
+    }
+}
+
+fn verify_source_head_value(expected: &str, actual: &str, errors: &mut Vec<String>) {
+    if actual != expected {
+        errors.push(format!(
+            "crypto checkout HEAD is {actual}; source_implementation_commit is {expected}"
+        ));
+    }
+}
+
+fn verify_source_head(manifest: &Manifest, crypto_root: &Path, errors: &mut Vec<String>) {
+    let output = match Command::new("git")
+        .arg("-C")
+        .arg(crypto_root)
+        .args(["rev-parse", "HEAD"])
+        .output()
+    {
+        Ok(output) => output,
+        Err(error) => {
+            errors.push(format!(
+                "read crypto checkout HEAD from {}: {error}",
+                crypto_root.display()
+            ));
+            return;
+        }
+    };
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        errors.push(format!(
+            "read crypto checkout HEAD from {}: {}",
+            crypto_root.display(),
+            stderr.trim()
+        ));
+        return;
+    }
+    let Ok(actual) = std::str::from_utf8(&output.stdout) else {
+        errors.push(format!(
+            "crypto checkout HEAD from {} is not UTF-8",
+            crypto_root.display()
+        ));
+        return;
+    };
+    let actual = actual.trim();
+    if !is_lower_hex(actual, 40) {
+        errors.push(format!(
+            "crypto checkout HEAD from {} is not a lowercase 40-character commit: {actual:?}",
+            crypto_root.display()
+        ));
+        return;
+    }
+    verify_source_head_value(&manifest.source_implementation_commit, actual, errors);
 }
 
 fn read_source_revision(
@@ -472,14 +766,69 @@ fn verify_pair(
                 ));
             }
         }
-        DOMAIN_BINDING_MODE => {
-            for fragment in &record.required_fragments {
-                let encoded = fragment.as_bytes();
-                if !contains(source_data, encoded) || !contains(mirror_data, encoded) {
+        PRIME_OPS_ADAPTER_MODE => {
+            for fragment in &record.source_required_fragments {
+                if !contains(source_data, fragment.as_bytes()) {
                     errors.push(format!(
-                        "{mirror}: missing shared domain-binding fragment {fragment:?}"
+                        "{mirror}: producer operation runtime is missing hook {fragment:?}"
                     ));
                 }
+            }
+            for fragment in &record.mirror_required_fragments {
+                if !contains(mirror_data, fragment.as_bytes()) {
+                    errors.push(format!(
+                        "{mirror}: no-op compatibility shim is missing hook {fragment:?}"
+                    ));
+                }
+            }
+            if prime_ops_adapter(source_data) != mirror_data {
+                errors.push(format!(
+                    "{mirror}: unexpected prime-operation compatibility shim"
+                ));
+            }
+        }
+        CURVE_TRAITS_PRIMALITY_MODE => {
+            for fragment in &record.source_required_fragments {
+                if !contains(source_data, fragment.as_bytes()) {
+                    errors.push(format!(
+                        "{mirror}: producer curve-traits source is missing {fragment:?}"
+                    ));
+                }
+            }
+            for fragment in &record.mirror_required_fragments {
+                if !contains(mirror_data, fragment.as_bytes()) {
+                    errors.push(format!(
+                        "{mirror}: primality compatibility shim is missing {fragment:?}"
+                    ));
+                }
+            }
+            if curve_traits_primality_adapter(source_data) != mirror_data {
+                errors.push(format!(
+                    "{mirror}: unexpected curve-traits primality compatibility shim"
+                ));
+            }
+        }
+        CURVE_TRAITS_ROUTE_MODE => {
+            for fragment in &record.source_required_fragments {
+                if !contains(source_data, fragment.as_bytes()) {
+                    errors.push(format!(
+                        "{mirror}: producer module route is missing {fragment:?}"
+                    ));
+                }
+            }
+            for fragment in &record.mirror_required_fragments {
+                if !contains(mirror_data, fragment.as_bytes()) {
+                    errors.push(format!(
+                        "{mirror}: mirror module route is missing {fragment:?}"
+                    ));
+                }
+            }
+        }
+        CRATE_IMPORT_ADAPTER_MODE => {
+            if crate_import_adapter(source_data) != mirror_data {
+                errors.push(format!(
+                    "{mirror}: unexpected crate-import adapter difference"
+                ));
             }
         }
         _ => {}
@@ -500,13 +849,13 @@ fn verify_files(
         let Some(mirror_data) = read_recorded_file(&mirror_path, errors) else {
             continue;
         };
-        let mirror_digest = digest(&mirror_data);
-        if mirror_digest != record.mirror_sha256 {
-            errors.push(format!(
-                "{}: expected {}, got {mirror_digest}",
-                record.mirror_path.display(),
-                record.mirror_sha256
-            ));
+        if !verify_digest(
+            &record.mirror_path.display().to_string(),
+            &record.mirror_sha256,
+            &mirror_data,
+            errors,
+        ) {
+            continue;
         }
 
         let Some(crypto_root) = crypto_root else {
@@ -518,13 +867,12 @@ fn verify_files(
         let Some(source_data) = read_source_revision(crypto_root, record, errors) else {
             continue;
         };
-        let source_digest = digest(&source_data);
-        if source_digest != record.source_sha256 {
-            errors.push(format!(
-                "{}: expected {}, got {source_digest}",
-                record.source_path.display(),
-                record.source_sha256
-            ));
+        if !verify_digest(
+            &record.source_path.display().to_string(),
+            &record.source_sha256,
+            &source_data,
+            errors,
+        ) {
             continue;
         }
         verify_pair(record, &source_data, &mirror_data, errors);
@@ -546,6 +894,9 @@ fn run(cli: &Cli) -> Result<String, Vec<String>> {
 
     let mut errors = Vec::new();
     validate_manifest(&manifest, &mut errors);
+    if let Some(crypto_root) = cli.crypto_root.as_deref() {
+        verify_source_head(&manifest, crypto_root, &mut errors);
+    }
     verify_files(
         &manifest,
         repository,
@@ -638,42 +989,151 @@ mod tests {
     }
 
     #[test]
-    fn prime_module_adapter_omits_only_unmirrored_modules() {
-        let source = b"pub mod balanced;\npub mod balanced_k2;\npub mod cover_transfer;\npub mod cover_transfer_k2;\npub mod extension_field;\npub mod model_transfer;\npub mod normalized_cover_transfer;\npub mod ops;\npub mod rational_cover;\n";
+    fn prime_module_adapter_omits_only_crypto_owned_modules() {
+        let source = b"pub mod balanced;\npub mod balanced_k2;\npub mod catalog_replay;\npub mod cover_transfer;\npub mod cover_transfer_k2;\npub mod extension_field;\npub mod model_transfer;\npub mod normalized_cover_transfer;\npub mod ops;\npub mod rational_cover;\n";
         assert_eq!(
             prime_module_adapter(source),
-            b"pub mod balanced;\npub mod cover_transfer;\npub mod model_transfer;\npub mod normalized_cover_transfer;\npub mod rational_cover;\n"
+            b"pub mod balanced;\npub mod balanced_k2;\npub mod cover_transfer;\npub mod cover_transfer_k2;\npub mod extension_field;\npub mod model_transfer;\npub mod normalized_cover_transfer;\nmod ops;\npub mod rational_cover;\n"
         );
     }
 
     #[test]
-    fn prime_module_adapter_records_word_size_rational_cover_boundary() {
-        let source = "//! - [`curve::HyperellipticCurveP`] — `C : y² = f(x)` over a checked odd\n\
-//!   modulus, with `f` monic and squarefree of exact degree `2g+1`. The\n\
-//!   one-infinity backend is deterministic through 64 bits and retains a\n\
-//!   cached probable-prime screen for wider moduli.\n\
-//! - [`rational_cover::PrimeGenus3QuadraticCoverP`] — checked geometry for\n\
-//!   the odd-prime degree-two rational pullback with a monic degree-seven,\n\
-//!   one-infinity genus-three source.  This constructor does not promote the\n\
-//!   existing bounded point pullback into an arbitrary-class pushforward or\n\
-//!   subgroup certificate.\n\
-pub(crate) use rational_cover::genus3_quadratic_source_coefficients;\n\
-pub use rational_cover::{\n\
-    PrimeGenus3DegreeSeparabilityWitness, PrimeGenus3GeometryCertificate,\n\
-    PrimeGenus3LocalValuationWitness, PrimeGenus3QuadraticCoverError, PrimeGenus3QuadraticCoverP,\n\
-    PrimeGenus3SourcePointP,\n\
-};\n";
-        let adapted = prime_module_adapter(source.as_bytes());
-        let adapted = std::str::from_utf8(&adapted).unwrap();
-        assert!(adapted.contains("one-infinity backend accepts only proved word-sized primes"));
-        assert!(adapted.contains("wider moduli return structured `UnsupportedPrimeModulusSize`"));
-        assert!(adapted.contains("backend keeps this constructor at `p <= u64`"));
-        assert!(
-            adapted.contains("producer's wider\n//!   strict `psi_13` admission is not mirrored")
+    fn prime_module_adapter_removes_only_the_catalog_export_block() {
+        let source = b"before\npub use catalog_replay::{\n    assess_direct_prime_named_subgroup, bind_direct_prime_named_subgroup,\n    classify_direct_prime_admission, declared_annihilator, parse_catalog_unsigned,\n    parse_hex_coordinate, replay_direct_prime_named_subgroup, representation_ids,\n    CatalogReplayFailure, DirectPrimeAdmission, DirectPrimeFiberKind,\n    DirectPrimeNamedSubgroupAssessment, DirectPrimeNamedSubgroupBinding,\n    DirectPrimeReplayCertificate,\n};\npub use extension_field::{QuadraticElement, QuadraticField};\npub(crate) use rational_cover::genus3_quadratic_source_coefficients;\nafter\n";
+        assert_eq!(
+            prime_module_adapter(source),
+            b"before\npub use extension_field::{QuadraticElement, QuadraticField};\nafter\n"
         );
-        assert!(adapted.contains("fn rational_cover_retains_word_size_source_boundary()"));
-        assert!(adapted.contains("PrimeHyperellipticError::UnsupportedPrimeModulusSize"));
-        assert!(!adapted.contains("genus3_quadratic_source_coefficients"));
+    }
+
+    #[test]
+    fn prime_operation_adapter_emits_only_the_reviewed_private_noop_shim() {
+        let source = b"pub fn validating() -> ValidationGuard { todo!() }\npub fn fp_add(n: u64) {}\npub fn fp_mul(n: u64) {}\npub fn fp_sqr(n: u64) {}\npub fn fp_inv(n: u64) {}\npub fn word_op(n: u64) {}\n";
+        let adapted = prime_ops_adapter(source);
+        assert_eq!(adapted, PRIME_OPS_NOOP_SHIM);
+        let adapted = std::str::from_utf8(&adapted).unwrap();
+        assert!(!adapted.contains("\npub fn "));
+        assert!(!adapted.contains("\npub struct "));
+        assert_eq!(adapted.matches("pub(crate) fn ").count(), 6);
+        assert_eq!(adapted.matches("pub(crate) struct ").count(), 1);
+    }
+
+    #[test]
+    fn prime_operation_adapter_fails_closed_when_a_called_hook_is_missing() {
+        let source = b"pub fn validating() -> ValidationGuard { todo!() }\npub fn fp_add(n: u64) {}\npub fn fp_mul(n: u64) {}\npub fn fp_sqr(n: u64) {}\npub fn fp_inv(n: u64) {}\n";
+        assert!(prime_ops_adapter(source).is_empty());
+    }
+
+    #[test]
+    fn curve_traits_adapter_emits_only_the_reviewed_private_forwarder() {
+        let source = b"use crate::cryptanalysis::isogeny_class_search::is_probable_prime;\npub fn is_prime(n: &BigUint) -> bool {\n    is_probable_prime(&BigInt::from(n.clone()))\n}\n";
+        let adapted = curve_traits_primality_adapter(source);
+        assert_eq!(adapted, CURVE_TRAITS_PRIMALITY_SHIM);
+        let adapted = std::str::from_utf8(&adapted).unwrap();
+        assert!(!adapted.contains("\npub fn "));
+        assert!(!adapted.contains("\npub mod "));
+        assert!(adapted.contains("pub(crate) fn is_prime"));
+        assert!(adapted.contains("pub(crate) mod arith"));
+    }
+
+    #[test]
+    fn curve_traits_adapter_fails_closed_when_the_forwarder_changes() {
+        let source = b"pub fn is_prime(n: &BigUint) -> bool { true }\n";
+        assert!(curve_traits_primality_adapter(source).is_empty());
+    }
+
+    #[test]
+    fn crate_import_adapter_requires_one_exact_replacement() {
+        assert_eq!(
+            crate_import_adapter(b"use crypto_lib::binary_ecc;\n"),
+            b"use cryptanalysis_suite::binary_ecc;\n"
+        );
+        assert!(crate_import_adapter(b"use already_adapted::binary_ecc;\n").is_empty());
+        assert!(crate_import_adapter(b"crypto_lib::a(); crypto_lib::b();\n").is_empty());
+    }
+
+    #[test]
+    fn digest_mutations_fail_before_an_adapter_can_run() {
+        let source = b"use crypto_lib::binary_ecc;\n";
+        let mirror = b"use cryptanalysis_suite::binary_ecc;\n";
+        let mut adapter_calls = 0;
+        let mut errors = Vec::new();
+        let mutated_source = b"use crypto_lib::binary_ecc; // mutation\n";
+        if verify_digest("source.rs", &digest(source), mutated_source, &mut errors) {
+            adapter_calls += 1;
+            verify_pair(
+                &record(CRATE_IMPORT_ADAPTER_MODE),
+                mutated_source,
+                mirror,
+                &mut errors,
+            );
+        }
+        assert_eq!(adapter_calls, 0);
+        assert_eq!(errors.len(), 1);
+        assert!(errors[0].starts_with("source.rs: expected "));
+
+        errors.clear();
+        let mutated_mirror = b"use cryptanalysis_suite::binary_ecc; // mutation\n";
+        if verify_digest("mirror.rs", &digest(mirror), mutated_mirror, &mut errors) {
+            adapter_calls += 1;
+            verify_pair(
+                &record(CRATE_IMPORT_ADAPTER_MODE),
+                source,
+                mutated_mirror,
+                &mut errors,
+            );
+        }
+        assert_eq!(adapter_calls, 0);
+        assert_eq!(errors.len(), 1);
+        assert!(errors[0].starts_with("mirror.rs: expected "));
+    }
+
+    #[test]
+    fn crypto_checkout_head_must_match_the_manifest_implementation_commit() {
+        let expected = "1".repeat(40);
+        let mut errors = Vec::new();
+        verify_source_head_value(&expected, &expected, &mut errors);
+        assert!(errors.is_empty());
+
+        let mutated = "2".repeat(40);
+        verify_source_head_value(&expected, &mutated, &mut errors);
+        assert_eq!(
+            errors,
+            [format!(
+                "crypto checkout HEAD is {mutated}; source_implementation_commit is {expected}"
+            )]
+        );
+    }
+
+    #[test]
+    fn schema_v4_rejects_deleting_a_required_record() {
+        let mut files = REQUIRED_FILE_PAIRS
+            .iter()
+            .map(|(source, mirror)| {
+                let mut item = record("exact");
+                item.source_path = (*source).into();
+                item.mirror_path = (*mirror).into();
+                item
+            })
+            .collect::<Vec<_>>();
+        files.retain(|record| {
+            record.source_path != Path::new("src/prime_hyperelliptic/balanced_k2.rs")
+        });
+        let manifest = Manifest {
+            schema_version: SCHEMA_VERSION.into(),
+            source_repository: "https://example.invalid/source".into(),
+            source_branch: "test".into(),
+            source_implementation_commit: "0".repeat(40),
+            source_baseline_commit: "0".repeat(40),
+            captured_at: "test".into(),
+            files,
+        };
+        let mut errors = Vec::new();
+        validate_required_file_pairs(&manifest, &mut errors);
+        assert_eq!(
+            errors,
+            ["missing required source-parity record src/prime_hyperelliptic/balanced_k2.rs -> suite/src/prime_hyperelliptic/balanced_k2.rs"]
+        );
     }
 
     #[test]
@@ -714,18 +1174,6 @@ pub use rational_cover::{\n\
         let mut errors = Vec::new();
         verify_pair(&record("exact"), b"same", b"different", &mut errors);
         assert_eq!(errors, ["mirror.rs: bytes differ from crypto source"]);
-    }
-
-    #[test]
-    fn selected_binding_requires_every_fragment_on_both_sides() {
-        let mut selected = record(DOMAIN_BINDING_MODE);
-        selected.required_fragments = vec!["guard".into(), "test".into()];
-        let mut errors = Vec::new();
-        verify_pair(&selected, b"guard and test", b"guard only", &mut errors);
-        assert_eq!(
-            errors,
-            ["mirror.rs: missing shared domain-binding fragment \"test\""]
-        );
     }
 
     #[test]

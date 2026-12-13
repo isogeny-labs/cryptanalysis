@@ -33,7 +33,9 @@
 //! everywhere-defined Montgomery isomorphism; Edwards exceptional charts
 //! remain unsupported.
 
-use super::balanced::{BalancedDivisorP, BalancedHyperellipticError, SplitHyperellipticCurveP};
+use super::balanced::{
+    BalancedDivisorP, BalancedHyperellipticError, FieldAdmission, SplitHyperellipticCurveP,
+};
 use super::fp_poly::{fp_inv, FpPoly};
 use super::primality::{prime_proof_status, PrimeProofStatus, PSI13_EXCLUSIVE_BOUND_DECIMAL};
 use num_bigint::BigUint;
@@ -175,6 +177,7 @@ pub struct PrimeQuadraticCoverP {
     target_b: BigUint,
     shift: BigUint,
     source: SplitHyperellipticCurveP,
+    admission: FieldAdmission,
 }
 
 impl PrimeQuadraticCoverP {
@@ -186,6 +189,24 @@ impl PrimeQuadraticCoverP {
         target_b: BigUint,
         shift: BigUint,
     ) -> Result<Self, PrimeQuadraticCoverError> {
+        Self::try_new_with_admission(p, target_a, target_b, shift, FieldAdmission::Strict)
+    }
+
+    /// Construct and independently recheck the target, branch value, source
+    /// sextic, and supported prime-field boundary under an explicit field
+    /// admission. [`FieldAdmission::Strict`] reproduces [`PrimeQuadraticCoverP::try_new`]
+    /// exactly. [`FieldAdmission::ProbableStrongMR`] admits a modulus that
+    /// passed the primality module's deterministic strong-MR screen with no
+    /// compositeness witness but lies outside the proof range; every
+    /// group-theoretic conclusion on the cover is then conditional on the
+    /// modulus being prime, an input assumption recorded by the caller.
+    pub fn try_new_with_admission(
+        p: BigUint,
+        target_a: BigUint,
+        target_b: BigUint,
+        shift: BigUint,
+        admission: FieldAdmission,
+    ) -> Result<Self, PrimeQuadraticCoverError> {
         if p <= BigUint::from(3u32) {
             return Err(PrimeQuadraticCoverError::UnsupportedCharacteristic);
         }
@@ -193,9 +214,11 @@ impl PrimeQuadraticCoverP {
             PrimeProofStatus::ProvedU64 | PrimeProofStatus::ProvedPsi13 => {}
             PrimeProofStatus::Composite => return Err(PrimeQuadraticCoverError::ModulusNotPrime),
             PrimeProofStatus::UnsupportedWithoutPrimalityCertificate => {
-                return Err(PrimeQuadraticCoverError::UnsupportedPrimalityProofRange {
-                    exclusive_upper_bound_decimal: PSI13_EXCLUSIVE_BOUND_DECIMAL,
-                })
+                if admission != FieldAdmission::ProbableStrongMR {
+                    return Err(PrimeQuadraticCoverError::UnsupportedPrimalityProofRange {
+                        exclusive_upper_bound_decimal: PSI13_EXCLUSIVE_BOUND_DECIMAL,
+                    });
+                }
             }
         }
         for (coefficient, value) in [("a", &target_a), ("b", &target_b), ("c", &shift)] {
@@ -226,7 +249,8 @@ impl PrimeQuadraticCoverP {
             .mul(&coordinate_map)
             .add(&coordinate_map.scalar_mul(&target_a))
             .add(&FpPoly::constant(target_b.clone(), p.clone()));
-        let source = SplitHyperellipticCurveP::try_new(p.clone(), source_f)?;
+        let source =
+            SplitHyperellipticCurveP::try_new_with_admission(p.clone(), source_f, admission)?;
 
         Ok(Self {
             p,
@@ -234,6 +258,7 @@ impl PrimeQuadraticCoverP {
             target_b,
             shift,
             source,
+            admission,
         })
     }
 
@@ -259,11 +284,12 @@ impl PrimeQuadraticCoverP {
 
     /// Recheck every public construction invariant.
     pub fn validate(&self) -> Result<(), PrimeQuadraticCoverError> {
-        let rebuilt = Self::try_new(
+        let rebuilt = Self::try_new_with_admission(
             self.p.clone(),
             self.target_a.clone(),
             self.target_b.clone(),
             self.shift.clone(),
+            self.admission,
         )?;
         if rebuilt != *self {
             return Err(PrimeQuadraticCoverError::CompositionIdentityMismatch {
@@ -271,6 +297,11 @@ impl PrimeQuadraticCoverP {
             });
         }
         Ok(())
+    }
+
+    /// The field admission this cover was constructed under.
+    pub fn admission(&self) -> FieldAdmission {
+        self.admission
     }
 
     /// Recheck canonical coordinates and membership on the target curve.
@@ -1166,5 +1197,62 @@ mod tests {
                     .identity_holds
             );
         }
+    }
+
+    #[test]
+    fn conditional_admission_accepts_out_of_range_prime_and_strict_rejects() {
+        // p = 2^127 - 1 is prime but far outside the strict psi_13 proof
+        // range: the deterministic screen finds no compositeness witness, so
+        // the status is UnsupportedWithoutPrimalityCertificate.
+        let p = (BigUint::from(1u32) << 127u32) - BigUint::from(1u32);
+        assert_eq!(
+            prime_proof_status(&p),
+            PrimeProofStatus::UnsupportedWithoutPrimalityCertificate
+        );
+        let a = b(1);
+        let bb = b(1);
+
+        // The strict constructor fail-closes on the same input...
+        assert!(matches!(
+            PrimeQuadraticCoverP::try_new(p.clone(), a.clone(), bb.clone(), b(0)),
+            Err(PrimeQuadraticCoverError::UnsupportedPrimalityProofRange { .. })
+        ));
+
+        // ...and the conditional admission constructs, revalidates, and
+        // carries the functorial witnesses on the target y^2 = x^3 + x + 1.
+        let cover = PrimeQuadraticCoverP::try_new_with_admission(
+            p.clone(),
+            a.clone(),
+            bb.clone(),
+            b(0),
+            FieldAdmission::ProbableStrongMR,
+        )
+        .expect("conditional admission");
+        cover.validate().expect("revalidation");
+        assert_eq!(cover.admission(), FieldAdmission::ProbableStrongMR);
+
+        let g = PrimeEllipticPointP::Affine { x: b(0), y: b(1) };
+        cover
+            .validate_target_point(&g)
+            .expect("point on the target");
+        // (0,1) is not 2-torsion (y != 0), and ker(pi^*) is contained in the
+        // 2-torsion because pi_* pi^* = [2], so the pullback is non-trivial
+        // unconditionally.
+        let pullback = cover
+            .pullback_point_class(&g)
+            .expect("pullback of a non-2-torsion point");
+        assert!(!pullback.is_identity());
+        assert!(
+            cover
+                .pull_push_composition_certificate(&g)
+                .expect("pull-push identity")
+                .identity_holds
+        );
+        assert!(
+            cover
+                .push_pull_composition_certificate(&pullback)
+                .expect("push-pull identity")
+                .identity_holds
+        );
     }
 }
