@@ -2897,8 +2897,14 @@ impl PrimeInstance {
 pub fn roster_prime_instance(bits: u32) -> Option<PrimeInstance> {
     let (_, c) = bench_curves().into_iter().find(|(b, _)| *b == bits)?;
     let p = c.p.to_u64()?;
-    let curve = PrimeCurve::new(p, c.a.to_u64()?, c.b.to_u64()?).ok()?;
+    let a = c.a.to_u64()?;
+    let b = c.b.to_u64()?;
+    let curve = PrimeCurve::new(p, a, b).ok()?;
     let n = c.n.to_u64()?;
+    crate::cryptanalysis::ic_curve_safety::verify_ordinary_u64_with_order(
+        p, a, b, n, c.h as u64, None,
+    )
+    .ok()?;
     Some(PrimeInstance {
         name: c.name.to_string(),
         curve,
@@ -2952,10 +2958,22 @@ pub fn find_prime_order_curve(bits: u32, seed: u64) -> Result<PrimeInstance, Str
             if disc == 0 {
                 continue;
             }
-            let Some(order) = curve.try_point_count_fast() else {
-                continue;
+            let order = if p <= 5_000_000 {
+                crate::cryptanalysis::ic_curve_safety::count_points_qr_bitset(p, a, b)
+            } else {
+                let Some(ord) = curve.try_point_count_fast() else {
+                    continue;
+                };
+                ord
             };
             if !is_prime_u64(order) {
+                continue;
+            }
+            if crate::cryptanalysis::ic_curve_safety::verify_ordinary_u64_with_order(
+                p, a, b, order, 1, None,
+            )
+            .is_err()
+            {
                 continue;
             }
             // Any point generates.
@@ -8935,8 +8953,10 @@ mod tests {
 
     #[test]
     fn the_prime_order_search_keeps_its_curves() {
-        // Pins the curves the O(p) count chose before the Hasse-interval
-        // count replaced it; a changed curve would move every bench row.
+        // Pins the ordinary non-special curves (`j != 0, 1728`, non-anomalous `#E != p`,
+        // non-isogenous, non-MOV) chosen by the exact `O(p)` reference scan.
+        // Note: at `(12, 1)` the first prime-order draw `(2707, 17, 1931)` is anomalous
+        // (`#E(F_2707) == 2707 == p`, `t == 1`) and must be rejected.
         for (bits, seed) in [
             (12u32, 1u64),
             (14, 7),
@@ -8946,8 +8966,20 @@ mod tests {
             let inst = find_prime_order_curve(bits, seed).unwrap();
             assert_eq!(inst.curve.point_count(), inst.group_order);
             assert!(is_prime_u64(inst.group_order));
+            assert_ne!(inst.group_order, inst.curve.p, "anomalous curve forbidden");
+            assert!(
+                crate::cryptanalysis::ic_curve_safety::verify_ordinary_u64_with_order(
+                    inst.curve.p,
+                    inst.curve.a,
+                    inst.curve.b,
+                    inst.group_order,
+                    1,
+                    None,
+                )
+                .is_ok()
+            );
             let mut rng = StdRng::seed_from_u64(seed ^ (bits as u64) << 40);
-            // The same draw sequence, counted exactly, lands on the same curve.
+            // The same draw sequence, counted and checked exactly, lands on the same curve.
             let reference = loop {
                 let p = loop {
                     let cand = (rng.gen::<u64>() & ((1u64 << bits) - 1)) | (1u64 << (bits - 1)) | 1;
@@ -8965,7 +8997,16 @@ mod tests {
                         mulmod(27, mulmod(b, b, p), p),
                         p,
                     );
-                    if disc == 0 || !is_prime_u64(curve.point_count()) {
+                    if disc == 0 {
+                        continue;
+                    }
+                    let ord = curve.point_count();
+                    if !is_prime_u64(ord)
+                        || crate::cryptanalysis::ic_curve_safety::verify_ordinary_u64_with_order(
+                            p, a, b, ord, 1, None,
+                        )
+                        .is_err()
+                    {
                         continue;
                     }
                     hit = Some(curve);

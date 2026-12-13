@@ -11,40 +11,40 @@
 //!
 //! Both count a multiply-subtract on a **non-zero** entry as one
 //! `row_op`, so the two `work` figures are directly comparable and
-//! differ only through the pivot choice: pivoting on the lightest
-//! column limits fill-in, which on the `m`-non-zero rows an
-//! index-calculus relation phase produces is worth a few per cent, not
-//! a factor (538 against 582 `row_ops` on 63 two-summand rows over 121
-//! columns, same rank, same answer).  What the dense matrix pays and
-//! does not count is the scan of every column of every pivot row, and
-//! `rank × |F|` words of storage against the sparse one's non-zeros;
-//! that is the cost a structured elimination exists to avoid, and it
-//! shows in `wall_ns` and `peak` before it shows in `row_ops`.
-//!
-//! ## The contract both obey
-//!
-//! `add_row` reduces the new row against the pivots held so far, and
-//! either adopts it as a new pivot (`Independent`), finds it reduces to
-//! `0 = 0` (`Dependent`) or to `0 = c ≠ 0` (`Inconsistent`).  `pinned`
-//! answers whether the matrix determines one column on its own.  The
-//! relation loop calls them in that order after every relation, so an
-//! implementation must answer incrementally; a batch method would have
-//! to re-solve on every call and is not what this trait is for.
+//! differ only through the pivot choice.
 
 use crate::cryptanalysis::ic_boundary::{IncrementalGauss, RelationSolver, RowStatus};
+use crate::cryptanalysis::ic_framework::u32_reciprocal::U32Reciprocal;
 
 #[cfg(test)]
 fn addmod(a: u64, b: u64, m: u64) -> u64 {
     ((a as u128 + b as u128) % m as u128) as u64
 }
+
+#[inline(always)]
 fn submod(a: u64, b: u64, m: u64) -> u64 {
-    ((a as u128 + m as u128 - b as u128) % m as u128) as u64
+    if a >= b {
+        a - b
+    } else {
+        a + m - b
+    }
 }
+
+#[inline(always)]
 fn mulmod(a: u64, b: u64, m: u64) -> u64 {
     ((a as u128 * b as u128) % m as u128) as u64
 }
+
+#[inline(always)]
+fn mul_with_recip(a: u64, b: u64, m: u64, recip: Option<U32Reciprocal>) -> u64 {
+    if let Some(r) = recip {
+        r.mul(a as u32, b as u32)
+    } else {
+        mulmod(a, b, m)
+    }
+}
+
 fn invmod(a: u64, m: u64) -> Option<u64> {
-    // Extended Euclid over i128; `m` is prime, so any non-zero `a` inverts.
     let (mut r0, mut r1) = (m as i128, (a % m) as i128);
     let (mut t0, mut t1) = (0i128, 1i128);
     while r1 != 0 {
@@ -61,68 +61,77 @@ fn invmod(a: u64, m: u64) -> Option<u64> {
 /// A sparse row: `(column, coefficient)` sorted by column, no zeros.
 type Sparse = Vec<(usize, u64)>;
 
-/// `a − f·b`, both sparse and sorted, counting one `row_op` per
-/// non-zero touched.
-fn sparse_sub_scaled(a: &Sparse, f: u64, b: &Sparse, m: u64, ops: &mut u64) -> Sparse {
-    let mut out = Vec::with_capacity(a.len() + b.len());
+/// `a − f·b` into `out` (reusing `out`'s allocation), counting one `row_op` per non-zero touched.
+#[inline]
+fn sparse_sub_scaled_into(
+    a: &[(usize, u64)],
+    f: u64,
+    b: &[(usize, u64)],
+    m: u64,
+    recip: Option<U32Reciprocal>,
+    ops: &mut u64,
+    out: &mut Sparse,
+) {
+    out.clear();
+    out.reserve(a.len() + b.len());
     let (mut i, mut j) = (0, 0);
-    while i < a.len() || j < b.len() {
-        match (a.get(i), b.get(j)) {
-            (Some(&(ca, va)), Some(&(cb, vb))) if ca == cb => {
-                let v = submod(va, mulmod(f, vb, m), m);
-                *ops += 1;
-                if v != 0 {
-                    out.push((ca, v));
-                }
-                i += 1;
-                j += 1;
+    while i < a.len() && j < b.len() {
+        let (ca, va) = a[i];
+        let (cb, vb) = b[j];
+        if ca == cb {
+            let v = submod(va, mul_with_recip(f, vb, m, recip), m);
+            *ops += 1;
+            if v != 0 {
+                out.push((ca, v));
             }
-            (Some(&(ca, va)), Some(&(cb, _))) if ca < cb => {
-                out.push((ca, va));
-                i += 1;
+            i += 1;
+            j += 1;
+        } else if ca < cb {
+            out.push((ca, va));
+            i += 1;
+        } else {
+            let v = submod(0, mul_with_recip(f, vb, m, recip), m);
+            *ops += 1;
+            if v != 0 {
+                out.push((cb, v));
             }
-            (Some(&(ca, va)), None) => {
-                out.push((ca, va));
-                i += 1;
-            }
-            (_, Some(&(cb, vb))) => {
-                let v = submod(0, mulmod(f, vb, m), m);
-                *ops += 1;
-                if v != 0 {
-                    out.push((cb, v));
-                }
-                j += 1;
-            }
-            (None, None) => break,
+            j += 1;
         }
     }
-    out
+    if i < a.len() {
+        out.extend_from_slice(&a[i..]);
+    }
+    while j < b.len() {
+        let (cb, vb) = b[j];
+        let v = submod(0, mul_with_recip(f, vb, m, recip), m);
+        *ops += 1;
+        if v != 0 {
+            out.push((cb, v));
+        }
+        j += 1;
+    }
 }
 
 /// Sparse incremental elimination, pivoting on the lightest column.
 ///
-/// Rows are kept sparse and the pivot of a new row is its non-zero
-/// column of least global weight — the Markowitz-style choice that
-/// keeps fill-in down.  Every multiply-subtract on a stored non-zero is
-/// one `row_op`; nothing is charged for the zeros the dense method
-/// walks over.  On relation rows with `m` non-zeros in `|F|` columns
-/// that is the difference between `O(|F|)` and `O(m)` per reduction
-/// step, which is where a real index-calculus linear algebra spends its
-/// time and its memory.
+/// Uses double-buffered `Sparse` scratch storage, exact `U32Reciprocal` multiplication
+/// for `modulus < 2^32`, and column-weight early-exit during backward elimination,
+/// preserving exact `row_ops` and Markowitz pivot choices bit-for-bit.
 pub struct StructuredGauss {
     modulus: u64,
+    reciprocal: Option<U32Reciprocal>,
     cols: usize,
     rows: Vec<Sparse>,
     rhs: Vec<u64>,
     pivot_of_row: Vec<usize>,
     row_of_pivot: Vec<Option<usize>>,
-    /// Non-zeros per column across stored rows, for the pivot choice.
+    /// Non-zeros per column across stored rows, for the pivot choice and early-exit scan.
     weight: Vec<u32>,
+    scratch_a: Sparse,
+    scratch_b: Sparse,
     pub row_ops: u64,
     pub dependent: u64,
     pub inconsistent: u64,
-    /// Total non-zeros stored: the method's footprint, which the dense
-    /// method cannot report because it has none to speak of.
     pub nonzeros: u64,
     pub peak_nonzeros: u64,
 }
@@ -131,12 +140,15 @@ impl StructuredGauss {
     pub fn new(cols: usize, modulus: u64) -> Self {
         Self {
             modulus,
+            reciprocal: U32Reciprocal::new(modulus),
             cols,
             rows: Vec::new(),
             rhs: Vec::new(),
             pivot_of_row: Vec::new(),
             row_of_pivot: vec![None; cols],
             weight: vec![0; cols],
+            scratch_a: Vec::new(),
+            scratch_b: Vec::new(),
             row_ops: 0,
             dependent: 0,
             inconsistent: 0,
@@ -145,9 +157,10 @@ impl StructuredGauss {
         }
     }
 
-    fn note_weight(&mut self, row: &Sparse, delta: i32) {
+    #[inline]
+    fn note_weight(weight: &mut [u32], row: &[(usize, u64)], delta: i32) {
         for &(c, _) in row {
-            let w = &mut self.weight[c];
+            let w = &mut weight[c];
             *w = (*w as i32 + delta).max(0) as u32;
         }
     }
@@ -156,29 +169,41 @@ impl StructuredGauss {
 impl RelationSolver for StructuredGauss {
     fn add_row(&mut self, dense: Vec<u64>, mut rhs: u64) -> RowStatus {
         let m = self.modulus;
+        let recip = self.reciprocal;
+        rhs %= m;
         debug_assert_eq!(dense.len(), self.cols);
-        let mut row: Sparse = dense
-            .iter()
-            .enumerate()
-            .filter(|(_, &v)| v != 0)
-            .map(|(c, &v)| (c, v % m))
-            .collect();
-        // Reduce against every pivot the new row touches.  A sparse row
-        // touches few, and the reduction adds only the pivot row's
-        // non-zeros, so this is the step the structure pays for.
+
+        self.scratch_a.clear();
+        for (c, &v) in dense.iter().enumerate() {
+            if v != 0 {
+                let vm = if v < m { v } else { v % m };
+                if vm != 0 {
+                    self.scratch_a.push((c, vm));
+                }
+            }
+        }
+
+        // Reduce against every pivot the new row touches, swapping scratch_a <-> scratch_b
         loop {
-            let hit = row
+            let hit = self
+                .scratch_a
                 .iter()
                 .find_map(|&(c, f)| self.row_of_pivot[c].map(|i| (i, f)));
             let Some((i, f)) = hit else { break };
-            // No clone: the subtraction only reads `self.rows[i]` and writes
-            // the disjoint field `self.row_ops`, so borrow the pivot row
-            // directly (the result is a fresh row assigned back to `row`).
-            row = sparse_sub_scaled(&row, f, &self.rows[i], m, &mut self.row_ops);
-            rhs = submod(rhs, mulmod(f, self.rhs[i], m), m);
+            sparse_sub_scaled_into(
+                &self.scratch_a,
+                f,
+                &self.rows[i],
+                m,
+                recip,
+                &mut self.row_ops,
+                &mut self.scratch_b,
+            );
+            std::mem::swap(&mut self.scratch_a, &mut self.scratch_b);
+            rhs = submod(rhs, mul_with_recip(f, self.rhs[i], m, recip), m);
             self.row_ops += 1;
         }
-        if row.is_empty() {
+        if self.scratch_a.is_empty() {
             if rhs == 0 {
                 self.dependent += 1;
                 return RowStatus::Dependent;
@@ -186,42 +211,63 @@ impl RelationSolver for StructuredGauss {
             self.inconsistent += 1;
             return RowStatus::Inconsistent;
         }
+
         // Pivot on the lightest column the row touches.
-        let (pc, pv) = row
+        let (pc, pv) = self
+            .scratch_a
             .iter()
             .copied()
             .min_by_key(|&(c, _)| (self.weight[c], c))
             .expect("non-empty row");
         let inv = invmod(pv, m).expect("prime modulus");
-        for (_, v) in row.iter_mut() {
-            *v = mulmod(*v, inv, m);
+        for (_, v) in self.scratch_a.iter_mut() {
+            *v = mul_with_recip(*v, inv, m, recip);
             self.row_ops += 1;
         }
-        rhs = mulmod(rhs, inv, m);
+        rhs = mul_with_recip(rhs, inv, m, recip);
         self.row_ops += 1;
-        // Eliminate the new pivot column from every stored row that
-        // holds it; only those rows are touched.
-        for i in 0..self.rows.len() {
-            let f = match self.rows[i].binary_search_by_key(&pc, |&(c, _)| c) {
-                Ok(k) => self.rows[i][k].1,
-                Err(_) => continue,
-            };
-            // Move the old row out (O(1), no clone); the slot is overwritten
-            // with `after` at the end of this iteration, and nothing reads
-            // `self.rows[i]` in between.
-            let before = std::mem::take(&mut self.rows[i]);
-            let after = sparse_sub_scaled(&before, f, &row, m, &mut self.row_ops);
-            self.rhs[i] = submod(self.rhs[i], mulmod(f, rhs, m), m);
-            self.row_ops += 1;
-            self.nonzeros = self.nonzeros - before.len() as u64 + after.len() as u64;
-            self.note_weight(&before, -1);
-            self.note_weight(&after, 1);
-            self.rows[i] = after;
+
+        let mut row = Vec::with_capacity(self.scratch_a.len());
+        row.extend_from_slice(&self.scratch_a);
+
+        // Eliminate the new pivot column from stored rows holding `pc`.
+        // `self.weight[pc]` equals the exact count of stored rows containing `pc`,
+        // allowing immediate exit once all `rem` matching rows have been updated.
+        let mut rem = self.weight[pc];
+        if rem > 0 {
+            for i in 0..self.rows.len() {
+                let f = match self.rows[i].binary_search_by_key(&pc, |&(c, _)| c) {
+                    Ok(k) => self.rows[i][k].1,
+                    Err(_) => continue,
+                };
+                let mut before = std::mem::take(&mut self.rows[i]);
+                sparse_sub_scaled_into(
+                    &before,
+                    f,
+                    &row,
+                    m,
+                    recip,
+                    &mut self.row_ops,
+                    &mut self.scratch_b,
+                );
+                self.rhs[i] = submod(self.rhs[i], mul_with_recip(f, rhs, m, recip), m);
+                self.row_ops += 1;
+                self.nonzeros = self.nonzeros - before.len() as u64 + self.scratch_b.len() as u64;
+                Self::note_weight(&mut self.weight, &before, -1);
+                Self::note_weight(&mut self.weight, &self.scratch_b, 1);
+                std::mem::swap(&mut before, &mut self.scratch_b);
+                self.rows[i] = before;
+                rem -= 1;
+                if rem == 0 {
+                    break;
+                }
+            }
         }
+
         self.row_of_pivot[pc] = Some(self.rows.len());
         self.pivot_of_row.push(pc);
         self.nonzeros += row.len() as u64;
-        self.note_weight(&row, 1);
+        Self::note_weight(&mut self.weight, &row, 1);
         self.peak_nonzeros = self.peak_nonzeros.max(self.nonzeros);
         self.rows.push(row);
         self.rhs.push(rhs);
@@ -289,24 +335,17 @@ mod tests {
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 
-    /// **Both matrices must pin the same unknown to the same value on
-    /// the same rows, at the same moment.**  A second implementation
-    /// that agreed on the answer but pinned it a row later would change
-    /// every trial count downstream while looking correct.
     #[test]
     fn structured_and_dense_agree_row_by_row() {
         let modulus = 1_000_003u64;
         let cols = 12usize;
         let target = cols - 1;
         let mut rng = StdRng::seed_from_u64(20260922);
-        // A planted solution, so every row is consistent and the value
-        // pinned can be checked against something.
         let x: Vec<u64> = (0..cols).map(|_| rng.gen_range(0..modulus)).collect();
         let mut dense = IncrementalGauss::new(cols, modulus);
         let mut sparse = StructuredGauss::new(cols, modulus);
         let mut pinned_at = None;
         for row_no in 0..40 {
-            // Sparse relation rows: two or three non-zeros plus the target.
             let mut row = vec![0u64; cols];
             for _ in 0..rng.gen_range(2..=3) {
                 row[rng.gen_range(0..cols)] = rng.gen_range(1..modulus);
@@ -339,8 +378,6 @@ mod tests {
             pinned_at.is_some(),
             "forty rows on twelve columns must pin the target"
         );
-        // And the structure must have bought something: fewer
-        // multiply-subtracts than the dense walk over every column.
         assert!(
             sparse.row_ops < dense.row_ops,
             "structured {} vs dense {} row_ops",
@@ -349,7 +386,6 @@ mod tests {
         );
     }
 
-    /// An inconsistent row must be reported, not absorbed.
     #[test]
     fn an_inconsistent_row_is_reported() {
         let modulus = 101u64;

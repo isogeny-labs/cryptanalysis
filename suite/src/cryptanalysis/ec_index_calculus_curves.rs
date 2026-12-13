@@ -46,10 +46,15 @@
 //! coverage — see the orbit engine for the variant that uses the whole
 //! orbit.
 
-use crate::cryptanalysis::ec_index_calculus::{ec_index_calculus_dlp, pollard_rho_ecdlp};
+use crate::cryptanalysis::ec_index_calculus::{
+    ec_index_calculus_dlp, ec_index_calculus_pure_ic, pollard_rho_ecdlp,
+};
 use crate::cryptanalysis::ec_index_calculus_j0::{
     cube_root_of_unity, eisenstein_smooth_ic_dlp, j0_index_calculus_dlp, psi_eigenvalue,
     verify_s3_zeta_equivariance,
+};
+use crate::cryptanalysis::ic_curve_safety::{
+    verify_ordinary_curve_params, OrdinaryCurveParamsCertificate,
 };
 use crate::ecc::curve::CurveParams;
 use crate::ecc::point::Point;
@@ -413,6 +418,95 @@ pub fn solve_scaled_instance(
         automorphism_order,
         rho_expected_steps: expected,
         rho_expected_steps_folded: expected / f64::from(automorphism_order).sqrt(),
+    })
+}
+
+/// Pure-IC-only report on an ordinary non-special (`j != 0, 1728`) scaled prime-field curve.
+/// Zero Pollard `rho` or BSGS subroutines are executed; generic `sqrt(pi * n / 4)` steps are
+/// quoted purely analytically.
+#[derive(Clone, Debug)]
+pub struct PurePrimeIcReport {
+    pub certificate: OrdinaryCurveParamsCertificate,
+    pub known_log: BigUint,
+    pub subgroup_order: BigUint,
+    pub factor_base: usize,
+    pub ic: SolverRun,
+    pub analytical_generic_sqrt_steps: f64,
+}
+
+/// Pure-Index-Calculus scaled solver enforcing strictly ordinary non-special (`j != 0, 1728`)
+/// admission, sub-`sqrt(n)` factor-base sizing, and `[d]G == Q` verification with zero non-IC walks.
+pub fn solve_scaled_instance_pure_ic(
+    inst: &ScaledInstance,
+    opts: &PrimeIcOptions,
+) -> Result<PurePrimeIcReport, String> {
+    if inst.kind != CurveKind::Generic {
+        return Err(format!(
+            "excluded special curve family `{}` (`j in {{0, 1728}}` is forbidden in Pure-IC)",
+            inst.kind.as_str()
+        ));
+    }
+    let curve = &inst.curve;
+    if curve.h != 1 {
+        return Err(format!(
+            "Pure-IC prime-order solver requires cofactor 1; got {}",
+            curve.h
+        ));
+    }
+    let n = curve.n.clone();
+    let fb = if opts.factor_base == 0 {
+        let root = n.sqrt().to_usize().unwrap_or(usize::MAX);
+        // Sub-sqrt(n) default: 2 * fb < 0.45 * sqrt(n) => fb <= 0.20 * sqrt(n)
+        ((root * 2) / 10).max(4)
+    } else {
+        opts.factor_base
+    };
+    let fb_gate = if n >= BigUint::from(1024u32) {
+        2 * fb
+    } else {
+        fb
+    };
+    let certificate = verify_ordinary_curve_params(curve, Some(fb_gate))?;
+
+    let a_fe = curve.a_fe();
+    let attempts = opts.attempts.max(1);
+    let start = Instant::now();
+    let mut ic = SolverRun {
+        method: "semaev-s3-pure-ic",
+        recovered: None,
+        verified: false,
+        attempts: 0,
+        seconds: 0.0,
+    };
+    for attempt in 1..=attempts {
+        ic.attempts = attempt;
+        let run_seed = opts.seed ^ ((attempt as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15));
+        if let Ok(d) = ec_index_calculus_pure_ic(
+            curve,
+            &inst.generator,
+            &inst.target,
+            fb,
+            opts.extra_relations,
+            opts.max_trials_per_relation,
+            run_seed,
+        ) {
+            if inst.generator.scalar_mul(&d, &a_fe) == inst.target {
+                ic.recovered = Some(d);
+                ic.verified = true;
+                break;
+            }
+        }
+    }
+    ic.seconds = start.elapsed().as_secs_f64();
+
+    let analytical_generic_sqrt_steps = (std::f64::consts::PI * biguint_to_f64(&n) / 4.0).sqrt();
+    Ok(PurePrimeIcReport {
+        certificate,
+        known_log: inst.known_log.clone(),
+        subgroup_order: n,
+        factor_base: fb,
+        ic,
+        analytical_generic_sqrt_steps,
     })
 }
 

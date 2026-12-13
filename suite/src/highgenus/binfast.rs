@@ -51,7 +51,9 @@ pub struct Gf {
     inv: [u8; 256],
     sq: [u8; 256],
     /// `lo[c][j] = c·j`, `hi[c][j] = c·(j << 4)`, `j < 16`.
+    #[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))]
     lo: Vec<[u8; 16]>,
+    #[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))]
     hi: Vec<[u8; 16]>,
     simd: bool,
 }

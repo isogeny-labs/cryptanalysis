@@ -110,6 +110,7 @@ fn frozen_calibration(path: &str, curve_id: &str) -> Calibration {
         ns_per_inversion: optional("ns_per_inversion"),
         ns_per_frobenius: optional("ns_per_frobenius"),
         ns_per_canon: optional("ns_per_canon"),
+        ns_per_fp_mul: optional("ns_per_fp_mul"),
         pinned_units: serde_json::from_value(r["pinned_units"].clone()).unwrap(),
     }
 }

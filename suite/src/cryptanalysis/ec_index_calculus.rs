@@ -569,54 +569,96 @@ pub fn find_one_relation(
     factor_base: &[FactorBaseEntry],
     max_trials: usize,
 ) -> Option<Relation> {
-    use crate::utils::random::random_scalar;
-
-    let a_fe = curve.a_fe();
-    let b_fe = curve.fe(curve.b.clone());
-    // x-coordinate → factor-base index, for O(1) lookups.
-    let mut x_to_idx = std::collections::HashMap::new();
+    let mut x_to_idx = std::collections::HashMap::with_capacity(factor_base.len());
     for fb in factor_base {
         if let Point::Affine { x, .. } = &fb.point {
             x_to_idx.insert(x.value.clone(), fb.idx);
         }
     }
+    find_one_relation_indexed(curve, g, q, factor_base, &x_to_idx, max_trials)
+}
 
-    for _ in 0..max_trials {
-        let a = random_scalar(&curve.n);
-        let b = random_scalar(&curve.n);
-        // R = aG + bQ.  Use the variable-time ladder (public k, fine).
-        let ag = g.scalar_mul(&a, &a_fe);
-        let bq = q.scalar_mul(&b, &a_fe);
-        let r = ag.add(&bq, &a_fe);
-        let xr = match &r {
-            Point::Affine { x, .. } => x.clone(),
+/// Pre-indexed variant of [`find_one_relation`] avoiding per-relation `HashMap` rebuilds,
+/// `O(|B|)` linear index scans, and redundant Tonelli-Shanks calls on rational curve points
+/// (using the exact Semaev-`S_3` rational discriminant identity `sqrt(Delta) = 4 (x_R - x_i) y_R y_i`
+/// and incremental algebraic linear-combination stepping `R_{t+1} = R_t + G`).
+fn find_one_relation_indexed(
+    curve: &CurveParams,
+    g: &Point,
+    q: &Point,
+    factor_base: &[FactorBaseEntry],
+    x_to_idx: &std::collections::HashMap<BigUint, usize>,
+    max_trials: usize,
+) -> Option<Relation> {
+    use crate::utils::random::random_scalar;
+
+    let a_fe = curve.a_fe();
+    let b_fe = curve.fe(curve.b.clone());
+    let four = curve.fe(BigUint::from(4u32));
+
+    let mut a = BigUint::zero();
+    let mut b = BigUint::zero();
+    let mut r = Point::Infinity;
+
+    for step in 0..max_trials {
+        if step % 64 == 0 || matches!(r, Point::Infinity) {
+            a = random_scalar(&curve.n);
+            b = random_scalar(&curve.n);
+            let ag = g.scalar_mul(&a, &a_fe);
+            let bq = q.scalar_mul(&b, &a_fe);
+            r = ag.add(&bq, &a_fe);
+        } else {
+            a = (&a + BigUint::one()) % &curve.n;
+            r = r.add(g, &a_fe);
+        }
+        let (xr, yr) = match &r {
+            Point::Affine { x, y } => (x.clone(), y.clone()),
             Point::Infinity => continue,
         };
 
-        // Sweep each factor-base element F_i; solve
-        // S₃(x_R, x_{F_i}, X) = 0  for X via the quadratic formula.
+        // Direct 1-summand hit check: R == ±F_idx
+        if let Some(&direct_idx) = x_to_idx.get(&xr.value) {
+            if let Point::Affine { y: yf, .. } = &factor_base[direct_idx].point {
+                if &yr == yf {
+                    return Some(Relation {
+                        coef_a: a,
+                        coef_b: b,
+                        entries: vec![(direct_idx, 1)],
+                    });
+                } else if yr == yf.neg() {
+                    return Some(Relation {
+                        coef_a: a,
+                        coef_b: b,
+                        entries: vec![(direct_idx, -1)],
+                    });
+                }
+            }
+        }
+
+        // Sweep each factor-base element F_i; solve S₃(x_R, x_{F_i}, X) = 0 for X.
+        // Because (x_R, y_R) and (x_i, y_i) are F_p-rational curve points, the S₃ quadratic
+        // discriminant Δ = qb² − 4 qa qc satisfies the exact polynomial identity
+        // Δ ≡ (4 (x_R − x_i) y_R y_i)² (mod p), avoiding O(log² p) Tonelli–Shanks per pair.
         for fb_i in factor_base {
-            let xi = match &fb_i.point {
-                Point::Affine { x, .. } => x.clone(),
+            let (xi, yi) = match &fb_i.point {
+                Point::Affine { x, y } => (x, y),
                 Point::Infinity => continue,
             };
-            let (qa, qb, qc) = semaev_s3_in_x3(&xr, &xi, &a_fe, &b_fe);
-            // Solve qa·X² + qb·X + qc = 0 mod p.  Discriminant Δ = qb² − 4qa·qc.
+            let (qa, qb, qc) = semaev_s3_in_x3(&xr, xi, &a_fe, &b_fe);
             if qa.is_zero() {
-                // Linear case: qb X + qc = 0 ⟹ X = −qc · qb⁻¹.
                 if qb.is_zero() {
                     continue;
                 }
-                let inv = match qb.inv() {
-                    Some(v) => v,
-                    None => continue,
+                let Some(inv) = qb.inv() else {
+                    continue;
                 };
                 let candidate = qc.neg().mul(&inv);
                 if let Some(rel) = try_finalise(
                     &r,
+                    fb_i.idx,
                     &fb_i.point,
                     &candidate,
-                    &x_to_idx,
+                    x_to_idx,
                     factor_base,
                     curve,
                     &a,
@@ -626,28 +668,24 @@ pub fn find_one_relation(
                 }
                 continue;
             }
-            let four = curve.fe(BigUint::from(4u32));
-            let disc = qb.mul(&qb).sub(&four.mul(&qa).mul(&qc));
-            let sqrt_disc = match sqrt_mod_p(&disc.value, &curve.p) {
-                Some(v) => v,
-                None => continue,
-            };
-            let two_qa_inv = match qa.add(&qa).inv() {
-                Some(v) => v,
-                None => continue,
+            let diff = xr.sub(xi);
+            let sqrt_disc_fe = four.mul(&diff).mul(&yr).mul(yi);
+            let Some(two_qa_inv) = qa.add(&qa).inv() else {
+                continue;
             };
             for sign in [false, true] {
                 let s = if sign {
-                    curve.fe(&curve.p - &sqrt_disc)
+                    sqrt_disc_fe.neg()
                 } else {
-                    curve.fe(sqrt_disc.clone())
+                    sqrt_disc_fe.clone()
                 };
                 let candidate = qb.neg().add(&s).mul(&two_qa_inv);
                 if let Some(rel) = try_finalise(
                     &r,
+                    fb_i.idx,
                     &fb_i.point,
                     &candidate,
-                    &x_to_idx,
+                    x_to_idx,
                     factor_base,
                     curve,
                     &a,
@@ -667,6 +705,7 @@ pub fn find_one_relation(
 /// of them is geometrically valid (i.e. `ε_i F_i + ε_j F_j = R`).
 fn try_finalise(
     r: &Point,
+    i_idx: usize,
     f_i: &Point,
     candidate_x: &FieldElement,
     x_to_idx: &std::collections::HashMap<BigUint, usize>,
@@ -676,25 +715,17 @@ fn try_finalise(
     coef_b: &BigUint,
 ) -> Option<Relation> {
     let j = *x_to_idx.get(&candidate_x.value)?;
-    let f_j = factor_base[j].point.clone();
+    let f_j = &factor_base[j].point;
     let a_fe = curve.a_fe();
 
-    // Try all four sign combinations.  For each match, the relation is
-    //   aG + bQ = ε_i F_i + ε_j F_j
-    // ⟹ in the unknowns y_k = log_G F_k and x = log_G Q:
-    //      ε_i y_i + ε_j y_j − b x ≡ a   (mod n).
-    // We store the row as entries that *multiply log_G F_*, and (coef_a,
-    // coef_b) so the solver can build the augmented matrix.
     for s_i in [1i64, -1i64] {
+        let p_i = if s_i > 0 { f_i.clone() } else { f_i.neg() };
         for s_j in [1i64, -1i64] {
-            let p_i = if s_i > 0 { f_i.clone() } else { f_i.neg() };
             let p_j = if s_j > 0 { f_j.clone() } else { f_j.neg() };
             let lhs = p_i.add(&p_j, &a_fe);
             if &lhs == r {
-                let i_idx = factor_base.iter().position(|fb| &fb.point == f_i)?;
                 let mut entries = Vec::new();
                 if i_idx == j {
-                    // Special case: same factor base index, combine.
                     let combined = s_i + s_j;
                     if combined != 0 {
                         entries.push((i_idx, combined));
@@ -947,15 +978,321 @@ fn inv_mod_u64(a: u64, n: u64) -> Option<u64> {
 
 // ── End-to-end ECDLP solver via index calculus ─────────────────────────
 
-/// **Solve `Q = x · G` for `x`** on `curve` using the Semaev-S₃ index-
-/// calculus framework.  `fb_size` is the desired factor base size,
-/// `extra_relations` is how many relations beyond the minimum to
-/// collect, `max_trials_per_relation` bounds the trial loop.
-///
-/// Returns `Some(x)` on success; `None` if relation gathering or the
-/// linear solve fails.  Intended for educational use on **small**
-/// curves; see module docs for asymptotic complexity.
-pub fn ec_index_calculus_dlp(
+/// Word-sized (`p < 2^32`, `n < 2^62`) Barrett + simultaneous Montgomery batch-inversion
+/// Pure-IC Semaev-`S_3` solver with incremental `StructuredGauss` rank pinning and `[x]G == Q` check.
+fn ec_index_calculus_fast_u64(
+    curve: &CurveParams,
+    p: u64,
+    n: u64,
+    g_pt: (u64, u64),
+    q_pt: (u64, u64),
+    fb_size: usize,
+    extra_relations: usize,
+    max_trials_per_relation: usize,
+    seed: u64,
+) -> Option<BigUint> {
+    use crate::cryptanalysis::ic_boundary::{RelationSolver, RowStatus};
+    use crate::cryptanalysis::ic_framework::linalg::StructuredGauss;
+    use crate::cryptanalysis::p256_cuberoot_refutation_cone_ic::{
+        addm, invm, negm, sqrtm, subm, Barrett, SplitMix64,
+    };
+    use num_traits::ToPrimitive;
+
+    let fp = Barrett::new(p);
+    let a_c = (&curve.a % &curve.p).to_u64()? % p;
+    let b_c = (&curve.b % &curve.p).to_u64()? % p;
+
+    let pt_double = |(x, y): (u64, u64)| -> Option<(u64, u64)> {
+        if y == 0 {
+            return None;
+        }
+        let num = addm(fp.mul(3 % p, fp.mul(x, x)), a_c, p);
+        let lam = fp.mul(num, invm(addm(y, y, p), p));
+        let x3 = subm(fp.mul(lam, lam), addm(x, x, p), p);
+        let y3 = subm(fp.mul(lam, subm(x, x3, p)), y, p);
+        Some((x3, y3))
+    };
+    let pt_add = |p1: Option<(u64, u64)>, p2: Option<(u64, u64)>| -> Option<(u64, u64)> {
+        let Some((x1, y1)) = p1 else { return p2 };
+        let Some((x2, y2)) = p2 else { return p1 };
+        if x1 == x2 {
+            return if y1 == y2 { pt_double((x1, y1)) } else { None };
+        }
+        let lam = fp.mul(subm(y2, y1, p), invm(subm(x2, x1, p), p));
+        let x3 = subm(subm(fp.mul(lam, lam), x1, p), x2, p);
+        let y3 = subm(fp.mul(lam, subm(x1, x3, p)), y1, p);
+        Some((x3, y3))
+    };
+    let pt_mul = |base: (u64, u64), mut k: u64| -> Option<(u64, u64)> {
+        let mut acc = None;
+        let mut cur = Some(base);
+        while k > 0 {
+            if (k & 1) == 1 {
+                acc = pt_add(acc, cur);
+            }
+            cur = cur.and_then(pt_double);
+            k >>= 1;
+        }
+        acc
+    };
+
+    // Build small-abscissa factor base F = {(x_i, y_i)} with canonical y_i <= (p-1)/2
+    let mut fb_pts: Vec<(u64, u64)> = Vec::with_capacity(fb_size);
+    let mut x = 1u64;
+    while fb_pts.len() < fb_size && x < p {
+        let rhs = addm(fp.mul(addm(fp.mul(x, x), a_c, p), x), b_c, p);
+        if let Some(y) = sqrtm(rhs, p) {
+            fb_pts.push((x, y));
+        }
+        x += 1;
+    }
+    let m = fb_pts.len();
+    if m == 0 {
+        return None;
+    }
+
+    // Power-of-two L1 open-addressed table mapping x_j + 1 -> idx
+    let tab_cap = (m * 4).next_power_of_two().max(16);
+    let tab_mask = tab_cap - 1;
+    let mut tab_keys = vec![0u64; tab_cap];
+    let mut tab_vals = vec![0usize; tab_cap];
+    for (idx, &(xf, _)) in fb_pts.iter().enumerate() {
+        let key = xf + 1;
+        let mut slot = (xf.wrapping_mul(0x9E37_79B9_7F4A_7C15) as usize) & tab_mask;
+        while tab_keys[slot] != 0 {
+            slot = (slot + 1) & tab_mask;
+        }
+        tab_keys[slot] = key;
+        tab_vals[slot] = idx;
+    }
+    let lookup_x = |xq: u64| -> Option<usize> {
+        let key = xq + 1;
+        let mut slot = (xq.wrapping_mul(0x9E37_79B9_7F4A_7C15) as usize) & tab_mask;
+        loop {
+            let k = tab_keys[slot];
+            if k == key {
+                return Some(tab_vals[slot]);
+            }
+            if k == 0 {
+                return None;
+            }
+            slot = (slot + 1) & tab_mask;
+        }
+    };
+
+    let mut sg = StructuredGauss::new(m + 1, n);
+    let min_target = m + extra_relations;
+    let max_total_trials = max_trials_per_relation.saturating_mul(min_target.max(4));
+
+    let mut rng = SplitMix64::new(seed ^ p.wrapping_mul(0xD1B5_4A32_D192_ED03));
+    let mut diffs = vec![0u64; m];
+    let mut pref = vec![0u64; m];
+    let mut inv_diffs = vec![0u64; m];
+    let mut dense_row = vec![0u64; m + 1];
+
+    let mut a_k = 0u64;
+    let mut b_k = 0u64;
+    let mut cur_r: Option<(u64, u64)> = None;
+    let mut accepted_rows = 0usize;
+
+    for trial in 0..max_total_trials {
+        if trial % 64 == 0 || cur_r.is_none() {
+            a_k = rng.range(1, n);
+            b_k = rng.range(1, n);
+            cur_r = pt_add(pt_mul(g_pt, a_k), pt_mul(q_pt, b_k));
+        } else {
+            a_k = addm(a_k, 1, n);
+            cur_r = pt_add(cur_r, Some(g_pt));
+        }
+        let Some((xr, yr)) = cur_r else { continue };
+
+        let mut found_entries: Option<[(usize, i64); 2]> = None;
+        let mut found_len = 0usize;
+
+        if let Some(direct_idx) = lookup_x(xr) {
+            let (_, yf) = fb_pts[direct_idx];
+            if yr == yf {
+                found_entries = Some([(direct_idx, 1), (0, 0)]);
+                found_len = 1;
+            } else if yr == negm(yf, p) {
+                found_entries = Some([(direct_idx, -1), (0, 0)]);
+                found_len = 1;
+            }
+        }
+
+        if found_entries.is_none() && yr != 0 {
+            // Simultaneous Montgomery inversion of (xr - x_i) across all m factor-base elements:
+            // 1 modular inverse total instead of m inversions + m Tonelli-Shanks calls.
+            let mut running = 1u64;
+            for i in 0..m {
+                let d = subm(xr, fb_pts[i].0, p);
+                diffs[i] = d;
+                pref[i] = running;
+                if d != 0 {
+                    running = fp.mul(running, d);
+                }
+            }
+            let mut inv_acc = invm(running, p);
+            for i in (0..m).rev() {
+                let d = diffs[i];
+                if d == 0 {
+                    inv_diffs[i] = 0;
+                } else {
+                    inv_diffs[i] = fp.mul(inv_acc, pref[i]);
+                    inv_acc = fp.mul(inv_acc, d);
+                }
+            }
+
+            'fb_sweep: for i in 0..m {
+                let dinv = inv_diffs[i];
+                if dinv == 0 {
+                    continue;
+                }
+                let (xi, yi) = fb_pts[i];
+                let sum_x = addm(xr, xi, p);
+                // S₃ roots X_∓ corresponding to R - s_i F_i = s_j F_j (s_i in {+1, -1})
+                for (s_i, num_y) in [(1i64, addm(yr, yi, p)), (-1i64, subm(yr, yi, p))] {
+                    let lam = fp.mul(num_y, dinv);
+                    let cand_x = subm(fp.mul(lam, lam), sum_x, p);
+                    if let Some(j) = lookup_x(cand_x) {
+                        let (xj, yj) = fb_pts[j];
+                        let y_rem = subm(fp.mul(lam, subm(xr, xj, p)), yr, p);
+                        let s_j = if y_rem == yj {
+                            1i64
+                        } else if y_rem == negm(yj, p) {
+                            -1i64
+                        } else {
+                            continue;
+                        };
+                        let p_i = if s_i > 0 { (xi, yi) } else { (xi, negm(yi, p)) };
+                        let p_j = if s_j > 0 { (xj, yj) } else { (xj, negm(yj, p)) };
+                        if pt_add(Some(p_i), Some(p_j)) == Some((xr, yr)) {
+                            if i == j {
+                                let comb = s_i + s_j;
+                                if comb != 0 {
+                                    found_entries = Some([(i, comb), (0, 0)]);
+                                    found_len = 1;
+                                    break 'fb_sweep;
+                                }
+                            } else {
+                                found_entries = Some([(i, s_i), (j, s_j)]);
+                                found_len = 2;
+                                break 'fb_sweep;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if let Some(entries) = found_entries {
+            dense_row.fill(0);
+            for &(col, mult) in &entries[..found_len] {
+                let v = if mult >= 0 {
+                    (mult as u64) % n
+                } else {
+                    subm(0, ((-mult) as u64) % n, n)
+                };
+                dense_row[col] = addm(dense_row[col], v, n);
+            }
+            dense_row[m] = subm(0, b_k % n, n);
+            let status = sg.add_row(dense_row.clone(), a_k % n);
+            if matches!(status, RowStatus::Inconsistent) {
+                return None;
+            }
+            accepted_rows += 1;
+            if accepted_rows >= min_target {
+                if let Some(x_rec) = sg.pinned(m) {
+                    if pt_mul(g_pt, x_rec) == Some(q_pt) {
+                        return Some(BigUint::from(x_rec));
+                    }
+                }
+            } else if let Some(x_rec) = sg.pinned(m) {
+                // Target unknown already uniquely determined by exact sparse elimination
+                if sg.rank() >= m && pt_mul(g_pt, x_rec) == Some(q_pt) {
+                    return Some(BigUint::from(x_rec));
+                }
+            }
+        }
+    }
+
+    if let Some(x_rec) = sg.pinned(m) {
+        if pt_mul(g_pt, x_rec) == Some(q_pt) {
+            return Some(BigUint::from(x_rec));
+        }
+    }
+    None
+}
+
+/// **Pure-IC Semaev-`S_3` ECDLP solver with mandatory ordinary-curve (`j != 0, 1728`) and
+/// sub-`sqrt(n)` factor-base safety certificate**.
+pub fn ec_index_calculus_pure_ic(
+    curve: &CurveParams,
+    g: &Point,
+    q: &Point,
+    fb_size: usize,
+    extra_relations: usize,
+    max_trials_per_relation: usize,
+    seed: u64,
+) -> Result<BigUint, String> {
+    use num_traits::ToPrimitive;
+
+    let fb_gate = if curve.n >= BigUint::from(1024u32) {
+        2 * fb_size
+    } else {
+        fb_size
+    };
+    crate::cryptanalysis::ic_curve_safety::verify_ordinary_curve_params(curve, Some(fb_gate))?;
+    if !curve.is_on_curve(g) || !curve.is_on_curve(q) {
+        return Err("generator G and target Q must lie on the curve".into());
+    }
+    if matches!(g, Point::Infinity) {
+        return Err("generator G cannot be the point at infinity".into());
+    }
+    if matches!(q, Point::Infinity) {
+        return Ok(BigUint::zero());
+    }
+
+    if let (Some(p64), Some(n64), Point::Affine { x: gx, y: gy }, Point::Affine { x: qx, y: qy }) = (
+        curve.p.to_u64().filter(|&p| p < (1u64 << 32)),
+        curve.n.to_u64().filter(|&n| n < (1u64 << 62)),
+        g,
+        q,
+    ) {
+        if let (Some(gx64), Some(gy64), Some(qx64), Some(qy64)) = (
+            gx.value.to_u64(),
+            gy.value.to_u64(),
+            qx.value.to_u64(),
+            qy.value.to_u64(),
+        ) {
+            if let Some(x) = ec_index_calculus_fast_u64(
+                curve,
+                p64,
+                n64,
+                (gx64 % p64, gy64 % p64),
+                (qx64 % p64, qy64 % p64),
+                fb_size,
+                extra_relations,
+                max_trials_per_relation,
+                seed,
+            ) {
+                return Ok(x);
+            }
+        }
+    }
+
+    ec_index_calculus_biguint_fallback(
+        curve,
+        g,
+        q,
+        fb_size,
+        extra_relations,
+        max_trials_per_relation,
+    )
+    .ok_or_else(|| "Semaev S3 Pure-IC failed to pin log_G(Q) within trial budget".into())
+}
+
+fn ec_index_calculus_biguint_fallback(
     curve: &CurveParams,
     g: &Point,
     q: &Point,
@@ -967,17 +1304,20 @@ pub fn ec_index_calculus_dlp(
     if fb.is_empty() {
         return None;
     }
+    let mut x_to_idx = std::collections::HashMap::with_capacity(fb.len());
+    for entry in &fb {
+        if let Point::Affine { x, .. } = &entry.point {
+            x_to_idx.insert(x.value.clone(), entry.idx);
+        }
+    }
     let target = fb.len() + extra_relations;
 
     let mut relations = Vec::with_capacity(target);
     while relations.len() < target {
-        let rel = find_one_relation(curve, g, q, &fb, max_trials_per_relation)?;
+        let rel = find_one_relation_indexed(curve, g, q, &fb, &x_to_idx, max_trials_per_relation)?;
         relations.push(rel);
     }
 
-    // Build the linear system.  Unknowns: (y_1, …, y_m, x = log_G Q).
-    // Row r:   Σ entries[j].value y_j  − coef_b · x  ≡ coef_a (mod n)
-    // i.e.    entries  ‖ −coef_b   ·   (y, x)  =  coef_a.
     let m = fb.len();
     let mut matrix: Vec<Vec<BigUint>> = Vec::with_capacity(relations.len());
     let mut rhs: Vec<BigUint> = Vec::with_capacity(relations.len());
@@ -987,7 +1327,6 @@ pub fn ec_index_calculus_dlp(
             let val = signed_mod(mult, &curve.n);
             row[j] = (&row[j] + &val) % &curve.n;
         }
-        // last column: −coef_b
         let neg_b = (&curve.n - &(&rel.coef_b % &curve.n)) % &curve.n;
         row[m] = neg_b;
         matrix.push(row);
@@ -996,8 +1335,6 @@ pub fn ec_index_calculus_dlp(
 
     let solution = gaussian_eliminate_mod_n(&mut matrix, &mut rhs, &curve.n)?;
     let x = solution[m].clone();
-    // Verify Q ≡ x·G.  If not (which can happen when the system is
-    // under-determined), bail.
     let a_fe = curve.a_fe();
     let candidate = g.scalar_mul(&x, &a_fe);
     if &candidate == q {
@@ -1005,6 +1342,65 @@ pub fn ec_index_calculus_dlp(
     } else {
         None
     }
+}
+
+/// **Solve `Q = x · G` for `x`** on `curve` using the Semaev-S₃ index-
+/// calculus framework.  `fb_size` is the desired factor base size,
+/// `extra_relations` is how many relations beyond the minimum to
+/// collect, `max_trials_per_relation` bounds the trial loop.
+///
+/// Programmatically enforces ordinary non-special curve admission (`Delta != 0`,
+/// `j != 0, 1728`, non-isogenous to `{0, 1728}`, non-supersingular, non-anomalous)
+/// via [`crate::cryptanalysis::ic_curve_safety::verify_ordinary_curve_params`].
+pub fn ec_index_calculus_dlp(
+    curve: &CurveParams,
+    g: &Point,
+    q: &Point,
+    fb_size: usize,
+    extra_relations: usize,
+    max_trials_per_relation: usize,
+) -> Option<BigUint> {
+    use num_traits::ToPrimitive;
+
+    crate::cryptanalysis::ic_curve_safety::verify_ordinary_curve_params(curve, None).ok()?;
+    if matches!(q, Point::Infinity) {
+        return Some(BigUint::zero());
+    }
+    if let (Some(p64), Some(n64), Point::Affine { x: gx, y: gy }, Point::Affine { x: qx, y: qy }) = (
+        curve.p.to_u64().filter(|&p| p < (1u64 << 32)),
+        curve.n.to_u64().filter(|&n| n < (1u64 << 62)),
+        g,
+        q,
+    ) {
+        if let (Some(gx64), Some(gy64), Some(qx64), Some(qy64)) = (
+            gx.value.to_u64(),
+            gy.value.to_u64(),
+            qx.value.to_u64(),
+            qy.value.to_u64(),
+        ) {
+            if let Some(x) = ec_index_calculus_fast_u64(
+                curve,
+                p64,
+                n64,
+                (gx64 % p64, gy64 % p64),
+                (qx64 % p64, qy64 % p64),
+                fb_size,
+                extra_relations,
+                max_trials_per_relation,
+                0x5E4A_E753_2026_1210,
+            ) {
+                return Some(x);
+            }
+        }
+    }
+    ec_index_calculus_biguint_fallback(
+        curve,
+        g,
+        q,
+        fb_size,
+        extra_relations,
+        max_trials_per_relation,
+    )
 }
 
 fn signed_mod(v: i64, n: &BigUint) -> BigUint {
