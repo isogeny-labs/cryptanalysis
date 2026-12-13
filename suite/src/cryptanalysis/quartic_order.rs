@@ -427,6 +427,7 @@ fn geometry(large: bool) -> (Curve, [N; 2]) {
     (c, [point(0), point(1)])
 }
 pub mod rank;
+pub mod factor;
 /// Check both fixed fixtures. A false result at n alone is inconclusive.
 ///
 /// # Panics

@@ -8,7 +8,7 @@ fn trim(mut a: Row) -> Row {
     }
     a
 }
-fn div(mut a: Row, b: &Row, p: &N) -> (Row, Row) {
+pub(super) fn div(mut a: Row, b: &Row, p: &N) -> (Row, Row) {
     let mut q = vec![z(); a.len()];
     let inv = b.last().unwrap().modinv(p).unwrap();
     while a.len() >= b.len() {
@@ -22,7 +22,7 @@ fn div(mut a: Row, b: &Row, p: &N) -> (Row, Row) {
     }
     (trim(q), a)
 }
-fn gcd(mut a: Row, mut b: Row, p: &N) -> Row {
+pub(super) fn gcd(mut a: Row, mut b: Row, p: &N) -> Row {
     while !b.is_empty() {
         let r = div(a, &b, p).1;
         a = b;
@@ -31,7 +31,7 @@ fn gcd(mut a: Row, mut b: Row, p: &N) -> Row {
     let k = a.last().unwrap().modinv(p).unwrap();
     a.into_iter().map(|x| x * &k % p).collect()
 }
-fn power(base: Row, e: &N, f: &Row, p: &N) -> Row {
+pub(super) fn power(base: Row, e: &N, f: &Row, p: &N) -> Row {
     let mul = |a: &Row, b: &Row| {
         let mut v = vec![z(); a.len() + b.len()];
         for (i, x) in a.iter().enumerate() {
@@ -50,7 +50,7 @@ fn power(base: Row, e: &N, f: &Row, p: &N) -> Row {
     }
     h
 }
-fn minus(mut h: Row, i: usize, p: &N) -> Row {
+pub(super) fn minus(mut h: Row, i: usize, p: &N) -> Row {
     h.resize(h.len().max(i + 1), z());
     h[i] = (&h[i] + p - one()) % p;
     trim(h)
