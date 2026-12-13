@@ -1,7 +1,7 @@
 //! Frozen, one-sided screen. Passing is statistical evidence only.
 use super::{geometry, one, params, z, Curve, Row, N};
 use sha2::{Digest, Sha256};
-type Point = (N, N);
+pub(super) type Point = (N, N);
 fn trim(mut a: Row) -> Row {
     while a.last() == Some(&z()) {
         a.pop();
@@ -87,11 +87,11 @@ fn fiber(c: &Curve, y: &N) -> Row {
     assert!(roots.windows(2).all(|w| w[0] < w[1]));
     roots
 }
-fn independent(a: &Point, b: &Point, c: &Point, p: &N) -> bool {
+pub(super) fn independent(a: &Point, b: &Point, c: &Point, p: &N) -> bool {
     let sub = |u: &N, v: &N| (p + u - v) % p;
     sub(&a.0, &c.0) * sub(&b.1, &c.1) % p != sub(&a.1, &c.1) * sub(&b.0, &c.0) % p
 }
-fn sample(c: &Curve, q: &N, stream: &[u8]) -> Point {
+pub(super) fn sample(c: &Curve, q: &N, stream: &[u8]) -> Point {
     let width = c.p.bits().div_ceil(8) as usize;
     for (i, t) in stream.chunks_exact(width + 1).enumerate() {
         let y = N::from_bytes_be(&t[..width]);

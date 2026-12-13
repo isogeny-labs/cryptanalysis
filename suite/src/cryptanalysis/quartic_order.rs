@@ -288,7 +288,7 @@ impl Curve {
     }
     // Each flip represents minus the sum. Track the sign of the running
     // prefix, using the opposite input for the optional second flip.
-    fn principal(&self, d: &Space, n: &N) -> bool {
+    fn multiple(&self, d: &Space, n: &N) -> Space {
         assert!(n.bits() > 0);
         let neg = self.flip_sum(d, &self.zero());
         let mut r = d.clone();
@@ -301,7 +301,14 @@ impl Curve {
                 positive = !positive;
             }
         }
-        self.trivial(&r)
+        if positive {
+            r
+        } else {
+            self.flip_sum(&r, &self.zero())
+        }
+    }
+    fn principal(&self, d: &Space, n: &N) -> bool {
+        self.trivial(&self.multiple(d, n))
     }
 }
 fn read(name: &str, digest: &str) -> Value {
@@ -426,8 +433,9 @@ fn geometry(large: bool) -> (Curve, [N; 2]) {
     };
     (c, [point(0), point(1)])
 }
-pub mod rank;
 pub mod factor;
+pub mod rank;
+pub mod residual;
 /// Check both fixed fixtures. A false result at n alone is inconclusive.
 ///
 /// # Panics
