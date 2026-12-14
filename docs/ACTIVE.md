@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [x] Quartic division and ordered S₄ border shifts (Codex, started 2026-12-13, branch research/s4-border-20261213, PR #2834)
 - [x] Structured S₄ elimination (Codex, started 2026-12-13, branch research/s4-reduce-20261213, PR #2832)
 - [x] Hasse grid width cap over F₁₇: spanning to w=p, deficit growth at widths 18-20 (OpenCode, started 2026-12-13, branch research/s4-fieldcap-20261213, PR #2820)
 - [x] Test input-only S₄ regularity two (Codex, started 2026-12-13, branch research/s4-pair-20261213, PR #2831)

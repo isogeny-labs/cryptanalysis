@@ -34,7 +34,8 @@ class RegisteredMathlibControls(unittest.TestCase):
 
     def test_original_sources_projects_and_queries_are_bound(self):
         rows = gate.registered_mathlib_sources()
-        self.assertEqual(len(rows), 48)
+        self.assertEqual(len(rows), 49)
+        self.assertEqual(rows['suite/research/s4_border_20261213/OrderedBorder.lean']['native_names'], ['OrderedBorder.shiftPrefix', 'OrderedBorder.factor', 'OrderedBorder.signed'])
         self.assertEqual(rows['suite/research/s4_reduce_20261213/FilteredReduction.lean']['native_names'], ['FilteredReduction.coalesce', 'FilteredReduction.extendForm', 'FilteredReduction.quotient'])
         self.assertEqual(rows['suite/research/s4_pair_20261213/PairLift.lean']['native_names'], ['PairLift.heads', 'PairLift.trim', 'PairLift.rank', 'PairLift.minima'])
         self.assertEqual(rows['suite/research/s4_blocks_20261213/MonomialBlocks.lean']['native_names'], ['MonomialBlocks.collapse', 'MonomialBlocks.shift', 'MonomialBlocks.rank'])
