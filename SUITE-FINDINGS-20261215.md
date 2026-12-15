@@ -98,7 +98,9 @@ p >= 2^60 has not been checked.
   148.56 s. The one failure, `plane_trigonal::tests::
   genus_four_plane_line_rows_feed_a_verified_dlp` (`unwrap()` on `None` at
   `plane_trigonal.rs:1613:14`), reproduces across containers and profiles
-  and is the single bisection candidate. `plane_trigonal` is a true leaf,
+  and is the highest-value bisection candidate — the nine `debug_assert`
+  violations are equally bisectable under a debug build, and which commit
+  started them firing is worth knowing. `plane_trigonal` is a true leaf,
   referenced nowhere but its own `pub mod` declaration, so it is on no
   measured arm's path.
 
@@ -107,7 +109,21 @@ p >= 2^60 has not been checked.
 Its compile clause is refuted four independent ways — `cargo check` on the
 probe, a full `cargo test --no-run` (45 targets), `git show` of the field at
 `ic_boundary.rs:188`, and 22 built test binaries on disk. `ns_per_fp_mul` is
-set at `ic_affine_pipeline_probe.rs:113`, not the cited `:100`. The targets
-build; what fails is that running them does not terminate. **The item names
-the defect that is already fixed**, so a reader working the list repairs a
-build that works while the two trail tests go on preventing any summary.
+set at `ic_affine_pipeline_probe.rs:113`, not the cited `:100`. The targets build;
+what fails is that running them does not terminate.
+
+The item names two defects with opposite statuses, and a third it does not
+name at all:
+
+- Its **compile clause is fixed** — refuted on artifacts four ways.
+- Its **failure clause is real and understated**: 28 in debug, and the nine
+  assertion violations at `cm_jacobi.rs:182` and `quartic.rs:1454` are
+  byte-identical on current main, i.e. live.
+- Its **real blocker, non-termination, is not mentioned in it at all.**
+
+That third element is what makes the item actively misleading rather than
+merely half-stale. A reader working the list repairs a build that already
+works, is under-warned about failures that are live, and is never pointed at
+the defect that prevents the suite from reporting anything. Do not read the
+fixed compile clause as making the item obsolete; the opposite action is
+wanted.
