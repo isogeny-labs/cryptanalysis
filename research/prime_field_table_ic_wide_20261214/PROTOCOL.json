@@ -1,0 +1,36 @@
+{
+  "schema": "isogeny-labs/prime-table-ic-wide-protocol/v1",
+  "study_id": "PRIME-FIELD-TABLE-IC-WIDE-20261214",
+  "date": "2026-12-14",
+  "branch": "research/prime-table-ic-wide-20261214",
+  "baseline_prs": [2922, 2906],
+  "problem": "ic:prime-split-graph-secant-lane1",
+  "scope": "public_toy_prime_field_fixtures_only_p_le_2^34_plus_small",
+  "question": "PR #2922 ran the generic arity-4 pair-table index calculus end to end for r from 10^3 to 10^6 and found an exponent of 0.573 against rho's 0.525, with sub-range slopes rising (0.53 lower, 0.62 upper). That window was limited by fresh_select_curve, which scans all p points. This study removes the limit with a baby-step giant-step order search over the Hasse interval (no scan), extends the window to r about 2^34 on thirteen cells, refines the grid of n, and re-fits the exponent over the whole window and over its upper part.",
+  "arms": {
+    "table_ic": "unchanged generic arity-4 pair-table index calculus of PR #2922 (non-IC reference)",
+    "matched_rho": "solve_rho_negation_coordinate_only on the same instances with the same accounting"
+  },
+  "new_capability": {
+    "name": "select_prime_order_curve_bsgs",
+    "method": "random curve and point P; baby-step giant-step over [p+1-2*isqrt(p)-2, p+1+2*isqrt(p)+2] for N with N*P = O; accept the first prime N != p, N >= 23. Rigor: N prime and N*P = O with P != O gives ord(P) = N, and the Hasse interval is shorter than N, so #E(F_p) = N.",
+    "validation": "a unit test compares the BSGS order with a full point count on small fields"
+  },
+  "workload": {
+    "cells": "thirteen prime fields p = first prime >= 2^k for k in {10, 12, ..., 34}, one fresh prime-order curve each (SEEDS.json)",
+    "instances": "8 evaluator-only challenge scalars per cell, each solved cold by both arms",
+    "n_grid": "n = ceil(f * r^(1/4)) for f in {1.0, 1.5, 2.0, 3.0, 4.0}; the grid point with the lowest mean total charged ops is the cell's best n, reported with the full grid",
+    "target_cap": "at most 8n + 64 random targets per instance"
+  },
+  "accounting": {
+    "unit": "charged_field_ops, same counters as PR #2922; hash lookups charged one op each",
+    "components": ["factor base selection", "pair table build", "target generation", "queries", "elimination", "verification"],
+    "custody": "challenge scalars never reach a solver"
+  },
+  "analysis": {
+    "fits": "log-log least-squares slope of mean total charged ops at the best n against r, for table_ic and matched_rho, over all thirteen cells and over the cells with k >= 22",
+    "intervals": "bootstrap over instances for the table solver; matched rho reported as the mean of 8 instances",
+    "derived": ["table over rho ratio per cell", "best f per cell", "elimination and query shares at the best n"]
+  },
+  "no_algebraic_claim": "table_ic uses no algebra beyond group addition and is a generic reference."
+}

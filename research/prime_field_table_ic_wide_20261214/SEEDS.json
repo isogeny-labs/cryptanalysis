@@ -1,0 +1,113 @@
+{
+  "schema": "isogeny-labs/experiment-seeds/v1",
+  "study_id": "PRIME-FIELD-TABLE-IC-WIDE-20261214",
+  "master_seed_hex": "0x2b7e9c41d6a3f085",
+  "seed_width_bits": 64,
+  "seed_encoding": "unsigned big-endian hexadecimal",
+  "randomized_experiment": true,
+  "prng": {
+    "algorithm": "SHA-256 keyed domain separation, no stateful PRNG",
+    "library": "Rust sha2 0.10",
+    "initialization": "hash_words(domain, words) hashes domain bytes, one zero byte, then each u64 as eight big-endian bytes"
+  },
+  "instance_generation": {
+    "cell_seed_derivation": "cell_seed = first eight big-endian bytes of hash_words(\"prime-table-ic/v1/cell-seed\", [master_seed, p])",
+    "curve_stream": "select_prime_order_curve_bsgs(p, cell_seed): for attempt = 0..4095, a, b = 1 + word0(hash_words(\"prime-table-ic/v1/curve\", [cell_seed, p, attempt, 0 or 1])) mod (p-1); require nonzero discriminant; point P: for xi = 0.., x = word0(hash_words(\"prime-table-ic/v1/point\", [cell_seed, p, attempt, xi])) mod p, first x with x^3+ax+b a nonzero quadratic residue, y the smaller square root; baby-step giant-step over the Hasse interval for N with N*P = O; accept the first prime N != p, N >= 23",
+    "scalar_stream": "for i = 0..7, evaluator-only challenge scalar d_i = 1 + word0(hash_words(\"prime-table-ic/v1/scalar\", [cell_seed, p, i])) mod (r-1), never passed to a solver",
+    "target_stream": "table solver target t draws a, b = 1 + word0(hash_words(\"prime-table-ic/v1/ab\", [cell_seed, p, t, which])) mod (r-1) for which in {0, 1}; R = a*G + b*Q",
+    "base_choice": "the n points of smallest abscissa x >= 1 with x^3+ax+b a nonzero quadratic residue, y the smaller square root"
+  },
+  "cells": [
+    {
+      "cell": "tic-p1031",
+      "p": 1031,
+      "bits": 10,
+      "cell_seed_hex": "0x14dd8c7bbf52d40b",
+      "cell_seed_sha256": "19923e70e837866fdade4799a7f0144c87f19b4613b95ba17acefe8eaa972905"
+    },
+    {
+      "cell": "tic-p4099",
+      "p": 4099,
+      "bits": 12,
+      "cell_seed_hex": "0x02287c3a226a6e9b",
+      "cell_seed_sha256": "867a6554ce8865eaf6bf4914d4b1dde35fe26ba901895a494c7c6841ed2e3a81"
+    },
+    {
+      "cell": "tic-p16411",
+      "p": 16411,
+      "bits": 14,
+      "cell_seed_hex": "0x4ed08bc2618a35ba",
+      "cell_seed_sha256": "25a0e16941bf44eac0b6939695b21d41ed01e9bfccc90051a3af6acc9fc93ad2"
+    },
+    {
+      "cell": "tic-p65537",
+      "p": 65537,
+      "bits": 16,
+      "cell_seed_hex": "0xf4488d464c794ee9",
+      "cell_seed_sha256": "acbf5fc65215f9c20e2c231eb4fc8e9c4141a70e82121aec4d2d3617dba64548"
+    },
+    {
+      "cell": "tic-p262147",
+      "p": 262147,
+      "bits": 18,
+      "cell_seed_hex": "0xceb9d6ac97d06ad9",
+      "cell_seed_sha256": "bc11a625e140adf65d7da449526b6f6956aef39722ed3e0aeb263da11842cf4c"
+    },
+    {
+      "cell": "tic-p1048583",
+      "p": 1048583,
+      "bits": 20,
+      "cell_seed_hex": "0x480ba9b025865f7d",
+      "cell_seed_sha256": "8eccd8c38a20988449c4a0f9dfbe1b57643aa8319071f28c01781f8b6e311556"
+    },
+    {
+      "cell": "tic-p4194319",
+      "p": 4194319,
+      "bits": 22,
+      "cell_seed_hex": "0x61ffde88fa95c397",
+      "cell_seed_sha256": "44f9edafcf605138d21f7aa88ae6b444886ecdd5903be7b16bcac905e76b3eda"
+    },
+    {
+      "cell": "tic-p16777259",
+      "p": 16777259,
+      "bits": 24,
+      "cell_seed_hex": "0xa2761022d81fb8aa",
+      "cell_seed_sha256": "e96839ad281df9e9317188104e2ce2e6517c57b1ab19cfdc95e1e6c2dfe04f19"
+    },
+    {
+      "cell": "tic-p67108879",
+      "p": 67108879,
+      "bits": 26,
+      "cell_seed_hex": "0xbdaa5466e1069113",
+      "cell_seed_sha256": "dac30f7ed1bb2705b64074a90afafd2ac99e151b90f8c2638958e57a04cda5dc"
+    },
+    {
+      "cell": "tic-p268435459",
+      "p": 268435459,
+      "bits": 28,
+      "cell_seed_hex": "0x449f08628b6a66d8",
+      "cell_seed_sha256": "88ed61b6b920d24f4f7a67f08b31b725407775aa26e12de5b1435097a84f6fdb"
+    },
+    {
+      "cell": "tic-p1073741827",
+      "p": 1073741827,
+      "bits": 30,
+      "cell_seed_hex": "0xd7a4b9585294aa9e",
+      "cell_seed_sha256": "5910a0bde0189d474d410830020564473b121119d03ae9a71f5873ee8c9d9071"
+    },
+    {
+      "cell": "tic-p4294967311",
+      "p": 4294967311,
+      "bits": 32,
+      "cell_seed_hex": "0x14f60ea3647f99cb",
+      "cell_seed_sha256": "99eea088a1521f81dded464a3f44e27c3635ed8356c5590810aa37edace6680f"
+    },
+    {
+      "cell": "tic-p17179869209",
+      "p": 17179869209,
+      "bits": 34,
+      "cell_seed_hex": "0x14b149cb4f61d969",
+      "cell_seed_sha256": "4d079085a1c70d3285dba3e7671842773bbd65ec2f558aa57427ed4c33e04cd9"
+    }
+  ]
+}
