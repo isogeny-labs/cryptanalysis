@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="650" viewBox="0 0 1200 650">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#555"/>
+    </marker>
+    <style>
+      .title { font: 700 27px Georgia, serif; fill: #222; }
+      .subtitle { font: 16px Georgia, serif; fill: #555; }
+      .head { font: 700 18px Georgia, serif; fill: #222; }
+      .body { font: 15px Arial, sans-serif; fill: #333; }
+      .small { font: 13px Arial, sans-serif; fill: #444; }
+      .tiny { font: 12px Arial, sans-serif; fill: #555; }
+      .box { fill: #fafafa; stroke: #777; stroke-width: 1.4; }
+      .proof { fill: #f1f1f1; stroke: #444; stroke-width: 1.6; }
+      .measure { fill: #fff; stroke: #888; stroke-width: 1.2; }
+      .arrow { stroke: #555; stroke-width: 1.6; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <text x="600" y="40" text-anchor="middle" class="title">Auxiliary-torus relation-solving barrier</text>
+  <text x="600" y="67" text-anchor="middle" class="subtitle">P-256: the factor base exists; the coupled relation solver remains the obstruction</text>
+
+  <rect x="35" y="100" width="245" height="120" class="box"/>
+  <text x="157" y="128" text-anchor="middle" class="head">Field structure</text>
+  <text x="157" y="157" text-anchor="middle" class="body">v₂(p + 1) = 96</text>
+  <text x="157" y="184" text-anchor="middle" class="body">N = 2ˢ, s ≤ 96</text>
+  <text x="157" y="207" text-anchor="middle" class="small">quadratic Chebyshev tower</text>
+
+  <rect x="355" y="100" width="245" height="120" class="box"/>
+  <text x="477" y="128" text-anchor="middle" class="head">Factor base</text>
+  <text x="477" y="157" text-anchor="middle" class="body">Xₙ = {u : Tₙ(u) = 1}</text>
+  <text x="477" y="184" text-anchor="middle" class="body">B ≈ N/4</text>
+  <text x="477" y="207" text-anchor="middle" class="small">explicit construction succeeds</text>
+
+  <rect x="675" y="100" width="490" height="120" class="proof"/>
+  <text x="920" y="128" text-anchor="middle" class="head">Coupled Semaev relation system</text>
+  <text x="920" y="158" text-anchor="middle" class="body">Sₘ₊₁(x₁,…,xₘ,x_R) = 0, Hₙ(xᵢ) = 0</text>
+  <text x="920" y="188" text-anchor="middle" class="small">low-degree membership alone does not solve the coupled system</text>
+
+  <path d="M280 160 L345 160" class="arrow"/>
+  <path d="M600 160 L665 160" class="arrow"/>
+
+  <rect x="70" y="275" width="490" height="145" class="proof"/>
+  <text x="315" y="305" text-anchor="middle" class="head">Proof: coefficient-linear determinants</text>
+  <text x="315" y="338" text-anchor="middle" class="body">grid norm has coefficient degree hᵐ</text>
+  <text x="315" y="369" text-anchor="middle" class="body">matrix dimension ≥ hᵐ</text>
+  <text x="315" y="397" text-anchor="middle" class="small">not a lower bound on arbitrary specialized zero-tests</text>
+
+  <rect x="640" y="275" width="490" height="145" class="proof"/>
+  <text x="885" y="305" text-anchor="middle" class="head">Proof: exact Chebyshev enumeration</text>
+  <text x="885" y="338" text-anchor="middle" class="body">Bᵐ⁻¹ leaves per target, γ = m − 1</text>
+  <text x="885" y="369" text-anchor="middle" class="body">relations + sparse LA: Õ(n + B²)</text>
+  <text x="885" y="397" text-anchor="middle" class="small">optimized total Õ(n), versus Pollard Õ(√n)</text>
+
+  <path d="M790 220 C700 245 550 245 440 275" class="arrow"/>
+  <path d="M1010 220 C1000 245 960 250 930 275" class="arrow"/>
+
+  <text x="55" y="465" class="head">P-256 extrapolation at m = 5, B = n¹ᐟ⁶ (log₂ work)</text>
+  <text x="70" y="502" class="body">Pollard rho</text>
+  <rect x="250" y="482" width="341" height="27" fill="#777"/>
+  <text x="610" y="502" class="body">128.33 group operations</text>
+  <text x="70" y="550" class="body">Torus leaf searches</text>
+  <rect x="250" y="530" width="682" height="27" fill="#bbb" stroke="#555"/>
+  <text x="950" y="550" class="body">256.00 leaves</text>
+  <text x="250" y="580" class="small">Same asymptotic field-operation model; fixed-m constants and per-leaf tower work are additional.</text>
+
+  <rect x="55" y="600" width="1090" height="32" class="measure"/>
+  <text x="600" y="622" text-anchor="middle" class="tiny">Measured toy norms (m = 3): N = 4 → 93/109 nonzero; N = 8 → 472/501; N = 16 → 2865/2917. All attain degree 4h³.</text>
+
+  <text x="55" y="647" class="tiny">Sources: Semaev (2004/031); Petit–Kosters–Messeng (PKC 2016); exact Rust controls in this research directory.</text>
+</svg>
