@@ -1,0 +1,17 @@
+# Resume cryptanalysis PR 2933
+## Goal
+Check a second proper cubic cover for the order-11 CM19 example.
+## Lead / hypothesis
+Crypto #3904 and #5302 predict denominator F. Reject a mismatch or projection failure.
+## Spec
+research/cm19_complement_20261215/PROTOCOL.md. Exhaustive fixed F7, no sampling.
+## State
+Build A stopped at missing root C sources. Build B lacked cuda header. Hydrated tracked dependencies. Rust source in suite/src/cryptanalysis/cm19. See DERIVATION.md and PROTOCOL.md. Build C has an unused import and requires a status fix. No evaluator calls. Prior report in crypto #8348.
+## Next steps
+In cryptanalysis use CHECKPOINT_TRANSPORT=git scripts/checkpoint.sh gate then cd suite and cargo build --locked --release --bin ca-icx. Follow PROTOCOL.md and retain all diagnostics.
+## Runs in flight
+None.
+## Stop and success conditions
+Stop on invalid identities or controls. Fixed CLI only with one worker, 120 seconds, 2 GiB. No paid runs.
+## Open questions
+Proper proof, geometric kernel and complete costs remain open.
