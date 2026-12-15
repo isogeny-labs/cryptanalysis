@@ -465,3 +465,47 @@ fn split_graph_fresh_and_verify_cli_expose_frozen_contracts() {
         .status
         .success());
 }
+
+#[test]
+fn cm19_complement_coordinates() {
+    let report = run_json(&["cm19-complement"]);
+    assert_eq!(report["f"], serde_json::json!([1, 3, 1, 1]));
+    assert_eq!(report["fibres"].as_array().unwrap().len(), 11);
+    assert_eq!(report["classes"].as_array().unwrap().len(), 121);
+}
+
+#[test]
+fn cm19_prior_classes() {
+    use std::collections::BTreeSet;
+    let data = run_json(&["cm19-complement"]);
+    let mut actual = BTreeSet::new();
+    for row in data["classes"].as_array().unwrap() {
+        let u = row[2].as_array().unwrap();
+        let v = row[3].as_array().unwrap();
+        let point = |i: usize| {
+            row[i]
+                .as_array()
+                .map_or_else(|| "O".to_string(), |xy| format!("{}:{}", xy[0], xy[1]))
+        };
+        let coefficient =
+            |a: &[serde_json::Value], i: usize| a.get(i).map_or(0, |x| x.as_u64().unwrap());
+        let key = format!(
+            "{},{},{},{},{},{},{},{}",
+            u.len() - 1,
+            u[0],
+            coefficient(u, 1),
+            coefficient(v, 0),
+            coefficient(v, 1),
+            point(4),
+            point(5),
+            row[8].as_str().unwrap()
+        );
+        assert!(actual.insert(key));
+    }
+    assert_eq!(actual.len(), 121);
+    for row in include_str!("fixtures/cm19-classes.csv").lines().skip(1) {
+        let fields: Vec<_> = row.split(',').collect();
+        assert!(actual.remove(&fields[1..9].join(",")), "{row}");
+    }
+    assert!(actual.is_empty());
+}

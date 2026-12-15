@@ -62,6 +62,8 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 enum Action {
+    /// Check the complementary cubic map on the fixed CM19 curve over F7.
+    Cm19Complement,
     /// Compute the reduced lex S4 basis and field counts on a shared domain.
     SummationGb(summation_gb::SummationGbArgs),
     /// Horizontal ℓ-isogeny class of a prime-field curve: verified
@@ -1059,6 +1061,7 @@ fn update_cmd(args: &UpdateArgs) -> Result<Value, String> {
 
 fn execute(cli: &Cli) -> Result<Value, String> {
     match &cli.command {
+        Some(Action::Cm19Complement) => Ok(crate::cryptanalysis::cm19::check()),
         Some(Action::SummationGb(a)) => summation_gb::run(a),
         Some(Action::IsogenyClass(a)) => {
             let report = isogeny_class::run(a)?;

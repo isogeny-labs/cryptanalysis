@@ -1,0 +1,12 @@
+\input{history-common}
+\begin{document}
+\heading{DETECTION  /  U--V}{How much torsion distinguishes the maps?}
+On the full $3^m$-torsion, any two distinct histories of the same length differ through depth $2m-2$ for $m\geq2$. The first possible collision is exactly one step later. For $m=1$ it occurs at depth two.
+\plot{threshold}
+\small Each bar is a measured first collision depth. Labels give the number of unordered colliding pairs at that depth. Precision ten was held out from the initial enumeration.\normalsize
+\subhead{A rule for every first collision}
+For $m\geq2$ choose any prefix of length $m-2$. Append one bit, then the prefix in reverse order with its bits complemented, then any two final bits. Changing only the middle bit leaves the torsion action unchanged. These are all the collisions at the boundary. The input kernel determines the prefix and the output direction determines the suffix. See the \evid{formal/CM19/Boundary.lean}{formal equality} and \evid{README.md}{written necessity argument}.
+\subhead{A separate tenth level}
+The \evid{precision-u/tests.stdout}{first run} at \texttt{dd6e1c95c} compared both matrix columns through level nine. The \evid{boundary-v/tests.stdout}{pair check} at \texttt{c11fca174} grouped matrices before looking at predicted labels. At level ten all 524,288 histories of length 19 yielded 523,264 actions. The 1,024 doubletons matched exactly. All 8,192 interior bit controls broke equality. See the \evid{boundary-v/run.sh}{command} and \evid{boundary-v/inputs.sha256}{input hashes}.
+\runinfo
+\end{document}

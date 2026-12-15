@@ -1,0 +1,18 @@
+\input{common}
+\newcommand{\liftdata}[2]{\href{https://github.com/isogeny-labs/cryptanalysis/blob/094724661f8641488f6a33055718d9aa631e6a2e/research/cm19_complement_20261215/#1}{#2}}
+\begin{document}
+\heading{CHAIN  /  M}{When do the kernel points become rational?}
+The kernel at depth $n$ first becomes fully rational over an extension of degree $4\cdot 3^{n-1}$. For degrees indivisible by four, the identity is the only rational kernel point at every depth. This explains why the chain is bijective on the prime-field group.
+\plot{fields}
+\small Each column shows a multiple of four from 4 through 108. The other 81 degrees each gave one point at every depth. Darker cells show more rational points.\normalsize
+\subhead{The fourth power controls the answer}
+The kernel is a graph over $E[3^n]$. A point is rational in extension degree $e$ exactly when $\pi^e$ fixes it. Modulo three, Frobenius satisfies the irreducible polynomial $X^2+1$. Its fourth power satisfies
+\[
+ \pi^4=1+3U,\qquad U=5(\pi-1),\qquad U(-4-\pi)=55.
+\]
+So $U$ is invertible modulo three. Cubing raises the power of three by one and preserves the normalized coefficient modulo three. If $e=4\cdot3^r m$ with $3\nmid m$, the kernel has $9^{\min(n,1+r)}$ rational points. See the \liftdata{formal/CM19/Lift.lean}{formal ring identities} and \liftdata{README.md}{geometric argument}.
+\subhead{Independent checks and limits}
+At revision \texttt{c87c4acb} the test enumerated vectors modulo $3^n$ for depths one through four. It applied the companion matrix successively through degree 108. All \liftdata{fields-m/tests.stdout}{432 fixed counts} matched. The level-one check also permuted the actual quartic coordinates. Higher levels use the matrix representation alone. No statistical sampling or timing comparison applies.
+\par The \liftdata{fields-m/run.sh}{test} used Rust 1.99.1 on the shared CPU with one worker, 120 seconds and 2 GiB. The \liftdata{fields-m/inputs.sha256}{input digests} and \liftdata{fields-m/guards}{verification log} identify the source and dependencies.
+\footnoteinfo
+\end{document}

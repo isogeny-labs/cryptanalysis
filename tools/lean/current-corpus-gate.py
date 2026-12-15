@@ -1013,6 +1013,10 @@ def check_new_hasse() -> str:
 # change here is a gate change (AGENTS.md, "Mathematical results should
 # include Lean proofs").
 CORE_LEAN_PROJECTS = {
+    "research/cm19_complement_20261215/formal": {
+        "toolchain": "leanprover/lean4:v4.34.1",
+        "library": "CM19",
+    },
     "research/handbook-ff-ic-ideas-20261103/formal": {
         "toolchain": "leanprover/lean4:v4.34.1",
         "library": "HandbookIC",

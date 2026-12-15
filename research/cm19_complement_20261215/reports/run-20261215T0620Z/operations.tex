@@ -1,0 +1,14 @@
+\input{common}
+\newcommand{\record}[2]{\href{https://github.com/isogeny-labs/cryptanalysis/blob/25bcc59865db83c08008f77f08f9c33854e8df9d/research/cm19_complement_20261215/#1}{#2}}
+\begin{document}
+\heading{RUN  /  20261215T0620Z}{Checking a table by Frobenius orbits}
+Given the same nine points, can we recover all 81 certificates with less field arithmetic? The exhaustive check solves a system for each pair. The orbit check solves 21 and transports the results. Both produced the same nine witnesses and 72 negatives as the quartic calculation.
+\plot{counts}
+\small Each bar counts source operations in the prime field. Inversions already contribute five multiplications each. The repeat uses a fresh cache.\normalsize
+\subhead{Why the difference survives setup}
+Both arms spend 43,306 multiplications and 23,852 additions constructing the inputs and 18 fibres. The orbit method avoids 60 eliminations and six successful back substitutions with norm checks. After charging the permutation and transport, the saving is 72,596 multiplications and 33,296 additions. The \record{README.md}{loop derivation} accounts for the same difference independently.
+\subhead{Boundary and controls}
+Each system has twelve equations in eight digits over $\mathbb F_7$. The test checks rank, orbit closure and every output digit. It counts operations on constants and zeroes. It excludes point generation, memory, lookups and final record comparison. These deterministic counts give no timing or discrete logarithm cost. The shared CPU also ran a release build.
+\par Both arms used revision \texttt{0614c60e}, Rust 1.99.1, one test worker, a 120-second cap and 2 GiB of address space. See the \record{PROTOCOL.md}{protocol}, \record{counts-i/run.sh}{invocation}, \record{counts-i/tests.stdout}{raw rows}, \record{counts-i/inputs.sha256}{input digests}, \record{counts-i/guards}{guards} and \record{counts-i/cpu.json}{host}.
+\footnoteinfo
+\end{document}

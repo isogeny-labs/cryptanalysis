@@ -1,0 +1,25 @@
+\input{common}
+\begin{document}
+\heading{RESULTS  /  01}{A complementary cubic preserves the scalar}
+On this order-eleven elliptic curve, the second degree-two projection recovers every input after the new cubic pullback. The earlier cubic projection sends every one of those images to the identity. The choice of projection therefore determines whether the chain retains any information.
+\plot{projections}
+\subhead{A coordinate formula over the prime field}
+On $D:Y^2=6W^6+2W^4+1$ and $E:v^2=u^3+2u+6$ over $\mathbb F_7$, put
+\[
+ F=W^3+W^2+3W+1,\quad N=6W^3+5,\quad R=2W^3+W^2+6W+1.
+\]
+The generic group sum $K=3p_2+(\pi+1)H_3$ gave $(N/F,YR/F^2)$. An independent derivation used the pole orbit, the infinity chart and three finite values. Here $p_2=(1/W^2,Y/W^3)$ and $\pi$ is seventh-power Frobenius. The previous cubic $H_3$ is specified in the linked derivation.
+\subhead{Why the same relation survives}
+Let $c=p_2^*$, $d=H_3^*$, $w=\pi+2$ and $b=1-w$. The adjoint of $w$ is $b$, so $\delta=K^*=3c-dw$. From $c^\dagger c=2$, $c^\dagger d=b$ and $bw=5$, the composite $c^\dagger\delta$ is the identity. Thus $\delta(Q)=[n]\delta(G)$ exactly when $Q=[n]G$. In contrast $d^\dagger\delta=0$.
+The \study{test-f/tests.stdout}{six release tests} include every rational input, 121 pair sums, a comparison with the historical class file and the extension-field test on page two. At each branch value $(4,\pm1)$ the monic fibre is $(W-5)^2(W-6)$. Multiplicity matters.
+\footnoteinfo
+\newpage
+\heading{RESULTS  /  02}{Nine pairs lie in the geometric kernel}
+Every pair of rational inputs produced a distinct class. That finite table misses the geometric kernel because the nonzero three-torsion is only visible over the quartic extension. For $S(P,Q)=dP+\delta Q$ the predicted kernel is the graph $(wQ,Q)$ on $E[3]$.
+\plot{kernel}
+\subhead{Check by actual divisors}
+The \src{suite/src/cryptanalysis/cm19/kernel.rs}{quartic test} uses $i^2=-1$ and $z^2=2+i$. It forms the two degree-three fibres and searches for a function $Y-A(W)$ with their sum as zero divisor. Six congruences determine at most one cubic $A$. A separate norm test enforces every multiplicity and excludes cancellation at infinity. Only then does the code compare with the graph. The \study{qualification/cli.stdout}{complete record} contains nine witnesses and 72 negatives. Substituting the identity for Frobenius predicts $P=O$ for every $Q$, which fails for each nonzero $Q$.
+\subhead{Evidence boundary}
+The \study{lean-evidence-2/audit.log}{expanded Lean audit} covers six coordinate identities, seven algebraic implications and one generated equation. The geometric interpretation still relies on the written argument. The native checks are from the same producer. Stable Clippy failed on the same 41 library diagnostics on the base and feature branch. See the preparation report.
+\footnoteinfo
+\end{document}

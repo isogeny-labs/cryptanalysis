@@ -1,0 +1,23 @@
+\input{common}
+\begin{document}
+\heading{PREPARATION}{Which checks reached the evaluator?}
+The suite build and lint checks below produced no new curve evaluation. Each row records an attempt to prepare or check the executable. The diagram shows what the later coordinate controls are intended to distinguish.
+\plot{projections}
+\subhead{Build and test history}
+\begin{tabular}{@{}llp{11.5cm}@{}}
+\toprule
+Stage & Exit & Observation \\
+\midrule
+A & 101 & Missing root C sources in sparse checkout. \\
+B & 101 & The C binding also includes a header from the CUDA directory. \\
+C & 0 & Release build completed. Unused import and missing CLI status were corrected before execution. \\
+D & 101 & Strict Clippy found 40 errors outside the changed files. \\
+E & 101 & The merged library needed an additional tracked binary fixture. \\
+\bottomrule
+\end{tabular}
+\subhead{Control for the lint failure}
+Release Clippy with warnings denied on Rust 1.100.1 stopped on 41 errors on both clean base 73869955 and feature fd746d92. From the first error onward the complete diagnostics agree byte for byte. Earlier progress differs by checkout. The lint gate remains red and later targets were not all checked.
+\subhead{Provenance}
+Use the source field and stderr in each attempt directory. The \href{https://github.com/isogeny-labs/cryptanalysis/blob/efe40a93/research/cm19_complement_20261215/compare-lint.sh}{comparison script} checks compiler metadata, argv and the error streams. A through E used Rust 1.99.1 on the cloud CPU workspace. No certified timing isolation. No randomized workload or comparable performance values.
+\footnoteinfo
+\end{document}

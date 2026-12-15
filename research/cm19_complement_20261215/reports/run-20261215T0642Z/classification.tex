@@ -1,0 +1,14 @@
+\input{common}
+\newcommand{\obs}[2]{\href{https://github.com/isogeny-labs/cryptanalysis/blob/89260fa23bf3978a37ca25cc0c38f21748f72a18/research/cm19_complement_20261215/#1}{#2}}
+\begin{document}
+\heading{CHAIN  /  N--O}{Only one residue slope loses information}
+Each primitive pair of endomorphisms $(\alpha,\gamma)$ encodes a point $Q$ as $(\alpha Q,\gamma Q)$. Of the ten projective slopes modulo three, only $(w:1)$ has a nontrivial kernel. The amount of information lost depends on how the slope lifts to higher powers of three.
+\plot{slopes}
+\small Cells count lines modulo 81. Navy counts injective lines. Teal counts lines with nontrivial kernel. Gray means no line has that kernel size. All 7,290 lines and all 6,561 input vectors on each line were checked at each depth.\normalsize
+\subhead{How to tell whether a line survives}
+Write $t=3^n$, $k=(t-1)/2$ and $w=\pi+2$. From the two output coordinates $X,Y$ we obtain both $(2\alpha+w\gamma)Q$ and $tQ$. These quantities also determine both outputs. The kernel is therefore exactly the common kernel of the two multipliers. The \obs{formal/CM19/Lines.lean}{formal identities} and \obs{README.md}{written proof} give the integral inverse when the invariant multiplier is a unit modulo three.
+\subhead{Controls}
+All 32 coprime integer lines in the box $[-3,3]^2$ passed the \obs{lines-n/tests.stdout}{first test}. The outer runner reported an unexplained status 1 after Cargo recorded success. The \obs{lines-n-check/tests.stdout}{bounded replay} passed. The \obs{slopes-o/tests.stdout}{expanded Cargo run} at \texttt{86ae6bed} passed all eight tests. The higher levels use the companion representation. This is an exhaustive finite comparison with no timing inference.
+\par Both runs used Rust 1.99.1 on the shared CPU. See the \obs{slopes-o/command}{command}, \obs{slopes-o/inputs.sha256}{inputs}, \obs{slopes-o/guards}{guards} and \obs{lint-o/command}{isolated lint}. The library lint blocker remains separate.
+\footnoteinfo
+\end{document}

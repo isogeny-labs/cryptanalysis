@@ -1,0 +1,14 @@
+\input{common}
+\newcommand{\latest}[2]{\href{https://github.com/isogeny-labs/cryptanalysis/blob/3443e0fb74d1d594398331e3f8935824422ee14d/research/cm19_complement_20261215/#1}{#2}}
+\begin{document}
+\heading{CHAIN  /  K--L}{Five steps return every rational pair}
+On this curve the two cubic pullbacks followed by the mixed projections give a permutation. Eleven pairs stay fixed. The other 110 have period five. One of the 22 cycles below shows why discarding a coordinate can be destructive.
+\plot{cycle}
+\small Each arrow reads the \study{qualification/cli.stdout}{archived} $p_1$ and $K$ pushes of the class attached to the displayed pair. $O$ denotes the identity. At the top only the second coordinate survives.\normalsize
+\subhead{A coordinate system without scalar division}
+Put $D(P,Q)=H_3^*P+p_2^*Q$. The pairing identities give $R D=1$ for $R=(p_{1*},K_*)$. Equal dimension and properness give the opposite inverse. This identifies the unpolarized Jacobian with a product. Its polarization has nonzero cross terms. The \latest{mixed-k2/tests.stdout}{mixed control} matched 121 classes, their negatives and 14,641 ordered sums. All 110 off-diagonal swaps failed. The \latest{mixed-k/compile.stderr}{first compile} stopped on an unused routine.
+\subhead{An invariant and a limitation}
+With $w=\pi+2$ the two-cubic map in these coordinates takes $(P,Q)$ to $(P-wQ,3Q)$. It preserves $2P+wQ$. After $n$ steps the kernel is the graph of $(1+3+\cdots+3^{n-1})w$ on $E[3^n]$. This growing geometric kernel coexists with a rational permutation. The \latest{chain-l/tests.stdout}{replay} found ten losses of the first coordinate at each depth and fifty distinct affected inputs. All 1,331 scalar checks passed.
+\par The \latest{formal/CM19/Chain.lean}{Lean argument} covers the abstract iteration. The geometric bridge remains a \latest{README.md}{written proof}. The \latest{mixed-k2/run.sh}{K2} and \latest{chain-l/run.sh}{L} tests used a single worker, Rust 1.99.1, 120 seconds and 2 GiB each on the shared CPU. These are exhaustive correctness checks.
+\footnoteinfo
+\end{document}
