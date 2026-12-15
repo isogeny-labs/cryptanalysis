@@ -1,0 +1,37 @@
+# Shared affine completion of the multiset grid
+
+On all 455 sorted triples over F13, retain the 29 coordinates of [#2865](../multiset_quadratic_grid_20261214/) and append 425 indicators. The shared graph now has ambient degree of regularity two and needs one affine constraint per input. This is the sharp endpoint for this full function algebra. The price is 454 variables and a representation that makes site values easy to read. [pcc:unverified]
+
+## Interpolation and sharpness
+
+Write A for the evaluation of 1 and the retained variables in order, starting with the elementary symmetric u,v,r and continuing with nine quintics and seventeen sextics. For 30 sites F with H = A[F] invertible, take the indicators of the remaining sites in ascending order. For any function y use coefficients c = H⁻¹ y[F] followed by y[p] − A[p]c at each remaining site p. Restricting to the frame and then to its complement proves uniqueness. [pcc:unverified]
+
+For elementary degree at most 12, substitution gives individual degrees at most 12 in the three roots. If the result vanishes at the sorted triples it vanishes everywhere by symmetry, hence is zero by successive univariate interpolation. The lex leaders of u^a v^b r^c have distinct exponent vectors (a+b+c,b+c,c). Thus elementary evaluation is injective and in degree through 12 it is bijective by dimension C(15,3) = 455. For any nonzero polynomial of degree d ≤ 12, multiplying by polynomials through degree 12−d gives an injective family supported on its nonzero sites, by the domain property and this same interpolation. Its support therefore has size at least C(15−d,3). Every indicator needs degree 12. [pcc:unverified]
+
+The first 455 graded monomials through degree two in the retained variables (lexicographic nondecreasing factor lists in each degree) have evaluation determinant 5 mod 13. Each has elementary degree at most 12. Inverting this matrix and taking the 425 corresponding columns gives explicit polynomial definitions meeting the bound. Definitions are certificates outside the equation list. [pcc:unverified]
+
+Use one monic rule per quadratic product with the unique affine tail. Old products use interpolation, a retained variable times an indicator gives its site value times the indicator, and indicator products are idempotent on the diagonal and zero elsewhere. Degree reduction spans the quotient by the 455 affine terms. Their evaluation is bijective, so the ideal is the full graph ideal. The ideal of highest homogeneous parts first fills a whole degree at two. Conversely, filling degree two permits degree reduction to affine terms, so any such ambient presentation needs at least 454 variables, or 425 more here. Definitions through degree 11 could span at most C(14,3) = 364 dimensions. These lower bounds require the whole grid. [pcc:unverified]
+
+## Frame selection and support
+
+[Protocol](protocol.txt) fixes the starts and tie order. Count every head and nonzero tail coefficient including constants. For frame slot j the departing site's indicator has coefficients d given by column j of H⁻¹ and its negative evaluation off the frame. Exchanging with outside coordinate p is legal exactly when d[p] is nonzero. A tail v then gets coefficient v[p]/d[p] on the departing indicator and loses this multiple of d at every other coordinate. Search counts cancellations by ratios, adjusting mixed products by the departing minus entering site's retained support. [pcc:unverified]
+
+The lex start went 294,229 → 293,829 → 293,715. The high-weight start went 297,690 → 297,070 → 296,811. The independent check compares scaled columns directly for every legal exchange of the winner. Of 12,750 pairs, 10,976 were legal and the smallest increase was 46. This proves strict local optimality. [pcc:unverified]
+
+For a lower bound over **all** such frames, take 103,285 heads, 425 diagonal tails and at least the sum of the 425 smallest retained site weights for mixed products. For each old product f, the verifier checks a nonzero indicator component in the winning basis, proving f lies outside the old affine span. Thus for every frame its residual after fitting has degree at most D = max(6, sum of factor degree bounds) and is nonzero. Its support lies off the frame. If the fit is nonzero add at least 1 + C(15−D,3) terms, otherwise add the support of f. Summing the smaller alternative gives a total lower bound of 122,231. The gap to global optimality remains open. [pcc:unverified]
+
+## Imposing one parameter
+
+Before seeing a parameter, interpolate all 35 sums of distinct permutations of exponent triples in 0 through 4. The Rust stage reads only this map and the fixed symbolic input generator. It checks symmetry and the exponent limit, then combines rows using one coefficient per orbit. No target quotient, surviving site list or target-dependent basis enters generation. The affine constraint q exposes all site values via a 30-entry dot product plus at most one correction per site. In particular, the outside coefficients are residuals. [pcc:unverified]
+
+In the span of monomial multiples with product degree at most two, reduce q times every affine term by the shared rules. Affine terms represent all functions, so the resulting rows span exactly the functions vanishing on the zero fiber by pointwise division off that fiber. Together with the graph rows this gives every relation through two in one span. Degree one supplies only q and misses relations since the codimensions are 398 through 429. The highest parts still first fill degree two. The [rank check](summary.csv) eliminates the coefficient rows built from the rules and compares against independent Sylvester determinants at every site. [pcc:unverified]
+
+## Accounting and replay
+
+The shared table has 178,642 nonzeros in 435 × 455 old tails, 11,363 mixed coefficients and 425 diagonal coefficients. All 90,100 distinct indicator pairs vanish. The compact rules file stores 210,250 bytes with implicit heads and indicator products. Definition and orbit blocks contain 177,410 of 193,375 and 11,102 of 15,925 nonzeros. Setup also uses a 455 × 500 byte evaluation array, six 30-site search frames, a final interpolation pass and one 455-square inversion. [pcc:unverified]
+
+Across thirteen inputs, symbolic expansion counts 12,219 multiplications and 14,210 additions. Translation adds 187,915 of each (413 active orbits times 455). Constraints use 4,709 of 5,915 slots. Against #2865 the direct common support falls from 1,889,856 to 293,715 and the selected constraint support from 77,998 to 4,709. The number of common equations grows from 4,505 to 103,285. These are representation counts with no runtime conclusion. [pcc:unverified]
+
+Run `./replay.sh` here with the lab wrappers or use the focused workflow. Supply a new output directory to export the pinned blocks and frame trace. Coefficients are bytes in 0 through 12, row major. Rules store lexicographic retained pairs then outside-site-major mixed values. Definitions use the 455 monomials above. The map uses sorted exponent triples. Replay checks the direct graph at all sites using the indicator identities, every definition and orbit, and all thirteen constraints. [AffineGrid.lean](AffineGrid.lean) checks capacity implications and conditional reconstruction. The interpolation, support and ideal arguments and finite computations are outside Lean. [pcc:unverified]
+
+PCC-20261214-028961 awaits independent verification. [pcc:unverified]

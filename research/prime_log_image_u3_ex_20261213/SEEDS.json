@@ -1,0 +1,19 @@
+{"experiment-seeds/v1": {
+ "created": "2026-12-14T02:24:40Z",
+ "prng": {"name": "splitmix64", "version": "1"},
+ "root": "b50e440fd4a072efdf16198c3dadab21",
+ "derivation": "child_seed(label) = big-endian u64 of the first 8 bytes of SHA256(utf8(label) || utf8(root_hex)); cell stream label = '<stream>/p<p>/c<curve_index>/<family>'; the splitmix64 state is initialised to child_seed",
+ "streams": {
+  "curve": "none: deterministic search (smallest b with prime order, then the next two for replicates); no randomness",
+  "factor_base": "factor_base/p<p>/c<i>/split_graph  (choice of 12 x-values and signs for the interpolated graph h)",
+  "targets": "none: statistics only, the log table is the complete group, no DLP target exists",
+  "null_permutations": "null_permutations/p<p>/c<i>/<family>  (25 ordinary / 40 CM random negation-closed subsets of identical size, drawn in order)",
+  "aa_control": "aa_control/p<p>/c<i>  (one extra independent random negation-closed set scored as if it were a family; not part of the null pool)"
+ },
+ "instances": {
+  "ordinary": {"equation": "y^2 = x^3 + 3x + b", "primes": [1279, 2017, 3329, 4099, 8191], "rule": "first 3 values of b (b=1,2,...) with N=#E prime, N != p, j not in {0,1728}; the 3 are the independent replicate curves", "fixture": "public-synthetic"},
+  "cm_j0": {"equation": "y^2 = x^3 + b", "primes": [1999, 2017], "rule": "smallest b with #E prime and != p", "fixture": "public-synthetic-cm-control"},
+  "cm_j1728": {"equation": "y^2 = x^3 + a x", "rule": "smallest prime p > 1900 with p = 1 mod 4 and smallest a for which #E = h*N, N prime, h in {2,4} (prime total order is impossible: (0,0) is 2-torsion); the log table is that of the order-N subgroup", "fixture": "public-synthetic-cm-control"}
+ },
+ "held_out": {"reserved": true, "derived_only_after_freeze": true, "note": "no held-out DLP inputs exist in this experiment; the three independent replicate curves per p are fixed here by the rule above before any statistic is computed"}
+}}

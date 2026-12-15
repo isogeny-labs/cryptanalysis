@@ -1,0 +1,40 @@
+# V1c addendum (PR #2794): msolve re-solve of stream-selected recorded cells ; 2026-12-14T22:31:54Z ; taskset=400000 ; qrs-tower binary (rebuilt here) 62c320611570b6489ccf8766f46956919b7ebeb21db9b901ce2c07e6f7a410a1 ; data = fresh worktree at merge commit 9e5ca5b25 (hydrated rows pointer-verified) ; PATH forced to /usr/bin first so that the driver's `exec msolve` resolves to the protocol's solver (version 0.9.4) ; solver timeout 60 s per call as recorded, --reps 1 (one solver call per target; timing repeats are not needed for structural fields)
+msolve_recheck stream f94c0f44be394096…, splitmix64 state 0xf94c0f44be394096, K=8
+candidate cells (inst, m, t, arm, rank) with finished generic-UNSAT rows: 154
+  selected D1 m=2 t=6 arm=split1 rank=0 (2 recorded rows; QRS arm)
+  selected D1 m=3 t=2 arm=expE rank=0 (2 recorded rows; QRS arm)
+  selected D1 m=5 t=4 arm=split1 rank=0 (1 recorded rows; QRS arm)
+  selected K1 m=2 t=6 arm=pkm rank=0 (2 recorded rows; PKM_BAL reference arm)
+  selected K1 m=2 t=6 arm=split1 rank=0 (2 recorded rows; QRS arm)
+  selected K1 m=3 t=4 arm=quad rank=0 (2 recorded rows; QRS arm)
+  selected K1 m=4 t=3 arm=split1 rank=0 (2 recorded rows; QRS arm)
+  selected K3 m=2 t=7 arm=sharedF rank=0 (2 recorded rows; QRS arm)
+msolve resolved from /usr/bin: (version line not found)
+  D1 m=2 t=6 arm=split1 target unsat: status Some("unsat") D Some(4.0) cols Some(682.0) input_sha256 None — AGREE
+  D1 m=2 t=6 arm=split1 target sat: status Some("sat") D Some(4.0) cols Some(682.0) input_sha256 None — AGREE
+  (cell wall 0.1 s, 2 rows regenerated)
+  D1 m=3 t=2 arm=expE target unsat: status Some("unsat") D Some(3.0) cols Some(47.0) input_sha256 Some("b39666dd0a7974d1") — AGREE
+  D1 m=3 t=2 arm=expE target sat: status Some("sat") D Some(3.0) cols Some(47.0) input_sha256 Some("f182f78f2237f6ee") — AGREE
+  (cell wall 0.0 s, 2 rows regenerated)
+  D1 m=5 t=4 arm=split1 target sat: split arm, 3 branches finished in both runs and agree per branch, 1 branch(es) finished in only one run (timeout censoring); row-level max_cols recorded Some(13215.0) vs re-solved Some(15070.0) is completion-dependent
+  D1 m=5 t=4 arm=split1 target sat: status Some("sat") D Some(7.0) cols Some(15070.0) input_sha256 None — AGREE
+  (cell wall 163.3 s, 1 rows regenerated)
+  K1 m=2 t=6 arm=pkm target unsat: status Some("unsat") D Some(5.0) cols Some(2064.0) input_sha256 Some("7d52012b68edf90f") — AGREE
+  K1 m=2 t=6 arm=pkm target sat: status Some("sat") D Some(5.0) cols Some(2064.0) input_sha256 Some("0ce14f6090a2a15f") — AGREE
+  (cell wall 0.2 s, 2 rows regenerated)
+  K1 m=2 t=6 arm=split1 target unsat: status Some("unsat") D Some(4.0) cols Some(682.0) input_sha256 None — AGREE
+  K1 m=2 t=6 arm=split1 target sat: status Some("sat") D Some(4.0) cols Some(682.0) input_sha256 None — AGREE
+  (cell wall 0.1 s, 2 rows regenerated)
+  K1 m=3 t=4 arm=quad target unsat: status Some("unsat") D Some(5.0) cols Some(6274.0) input_sha256 Some("92c4ce181702e3d6") — AGREE
+  K1 m=3 t=4 arm=quad target sat: status Some("sat") D Some(5.0) cols Some(6274.0) input_sha256 Some("69063eef7ccf3a11") — AGREE
+  (cell wall 1.5 s, 2 rows regenerated)
+  K1 m=4 t=3 arm=split1 target unsat: status Some("unsat") D Some(5.0) cols Some(668.0) input_sha256 None — AGREE
+  K1 m=4 t=3 arm=split1 target sat: status Some("sat") D Some(5.0) cols Some(668.0) input_sha256 None — AGREE
+  (cell wall 0.1 s, 2 rows regenerated)
+  K3 m=2 t=7 arm=sharedF target unsat: status Some("unsat") D Some(4.0) cols Some(1193.0) input_sha256 Some("8ab6123877af1b78") — AGREE
+  K3 m=2 t=7 arm=sharedF target sat: status Some("sat") D Some(4.0) cols Some(1193.0) input_sha256 Some("2c90e01e2c0912f5") — AGREE
+  (cell wall 0.3 s, 2 rows regenerated)
+
+re-solved rows: 15  matched-and-agree: 15  differing: 0  no recorded row: 0  total wall 166 s
+split-arm branches finished in both runs: 25 (agree 25, differ 0); branches finished in one run only (timeout censoring): 1; rows whose level aggregate is completion-dependent: 1
+recheck exit=0

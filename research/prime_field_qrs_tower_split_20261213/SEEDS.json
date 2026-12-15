@@ -1,0 +1,61 @@
+{
+  "experiment-seeds/v1": {
+    "created": "2026-12-14T00:20:00Z",
+    "prng": {
+      "name": "splitmix64",
+      "version": "1"
+    },
+    "root": "de5952eb7c77ec3b633ff6f84909f3e5ccf1140534b39c71781876f94c18de33",
+    "streams": {
+      "curve": "SHA256(\"curve\" || root), take bytes in 8-byte little-endian words -> splitmix64 stream: development instance pair selection (Kummer p=12289 a=3 b=9 n=12143; Dickson p=8191 a=3 b=2 n=8219) and hold-out third ordinary prime selection",
+      "factor_base": "SHA256(\"factor_base\" || root): Kummer coset shift search order (primitive-root zeta coset sweep) and Dickson c_top bucket tie-break; deterministic scan order, first admissible coset with >= m+1 on-curve points",
+      "targets": "SHA256(\"targets\" || root): UNSAT generic-query walk start scalars k0 = stream word mod n (then k <- k+17 until R not in V and R distinct from the SAT planted target), and the planted SAT target = sum of the m smallest factor-base points",
+      "null_permutations": "SHA256(\"null_permutations\" || root): sign-flip and branch-permutation null controls reordering the (m+1) QRS-Split branches and the 8 sign choices; used only for A/A repeatability and ordering-invariance checks, never counted as independent samples",
+      "rho": "sub-stream of targets: SHA256(\"targets:rho\" || root); 40 seeded DLP targets for matched negation-map rho"
+    },
+    "instances": [
+      {
+        "p": 12289,
+        "a": 3,
+        "b": 9,
+        "r": 12143,
+        "generator": [
+          0,
+          12286
+        ],
+        "fixture": "public-synthetic",
+        "kind": "kummer",
+        "note": "p-1 = 3*2^12, Kummer chain admissible for t <= 12; j != 0, 1728; prime order"
+      },
+      {
+        "p": 8191,
+        "a": 3,
+        "b": 2,
+        "r": 8219,
+        "generator": [
+          0,
+          128
+        ],
+        "fixture": "public-synthetic",
+        "kind": "dickson",
+        "note": "p = 2^13 - 1 Mersenne, v2(p+1) = 13, Dickson T_2 chain admissible for t <= 13; j != 0, 1728; prime order"
+      },
+      {
+        "p": 40961,
+        "a": 3,
+        "b": "derived-by-rule-after-freeze",
+        "r": "derived",
+        "fixture": "public-synthetic",
+        "kind": "kummer",
+        "note": "hold-out K3; p-1 = 5*2^13"
+      }
+    ],
+    "held_out": {
+      "reserved": true,
+      "derived_only_after_freeze": true,
+      "note": "hold-out cells: recursive 2-level QRS-Split on (3,5),(4,4),(5,4) Kummer & Dickson; (2,9),(2,10) Kummer; third ordinary Kummer prime; target scalars drawn from the targets stream only after PROTOCOL/SEEDS commit"
+    },
+    "derivation": "child seed = first 8 bytes (little-endian u64) of SHA256(ASCII(stream-name) || 32 raw bytes of root); then splitmix64 (gamma 0x9E3779B97F4A7C15) word stream. Sub-streams: SHA256(stream-name || ':' || tag || root) with tag a decimal ASCII cell index.",
+    "amended": "2026-12-13 pre-measurement: derivation rule, rho sub-stream and K3 instance added before any run (no outcome existed)"
+  }
+}

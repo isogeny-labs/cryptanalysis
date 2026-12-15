@@ -1,0 +1,27 @@
+Use the 13 determinant fibers over F13 after #2886. Fix 57 scaled
+singleton forms of elementary degree at most ten and ask if 21 can
+have degree at most nine. Separate by K, the number of those 21 serving
+all eight large fibers. Report exclusions only with integer verification.
+
+Run ./replay.sh for a fresh determinant enumeration. The cross program of
+#2881 reports at least four small fibers. Compile the complementary output
+condition for two or three small fibers. Check all six-large scopes with
+fiber 7, both heavy obligations, and at least one of 2, 3, 6 or 9.
+
+For K=5 keep all six-large projections with 7. For K=4 keep only
+extensions containing another small fiber and use the generic lower
+bound on the projections themselves. For K=3 skip all six-large cases.
+
+Optional discovery uses an empty persistent directory w. Run
+bash generate.sh "$w"
+exp build -- g++ -O3 -shared -fPIC conditional.cpp -o "$w/separate2.so"
+With OR-Tools 9.15.6755 installed, for K in 3 4 5 run
+exp compute -- python3 -B combined.py "$w" "$K" >"$w/c$K"
+python3 -B round_prices.py "$w" "$K" >"$w/prices$K.txt"
+The rounded tables can vary across solver versions. The checked-in
+integer tables are authoritative. Use python3 -B verify.py "$w" to
+check them from the research directory without any optimizer.
+
+Check the conditional counting argument using lean Deficit.lean
+and compare the output to lean-axioms.txt. The finite computations
+remain outside Lean.

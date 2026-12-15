@@ -119,7 +119,7 @@ pub(crate) const K: [u64; 80] = [
 ];
 
 /// SHA-512 IV (FIPS 180-4 §5.3.5).
-const IV_512: [u64; 8] = [
+pub(crate) const IV_512: [u64; 8] = [
     0x6a09e667f3bcc908,
     0xbb67ae8584caa73b,
     0x3c6ef372fe94f82b,

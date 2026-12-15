@@ -1,0 +1,62 @@
+name: Joint low entries
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'suite/research/multiset_joint_20261214/**'
+      - '.github/workflows/multiset-joint.yml'
+permissions:
+  contents: read
+jobs:
+  blocks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+        working-directory: suite/research/multiset_joint_20261214
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            suite/research/multiset_deficit_20261214
+            suite/research/multiset_balance_20261214
+            suite/research/multiset_packing_20261214
+            suite/research/multiset_scaled_20261214
+            suite/research/multiset_ten_20261214
+            suite/research/multiset_dictionary_20261214
+            suite/research/multiset_indicator_flag_20261214
+            suite/research/multiset_sparse_two_20261214
+            suite/research/multiset_reg_two_20261214
+            suite/research/multiset_quad_only_20261214
+            suite/research/multiset_cubic_width_20261214
+            suite/research/multiset_seven_four_20261214
+            suite/research/multiset_seven_five_20261214
+            suite/research/multiset_seven_cuts_20261214
+            suite/research/multiset_joint_20261214
+            suite/research/multiset_forced_20261214
+            suite/research/multiset_nineteen_20261214
+            suite/research/multiset_twenty_20261214
+            suite/research/multiset_grid_generators_20261214
+            suite/research/multiset_grid_degree_20261214
+            suite/research/multiset_ambient_20261214
+            suite/research/s4_powergrid_20261213
+            suite/research/s4_homogeneous_20261213
+      - run: ./replay.sh
+  implications:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: suite/research/multiset_joint_20261214
+      - name: Check the pinned Lean implications
+        working-directory: suite/research/multiset_joint_20261214
+        shell: bash
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+          "$HOME/.elan/bin/lean" Joint.lean | tee "$RUNNER_TEMP/axioms"
+          diff -u lean-axioms.txt "$RUNNER_TEMP/axioms"

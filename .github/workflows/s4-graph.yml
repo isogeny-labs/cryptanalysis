@@ -1,0 +1,54 @@
+name: S4 graph replay
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'suite/research/s4_graph_20261213/**'
+      - '.github/workflows/s4-graph.yml'
+permissions:
+  contents: read
+jobs:
+  graph:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: suite/research/s4_graph_20261213
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            suite/research/s4_floor_20261213
+            suite/research/s4_eight_20261213
+            suite/research/s4_lift_20261213
+            suite/research/s4_support_20261213
+            suite/research/s4_prefix_20261213
+            suite/research/s4_extension_20261213
+            suite/research/s4_direction_20261213
+            suite/research/s4_collision_20261213
+            suite/research/s4_graph_20261213
+            suite/research/s4_threshold_20261213
+            suite/research/s4_bucket_check_20261213
+            suite/research/s4_row_span_20261213
+            suite/research/s4_one_round_20261213
+      - name: Check interpolation and filtered profiles
+        run: |
+          sha256sum -c inputs.sha256
+          gzip -dc ../s4_floor_20261213/results.csv.gz >panel.csv
+          rustc --version
+          rustc --edition=2021 -C opt-level=1 -C overflow-checks=yes --test main.rs -o "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check" --exact graphs --nocapture | tee "$RUNNER_TEMP/output"
+          grep -E '^mask,|^[0-9]+,' "$RUNNER_TEMP/output" >"$RUNNER_TEMP/actual.csv"
+          test "$(wc -l <"$RUNNER_TEMP/actual.csv")" = 8911
+          xz -dc results.csv.xz | diff -u - "$RUNNER_TEMP/actual.csv"
+          sed -n 's/^EXAMPLE //p' "$RUNNER_TEMP/output" | diff -u example.txt -
+          python3 report.py
+          diff -u <(git show HEAD:suite/research/s4_graph_20261213/report.svg) report.svg
+      - name: Check the pinned Lean implications
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+          "$HOME/.elan/bin/lean" Graph.lean | tee "$RUNNER_TEMP/axioms"
+          diff -u lean-axioms.txt "$RUNNER_TEMP/axioms"

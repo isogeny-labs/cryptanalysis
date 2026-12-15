@@ -1,0 +1,36 @@
+name: S4 widthcap replay
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'suite/research/s4_widthcap_20261213/**'
+      - '.github/workflows/s4-widepanel.yml'
+permissions:
+  contents: read
+jobs:
+  widthcap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: suite/research/s4_widthcap_20261213
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            suite/research/s4_widthcap_20261213
+            suite/research/s4_threshold_20261213
+            suite/research/s4_bucket_check_20261213
+            suite/research/s4_row_span_20261213
+            suite/research/s4_one_round_20261213
+      - name: Compare grid ranks and the width-14 decomposition
+        run: |
+          sha256sum -c inputs.sha256
+          rustc --version
+          rustc --edition=2021 -C opt-level=1 -C overflow-checks=yes --test main.rs -o "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check" --exact widthcap --nocapture | tee "$RUNNER_TEMP/output"
+          grep -E '^width,|^[0-9]+,' "$RUNNER_TEMP/output" >"$RUNNER_TEMP/actual.csv"
+          test "$(wc -l <"$RUNNER_TEMP/actual.csv")" = 12
+          diff -u results.csv "$RUNNER_TEMP/actual.csv"

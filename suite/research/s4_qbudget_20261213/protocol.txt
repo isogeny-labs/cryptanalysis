@@ -1,0 +1,59 @@
+Fixed 891 inputs of #2819. Classify minimum attainable regularity
+among degree <=2 presentations as two, three or higher/infeasible
+for each budget 0..9. Use #2819 minima and #2816 staircase.
+Construct one degree-compatible presentation at budget nine per case,
+minimizing regularity then auxiliary count. Count minimal equations
+with complete homogeneous ranks. Distinguish any stronger lower
+bounds valid for arbitrary generating sets. Join #2818 and #2819.
+Try depth-two eight-coordinate graphs per input with fallback to
+#2819, record screening costs separately and include online
+selection. No random samples, held-out claims or timing inference.
+Recheck ideals by independent evaluation and full homogeneous ranks.
+
+At eight try the #2818 first eight monomials, then replace BC by
+BC+cXu for X=A,B,C and c=1..12 in that order, stopping at the first
+success per input. Here A,B,C denote the three plain squares. Retain
+the #2819 witness if all fail. The constructor uses only a frozen
+identifier lookup. Charge selection separately as integer operations.
+
+The first screen solved 31/62. On the other 31 test up to 36
+codes in ascending order, replacing all five quartics by distinct
+leading quartics plus a mixed product of a square and a linear
+variable. Index i from zero, code z from zero. Correction indices
+are (z+i*i+2*i) mod 3 and (z/3+i+z*i) mod 3, respectively, with
+integer division. Coefficient 1+(z*(i+1)+i*i) mod 12.
+
+Eleven more succeeded with mixed code zero. For the twenty of
+dimension 52 use successive squares on slots 0..7, first unmodified
+then adding one unordered pair product from slots 0..5 to the last
+square in lex order, coefficient one. Stop on first success.
+
+For the last two try a correction earlier in the tower. Change
+A^2 to A^2+XY with X in A,B,C and Y in u,v,r in that order.
+
+After testing complete homogeneous ranks, 725 inputs have scope
+to compress the equations. For each regularity-three lift let
+r=3+k and m=ceil((r+1)(r+2)/6). Keep the first m relations and
+add combinations of the remaining rows. For code z=0..63 use entry
+(i,j) equal to the inverse of 1+512z+16i+j mod 65537 reduced mod
+13, indexing both blocks from zero. Reuse each code across all
+cases, stopping at the first success. Verify cubic span and affine
+rank through degree three augmented with commutators of reductions
+in degree four. Require quotient dimension n. Record all misses,
+retain complete presentation on failure. Matched costs charge
+the chosen row combinations, with fixed code and coefficient
+lookup. Count discovery and certificate work separately from
+symbolic construction as before. No randomization.
+
+Four n=43 inputs missed every codimension-one projection on the
+first graph. Retest them with the first seven pure squares of code
+80. Record results for all 891 in the updated panel and retain
+the initial projection log and construction digests for replay.
+
+The tower interpolated the first two but stopped at (7159,0)
+with rank 42. For the four inputs screen seven successive squares
+adding one mixed square times linear correction to each of the
+last four, indexed as in mixed.rs. Check interpolation and a
+single codimension-one projection in the evaluation basis with
+weights (i+1) mod 13 on the last relation. Seek a common code
+0..35 before repeating the full coefficient-stream test.

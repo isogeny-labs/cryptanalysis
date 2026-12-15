@@ -1,0 +1,25 @@
+Use all 891 fixed #2821 inputs at the selected regularity and size.
+Pin both coefficient streams. For regularity three let r count
+variables, Q count independent quadratic relations, T count cubics
+and m=ceil(T/r). Seek the exact minimum for spanning the ideal
+through degree three by a single matrix, starting at ceil((T+Q)/(r+1)).
+For repeated degree-three closure start at m, adding one if m<Q
+and rm=T since no new quadratic can appear in that case. Compare
+to the actual compact systems of #2821. Preserve regularity-two
+systems. Test projections of the complete stream using #2821
+codes 0..63 in order, retaining all failures through the first
+success for each target. If necessary investigate residual gaps.
+No randomization or external selection. Use separate evaluation,
+homogeneous and affine rank checks. Compare matched field costs,
+matrix dimensions, row counts and iteration traces. Keep the
+distinction between input systems and these presentations.
+
+All bounds attained. Additionally seek a nested minimum upgrade
+of the supplied #2821 stream. Test appending each single omitted
+tail row in order for every forced input through first success.
+If needed then append a combination of tail rows weighted by
+row zero of projection code 0..63. For the two unforced misses
+preserve the unchanged stream for iteration and compare the new
+one-shot projection. Count appended rows as copies in the matched
+construction convention. Attribute the larger Macaulay matrix
+to the verification side. Record all selected codes.

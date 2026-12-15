@@ -66,18 +66,26 @@ pub mod affine;
 pub mod batch_mitm;
 pub mod binary_subtract;
 pub mod chain_sat;
+pub mod cm_orbit;
+pub mod elliptic_code_decoding;
 pub mod elliptic_log;
+pub mod global_family;
+pub mod sembin_coset_typing;
 pub mod hashed;
 pub mod lift_bounded;
 pub mod linalg;
 pub mod mu4_subtract;
 pub mod mu4_subtract_fast;
+pub mod mw_sections;
+pub mod plane_curve_relations;
 pub mod plugins;
 pub mod prime_batch_mitm;
 pub mod rep_join;
 pub mod solvers;
 pub mod stages;
+pub mod symmetry_fragility;
 pub(crate) mod u32_reciprocal;
+pub mod window_lattice;
 
 use std::time::Instant;
 

@@ -32,6 +32,7 @@ pub mod kuznyechik;
 pub mod lucifer;
 pub mod magma;
 pub mod mars;
+pub mod md4_compress;
 pub mod md5_compress;
 pub mod misty1;
 pub mod present128;

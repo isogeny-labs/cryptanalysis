@@ -1,0 +1,30 @@
+{
+  "schema": "isogeny-labs/prime-m4-qq-profile-protocol/v1",
+  "study_id": "PRIME-FIELD-M4-QQ-PROFILE-20261214",
+  "date": "2026-12-14",
+  "branch": "research/prime-m4-qqprofile-20261214",
+  "baseline_prs": [2893, 2890],
+  "problem": "ic:prime-split-graph-secant-lane1",
+  "scope": "public_toy_prime_field_fixtures_only_p_le_4099",
+  "seeds_reuse": {
+    "path": "research/prime_field_m4_ratchet_20261214/SEEDS.json",
+    "sha256": "18f5485c73101f2ec2d2ada47764cee016c774fcc6fcf3d3cde777af95c18b3a",
+    "note": "Same frozen cells and curves as PR #2822, #2890 and #2893. No new randomness."
+  },
+  "question": "PR #2893 left the qq-horner-pseudogcd evaluations at about 98% of the pruned arity-4 relation-solver cost. This diagnostic splits one qq evaluation into its stages (Horner division, gcd inputs, pseudo-gcd, root extraction) and measures how often the gcd is non-trivial, to decide whether a pre-gcd filter or a cheaper gcd could pay.",
+  "stages": ["horner_division", "gcd_input_assembly", "pseudo_gcd", "root_extraction"],
+  "workload": {
+    "cells": ["fresh-p131-d3", "fresh-p137-d4", "fresh-p157-d5", "probe-p4099-d5"],
+    "targets": "the same hashed target stream as PR #2890 Track A, first 16 targets per cell",
+    "shifts": "every unpruned signed pair shift (4 * C(2d,2) per target), both remaining signs extracted",
+    "graph": "build_split_graph_sublinear(..., 512), identical to PR #2890"
+  },
+  "measures": [
+    "charged_field_ops per stage per extraction, from the same op counter as PR #2890",
+    "share of total qq ops per stage",
+    "mean degrees of the two gcd inputs and mean Euclid steps",
+    "fraction of extractions whose gcd has degree >= 1",
+    "fraction of non-trivial gcds that yield at least one verified relation"
+  ],
+  "no_solver_change": "Diagnostic only. The solvers are unchanged and no new arm is introduced."
+}

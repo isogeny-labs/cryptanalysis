@@ -1,0 +1,4 @@
+import GluingConservationPureIC.CliffordRiemannRochAndFreyKani
+import GluingConservationPureIC.UniversalSelfGluingAndMobius
+import GluingConservationPureIC.NistPrimeCurvesGluingCertificates
+import GluingConservationPureIC.CubicExtensionCianiAndHigherCovers

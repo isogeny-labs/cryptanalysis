@@ -1,0 +1,108 @@
+{
+  "schema": "isogeny-labs/prime-m3-pencil-ratchet-protocol/v1",
+  "study_id": "PRIME-FIELD-M3-ALL8-PENCIL-RATCHET-20261213",
+  "date": "2026-12-13",
+  "pr": 2755,
+  "branch": "research/prime-m3-all8-pencil-ratchet-20261213",
+  "baseline_pr": 2736,
+  "baseline_record": "benchmarks/records/20261213T0807Z-prime-qq-horner-gcd-prym-relations-r3.json",
+  "scope": "public_toy_and_historical_prime_field_fixtures_only",
+  "kb_citations": [
+    "source:abae5c25dda31ef721a7d9e56490c7c3 (crypto-autoresearcher:knowledge/leads/ecdlp/ic-prime/LEAD-ICP-split-graph-secant-presentation.yaml)",
+    "source:242f334830fcbbe16bed469174ca6937 (crypto:docs/session-logs/2026-10-31.md)",
+    "source:292a4a43a6b9a268efa5131d2ce21443 (crypto:docs/session-logs/2026-11-01.md)",
+    "crypto:research/prime_factor_base_degree_20261031/pencil_search_20261101/README.md",
+    "crypto:research/prime_factor_base_degree_20261031/four_tracks_20261101/README.md",
+    "cryptanalysis:research/prime_field_qq_prym_relations_20261212/REPORT.md"
+  ],
+  "tracks": {
+    "track_1_m3_all8_cubic_quotient": {
+      "cells": ["fresh-p131-d3", "fresh-p149-d3", "fresh-p137-d4", "fresh-p157-d5"],
+      "arms": [
+        "cq-horner-m3-same2",
+        "cq-horner-m3-all8",
+        "2var-all8-f4-fglm"
+      ],
+      "accounting": {
+        "primary_metric": "charged_field_ops = field_adds + field_muls + field_inversions",
+        "native_work_band_weights": [0.0, 0.1, 1.0],
+        "hard_gates": {
+          "exact_all8_distinct_triple_bijection_vs_ground_truth": true,
+          "zero_undetermined": true,
+          "zero_witness_or_group_law_mismatch": true,
+          "repeatability_zero_drift": true
+        }
+      }
+    },
+    "track_2_boolean_offset_pencil_solvers": {
+      "historical_fixture": {
+        "fb_id": "FB1h29cc024e755c",
+        "curve_slug": "icv1-fp5-tm1-a77cc6af",
+        "p": 17,
+        "a": 2,
+        "b": 2,
+        "order": 19,
+        "h0_low_to_high": [9, 9, 4],
+        "weights": [2, 10],
+        "offsets": [0, 2, 10, 12],
+        "expected_xs": [0, 3, 5, 6, 7, 9, 10, 16],
+        "targets": "all 18 finite non-identity F_17 points"
+      },
+      "prospective_cells": [
+        {"cell": "pencil-p131-d2k2", "p": 131, "d0": 2, "k_bits": 2},
+        {"cell": "pencil-p163-d2k2", "p": 163, "d0": 2, "k_bits": 2},
+        {"cell": "pencil-p257-d2k2", "p": 257, "d0": 2, "k_bits": 2}
+      ],
+      "arms": [
+        "same-base-dense-2var-f4",
+        "boolean-linear-7var-f4",
+        "boolean-xor-7var-f4",
+        "boolean-onehot-9var-f4",
+        "one-bit-per-slot-5var-f4",
+        "pencil-qq-horner-pseudogcd"
+      ],
+      "controls": ["candidate-pencil", "low-x", "hash-x"],
+      "hard_gates": {
+        "exact_ordered_pair_relation_bijection_vs_ground_truth": true,
+        "duplicate_label_multiplicity_charged": true,
+        "empty_fibers_charged": true
+      }
+    },
+    "track_3_sublinear_split_graph_setup": {
+      "cells": [
+        "fresh-p157-d5",
+        "fresh-p163-d6",
+        "fresh-p173-d6",
+        "probe-p1009-d5",
+        "probe-p1009-d6",
+        "probe-p4099-d5"
+      ],
+      "arms": [
+        "lagrange-full-scan-setup",
+        "gray-barycentric-frobenius-setup"
+      ],
+      "hard_gates": {
+        "zero_full_field_point_scan_in_candidate": true,
+        "exact_2d_distinct_fp_rational_non2torsion_roots": true,
+        "verified_norm_factorization": true
+      }
+    },
+    "track_4_coordinate_only_dlp_s_ratchet": {
+      "exhaustive_control_cell": "fresh-p131-d3",
+      "exhaustive_nonzero_scalars": "all d in 1..=(r-1)",
+      "scaling_probes": [
+        {"cell": "probe-p1009-d5", "p": 1009, "d": 5, "targets": 16},
+        {"cell": "probe-p4099-d5", "p": 4099, "d": 5, "targets": 16}
+      ],
+      "arms": [
+        "ic-ratchet-hybrid-m2-m3all8",
+        "ic-ratchet-m2-sublinear-setup",
+        "ic-pr2736-qq-horner-pseudogcd",
+        "ic-degree-preserving-f4",
+        "matched-negation-pollard-rho"
+      ],
+      "custody_rule": "eval_point(E, G, Q) receives only public curve parameters, generator G, and target affine coordinates Q=(x_Q,y_Q); challenge scalar d is generated and checked strictly outside the solver",
+      "headline_unit": "S = cold_total_group_steps_gae / sqrt(r), reported alongside exact charged_field_ops"
+    }
+  }
+}

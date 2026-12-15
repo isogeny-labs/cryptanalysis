@@ -29,7 +29,7 @@
 //! - **X. Wang, X. Lai, D. Feng, H. Chen, X. Yu**, *Cryptanalysis of
 //!   the Hash Functions MD4 and RIPEMD*, EUROCRYPT 2005.
 
-const INITIAL_STATE: [u32; 4] = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476];
+pub(crate) const INITIAL_STATE: [u32; 4] = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476];
 
 #[inline]
 fn f(x: u32, y: u32, z: u32) -> u32 {
@@ -44,10 +44,24 @@ fn h(x: u32, y: u32, z: u32) -> u32 {
     x ^ y ^ z
 }
 
-/// **Compress one 512-bit block** into the running state.  Exposed so
-/// the cryptanalysis side can target intermediate states or run a
-/// reduced-round variant.
-pub fn md4_compress(state: &mut [u32; 4], block: &[u8; 64]) {
+/// Message-word order and rotation amounts of MD4's three 16-step rounds.
+pub(crate) const ROUND_WORDS: [[usize; 16]; 3] = [
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    [0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15],
+    [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15],
+];
+pub(crate) const ROUND_SHIFTS: [[u32; 16]; 3] = [
+    [3, 7, 11, 19, 3, 7, 11, 19, 3, 7, 11, 19, 3, 7, 11, 19],
+    [3, 5, 9, 13, 3, 5, 9, 13, 3, 5, 9, 13, 3, 5, 9, 13],
+    [3, 9, 11, 15, 3, 9, 11, 15, 3, 9, 11, 15, 3, 9, 11, 15],
+];
+const ROUND_CONSTANTS: [u32; 3] = [0, 0x5A82_7999, 0x6ED9_EBA1];
+
+/// Reduced-round MD4 compression: the first `rounds` steps of the 48
+/// (16 per round), with the regular feed-forward. `rounds = 48` is the
+/// full RFC 1320 compression function.
+pub fn md4_compress_rounds(state: &mut [u32; 4], block: &[u8; 64], rounds: usize) {
+    let rounds = rounds.min(48);
     let mut x = [0u32; 16];
     for i in 0..16 {
         x[i] = u32::from_le_bytes([
@@ -58,107 +72,36 @@ pub fn md4_compress(state: &mut [u32; 4], block: &[u8; 64]) {
         ]);
     }
     let (mut a, mut b, mut c, mut d) = (state[0], state[1], state[2], state[3]);
-
-    // Round 1: F + K=0  (FF macro in RFC 1320).
-    let ff = |a: u32, b, c, d, k: u32, s: u32| -> u32 {
-        a.wrapping_add(f(b, c, d)).wrapping_add(k).rotate_left(s)
-    };
-    for &(i, s) in &[
-        (0usize, 3u32),
-        (1, 7),
-        (2, 11),
-        (3, 19),
-        (4, 3),
-        (5, 7),
-        (6, 11),
-        (7, 19),
-        (8, 3),
-        (9, 7),
-        (10, 11),
-        (11, 19),
-        (12, 3),
-        (13, 7),
-        (14, 11),
-        (15, 19),
-    ] {
-        // Rotate (a, b, c, d) <- (d, ff(a,b,c,d), b, c) every step.
-        let new_a = ff(a, b, c, d, x[i], s);
+    for r in 0..rounds {
+        let round = r / 16;
+        let j = r % 16;
+        let fval = match round {
+            0 => f(b, c, d),
+            1 => g(b, c, d),
+            _ => h(b, c, d),
+        };
+        let new_a = a
+            .wrapping_add(fval)
+            .wrapping_add(x[ROUND_WORDS[round][j]])
+            .wrapping_add(ROUND_CONSTANTS[round])
+            .rotate_left(ROUND_SHIFTS[round][j]);
+        // Rotate (a, b, c, d) <- (d, new_a, b, c).
         a = d;
         d = c;
         c = b;
         b = new_a;
     }
-
-    // Round 2: G + K=0x5A827999.
-    let gg = |a: u32, b, c, d, k: u32, s: u32| -> u32 {
-        a.wrapping_add(g(b, c, d))
-            .wrapping_add(k)
-            .wrapping_add(0x5A827999)
-            .rotate_left(s)
-    };
-    // Round-2 message-word order: 0,4,8,12,1,5,9,13,2,6,10,14,3,7,11,15.
-    for &(i, s) in &[
-        (0usize, 3u32),
-        (4, 5),
-        (8, 9),
-        (12, 13),
-        (1, 3),
-        (5, 5),
-        (9, 9),
-        (13, 13),
-        (2, 3),
-        (6, 5),
-        (10, 9),
-        (14, 13),
-        (3, 3),
-        (7, 5),
-        (11, 9),
-        (15, 13),
-    ] {
-        let new_a = gg(a, b, c, d, x[i], s);
-        a = d;
-        d = c;
-        c = b;
-        b = new_a;
-    }
-
-    // Round 3: H + K=0x6ED9EBA1.
-    let hh = |a: u32, b, c, d, k: u32, s: u32| -> u32 {
-        a.wrapping_add(h(b, c, d))
-            .wrapping_add(k)
-            .wrapping_add(0x6ED9EBA1)
-            .rotate_left(s)
-    };
-    // Round-3 message-word order: 0,8,4,12,2,10,6,14,1,9,5,13,3,11,7,15.
-    for &(i, s) in &[
-        (0usize, 3u32),
-        (8, 9),
-        (4, 11),
-        (12, 15),
-        (2, 3),
-        (10, 9),
-        (6, 11),
-        (14, 15),
-        (1, 3),
-        (9, 9),
-        (5, 11),
-        (13, 15),
-        (3, 3),
-        (11, 9),
-        (7, 11),
-        (15, 15),
-    ] {
-        let new_a = hh(a, b, c, d, x[i], s);
-        a = d;
-        d = c;
-        c = b;
-        b = new_a;
-    }
-
     state[0] = state[0].wrapping_add(a);
     state[1] = state[1].wrapping_add(b);
     state[2] = state[2].wrapping_add(c);
     state[3] = state[3].wrapping_add(d);
+}
+
+/// **Compress one 512-bit block** into the running state.  Exposed so
+/// the cryptanalysis side can target intermediate states or run a
+/// reduced-round variant.
+pub fn md4_compress(state: &mut [u32; 4], block: &[u8; 64]) {
+    md4_compress_rounds(state, block, 48);
 }
 
 /// Apply MD-Damgård padding (RFC 1320 §3.1).  Append `0x80`, then

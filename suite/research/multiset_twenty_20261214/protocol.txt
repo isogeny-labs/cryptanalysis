@@ -1,0 +1,21 @@
+Conditional target after #2888. If twenty of the 57 entries are low,
+determine which common counts K can occur and bound the number F of
+entries serving all thirteen fibers. Preserve arbitrary omissions and
+split memberships. Only integer schedules checked on every required
+scope constitute evidence. The exact minimum requires a matching witness.
+
+Run ./replay.sh from this directory. Regenerate the parent inputs,
+extend large projections to mixed scopes, classify membership packs and
+verify the seven integer schedules. The six-large scans use 8 shards.
+Check conditional Lean lemmas by running lean Twenty.lean and comparing
+with lean-axioms.txt. The finite certificates are external to Lean.
+
+Optional price discovery uses OR-Tools 9.15.6755. To keep tables,
+pass a fresh absolute directory as the sole argument to replay.sh.
+Call that directory W. From the research directory run
+exp build -- g++ -O3 -shared -fPIC extreme.cpp -o "$W/extreme.so"
+exp compute -- python3 -B extreme.py "$W" 3 1 >"$W/solution"
+python3 -B integer.py "$W/solution" >"$W/candidate.txt"
+Use 2 0 for exclusion, K 1 for lower and K -1 for upper bounds with
+K in 3,4,5. Optimizer output may vary. Integer replay with the pinned
+schedules is authoritative and does not require OR-Tools.

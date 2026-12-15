@@ -1,0 +1,56 @@
+{
+  "schema": "isogeny-labs/prime-m4-scaling-protocol/v1",
+  "study_id": "PRIME-FIELD-M4-SCALING-20261214",
+  "date": "2026-12-14",
+  "branch": "research/prime-m4-scaling-20261214",
+  "baseline_prs": [
+    2893,
+    2898
+  ],
+  "problem": "ic:prime-split-graph-secant-lane1",
+  "scope": "public_toy_prime_field_fixtures_only_p_le_16381",
+  "seeds_reuse": {
+    "path": "research/prime_field_m4_ratchet_20261214/SEEDS.json",
+    "sha256": "18f5485c73101f2ec2d2ada47764cee016c774fcc6fcf3d3cde777af95c18b3a",
+    "note": "Frozen cells of PR #2822. No new randomness."
+  },
+  "question": "Stages 4-6 cut the cost of the algebraic arity-4 relation solver by constant factors. How does its cost per target scale with the factor-base half-size d, and does it grow more slowly than simply enumerating the signed 4-tuples (16*C(2d,4) of them) or than a generic pair-table lookup? If the cost per signed tuple is flat in d, the algebraic solver has the cost of enumeration and no asymptotic advantage at this arity.",
+  "arms": {
+    "algebraic": "m4-all16-pairshift-pruned (PR #2893)",
+    "algebraic_reference": "m4-all16-pigeonhole-horner (PR #2822 cubic-quotient solver)",
+    "generic_non_ic_reference": "mitm-pair-table-generic-reference, same signed pair shifts with a pair-sum table lookup in place of qq-horner-pseudogcd"
+  },
+  "workload": {
+    "cells": [
+      "fresh-p131-d3",
+      "fresh-p149-d3",
+      "fresh-p137-d4",
+      "fresh-p157-d5",
+      "probe-p1009-d5",
+      "probe-p4099-d5",
+      "probe-p16381-d5",
+      "fresh-p163-d6",
+      "fresh-p173-d6",
+      "probe-p1009-d6",
+      "probe-p4099-d6",
+      "probe-p16381-d6"
+    ],
+    "targets": "16 hashed curve points per cell (domain prime-m4-ratchet/v1/t2-all16-target)",
+    "graph": "build_split_graph_sublinear(..., 512); a cell whose graph search fails is recorded with its error and excluded from the fits",
+    "ground_truth": "exhaustive 16*C(2d,4) signed distinct-abscissa tuples per cell",
+    "hard_gates": {
+      "exact_all16_bijection_for_every_solver_on_every_included_cell": true,
+      "zero_f4_matrices": true
+    }
+  },
+  "analysis": {
+    "fits": "log-log least-squares slope of median ops per target against d over d = 3..6 for each arm",
+    "derived": [
+      "ops per signed tuple = ops per target / (16 * C(2d,4))",
+      "unique relations per target against 16 * C(2d,4) / group order",
+      "algebraic over generic ops ratio per cell"
+    ],
+    "no_solver_change": "Measurement only. No solver is modified.",
+    "cost_definition": "All ops-per-target values used in fits and ratios exclude one-time table setup and table build: pruned pair-shift ops per target = (charged ops over the targets, setup excluded) / targets; generic reference ops per target = query ops / targets. Setup-inclusive figures are reported alongside but not fitted."
+  }
+}

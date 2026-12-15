@@ -1,0 +1,33 @@
+{
+  "study_id": "CHEON-TAIL-SCREEN-20261214",
+  "family": "H-XEDN-4a5b50",
+  "successor_of": "CHEON-SILENT-SELECTOR-20261214",
+  "source_curve": {
+    "equation": "y^2 = x(x^2 - x + 16)",
+    "a": -1,
+    "b": 16,
+    "short_weierstrass": "Y^2 = X^3 + 1269 X + 3834; X=9x-3, Y=27y"
+  },
+  "development_primes": [31, 43],
+  "held_out_primes": [59, 83, 101, 103, 107, 109],
+  "base_size": 6,
+  "t_max": 64,
+  "t_representatives_per_point": 4,
+  "ordinate_shift": 8,
+  "relation_coefficient_bound": 8,
+  "screen_primes": [1009, 1013],
+  "screen_rule": "Per nonsingular accepted cell, per frozen screen prime in order: skip when the prime divides disc(E); otherwise search the exact box (1<=a<=8, -8<=b<=8, b!=0, gcd(a,|b|)=1, T in {O} union the reduced rational 2-torsion list) by meet-in-the-middle in E(F_ell); reject the cell only when every good screen prime finds no witness.",
+  "selector_scope": "same-sign arms through the selector solver; mixed-sign arms through the unchanged box fallback (as in the selector study)",
+  "target_rule": "For every held-out prime, evaluate every nonzero scalar d in 1..r-1; the evaluator alone forms Q=[d]G and the solver receives only p and the coordinates of G and Q; the screen is enabled in the target pipeline.",
+  "enumeration_rule": "Cell enumeration is the selector's (exact, lossless). The screen filters only the rational tail of accepted cells. No sampling, no early stop, no outcome-dependent pruning.",
+  "replay": "Run the complete deterministic panel twice and require byte-identical JSON. The second run is repeatability, not independent replication.",
+  "reference_comparison": "Held-out rows are compared against the frozen selector results.json (SHA-256 f59ef8d4a0fc91635330c98c9272ddbcce3a76f7b291136cf6622d5cccf860a8) by the committed validation script; any mismatch marks the run invalid.",
+  "resource_budget": {
+    "processes": 1,
+    "gpu_or_cloud": false,
+    "max_release_build_minutes": 45,
+    "max_panel_run_minutes": 90,
+    "max_memory_gib": 2,
+    "note": "Charged API operations only; the screen's small-field work is a separate counter class, never folded into rational totals. No timing tier, wall-time result or benchrec benchmark."
+  }
+}

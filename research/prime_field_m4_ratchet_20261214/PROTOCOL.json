@@ -1,0 +1,116 @@
+{
+  "schema": "isogeny-labs/prime-m4-shifted-ratchet-protocol/v1",
+  "study_id": "PRIME-FIELD-M4-ALL16-SHIFTED-RATCHET-20261214",
+  "date": "2026-12-14",
+  "pr": 2822,
+  "branch": "research/prime-m4-all16-shifted-ratchet-20261214",
+  "baseline_prs": [2755, 2795, 2736],
+  "baseline_record": "benchmarks/records/20261213T1933Z-prime-m3-all8-pencil-ratchet-r1.json",
+  "problem": "ic:prime-split-graph-secant-lane1",
+  "scope": "public_toy_prime_field_fixtures_only_p_le_16381",
+  "kb_citations": [
+    "source:abae5c25dda31ef721a7d9e56490c7c3 (crypto-autoresearcher:knowledge/leads/ecdlp/ic-prime/LEAD-ICP-split-graph-secant-presentation.yaml)",
+    "source:f79857b34aaea8b63405d16c7cb8b427 (crypto-autoresearcher:knowledge/leads/ecdlp/ic-prime/LEAD-ICP-generic-table-decomposition.yaml)",
+    "source:f7a0d70fceea7a9e22f1565a0f4252ef (crypto-autoresearcher:knowledge/leads/ecdlp/ic-prime/LEAD-ICP-residual-partial-relations.yaml)",
+    "source:f9f01a817cfa22a0c5c46b2691b9bcc6 (crypto-autoresearcher:knowledge/leads/ecdlp/ic-prime/LEAD-ICP-prym-witness-relation-diversity.yaml)",
+    "cryptanalysis:research/prime_field_m3_pencil_ratchet_20261213/REPORT.md",
+    "cryptanalysis:research/prime_field_shifted_m2_qq_20261213/REPORT.md",
+    "cryptanalysis:problems/rr-presentation-narrows-but-does-not-reach.md"
+  ],
+  "tracks": {
+    "track_1_same_graph_m3_shifted_batch_ab": {
+      "cells": [
+        "fresh-p131-d3",
+        "fresh-p149-d3",
+        "fresh-p137-d4",
+        "fresh-p157-d5",
+        "probe-p1009-d5",
+        "probe-p4099-d5"
+      ],
+      "arms": [
+        "cq-shifted-batch-m3-all8",
+        "cq-shifted-unbatched-m3-all8",
+        "cq-horner-m3-all8-prs",
+        "2var-all8-f4-fglm",
+        "mitm-pair-table-generic-reference"
+      ],
+      "accounting": {
+        "primary_metric": "charged_field_ops = field_adds + field_muls + field_inversions",
+        "generic_reference_rule": "mitm-pair-table-generic-reference is reported strictly as a generic reference ceiling (LEAD-ICP-generic-table-decomposition), never ranked as an algebraic IC solver",
+        "hard_gates": {
+          "exact_all8_distinct_triple_bijection_vs_ground_truth": true,
+          "zero_witness_or_group_law_mismatch": true,
+          "repeatability_zero_drift": true
+        }
+      }
+    },
+    "track_2_arity_m4_quartic_quotient_and_all16": {
+      "same_sign_quartic_quotient_cells": [
+        "fresh-p131-d3",
+        "fresh-p149-d3",
+        "fresh-p137-d4",
+        "fresh-p157-d5"
+      ],
+      "same_sign_arms": [
+        "qq4-horner-m4-same2",
+        "unreduced-3var-f4-m4-same2"
+      ],
+      "all16_cells": [
+        "fresh-p131-d3",
+        "fresh-p137-d4",
+        "fresh-p157-d5",
+        "probe-p4099-d5"
+      ],
+      "all16_arms": [
+        "m4-all16-pigeonhole-horner",
+        "cq-shifted-batch-m3-all8"
+      ],
+      "hard_gates": {
+        "exact_same2_4tuple_bijection_vs_ground_truth": true,
+        "exact_all16_distinct_4tuple_bijection_vs_ground_truth": true,
+        "zero_f4_matrices_in_m4_all16_pigeonhole_horner": true
+      }
+    },
+    "track_3_reseeded_gray_barycentric_frobenius_setup": {
+      "window_gray_steps": 32,
+      "cells": [
+        "fresh-p157-d5",
+        "fresh-p163-d6",
+        "fresh-p173-d6",
+        "probe-p1009-d5",
+        "probe-p1009-d6",
+        "probe-p4099-d5",
+        "probe-p16381-d5",
+        "probe-p16381-d6"
+      ],
+      "arms": [
+        "reseeded-gray-w32-frobenius-setup",
+        "fixed-node-gray-frobenius-setup-pr2755",
+        "lagrange-full-scan-setup-pr2736"
+      ],
+      "hard_gates": {
+        "zero_full_field_point_scan_in_candidate": true,
+        "exact_2d_distinct_fp_rational_non2torsion_roots": true
+      }
+    },
+    "track_4_coordinate_only_dlp_stage3_ratchet": {
+      "exhaustive_control_cell": "fresh-p131-d3",
+      "exhaustive_nonzero_scalars": "all d in 1..=(r-1)",
+      "scaling_probes": [
+        {"cell": "probe-p1009-d5", "p": 1009, "d": 5, "targets": 16},
+        {"cell": "probe-p4099-d5", "p": 4099, "d": 5, "targets": 16},
+        {"cell": "probe-p16381-d6", "p": 16381, "d": 6, "targets": 16}
+      ],
+      "arms": [
+        "ic-stage3-tiered-m2-m3-m4all16",
+        "ic-stage3-hybrid-m2-m3shifted-samewalk",
+        "ic-pr2755-hybrid-m2-m3prs",
+        "ic-pr2755-m2-sublinear",
+        "ic-pr2736-qq-horner-pseudogcd",
+        "matched-negation-pollard-rho"
+      ],
+      "custody_rule": "eval_point(E, G, Q) receives only public curve parameters, generator G, and target affine coordinates Q=(x_Q,y_Q); challenge scalar d is generated and checked strictly outside the solver",
+      "headline_unit": "S = cold_total_group_steps_gae / sqrt(r), reported alongside exact charged_field_ops and distance to matched Pollard rho"
+    }
+  }
+}

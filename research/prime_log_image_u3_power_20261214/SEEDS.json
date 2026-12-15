@@ -1,0 +1,33 @@
+{"experiment-seeds/v1": {
+  "created": "2026-12-14T02:05:00Z",
+  "prng": {"name": "splitmix64", "version": "1"},
+  "root": "104453410d961e4be71ac74531d69753",
+  "derivation": "every child stream seed is the first 8 bytes of SHA256(\"<stream-name>\" || root_hex) read big-endian, i.e. the `child_seed(root, label)` of research/prime_log_image_u3_ex_20261213/native/log-image-u3-ex/src/sha256.rs (copied verbatim, sha256 d8801c031e5c3ff628e82c5840938a04ae636b7b25cf90baadbc8e29533319a2)",
+  "streams": {
+    "null_pool": "SHA256(\"null_pool/N<N>/b<beta>\" || root) -- the 200-draw reference null pool of one (N, beta) cell",
+    "null_subsample": "SHA256(\"null_subsample/N<N>/b<beta>\" || root) -- which 25 pool members form the z_25 null of each replicate",
+    "plant_fill": "SHA256(\"plant_fill/N<N>/b<beta>/<dial>/t<theta_num>\" || root) -- the uniform remainder of a graded planted set",
+    "factor_base": "SHA256(\"factor_base/p<p>/c<idx>\" || root) -- split_graph interpolation draws (same label scheme as #2796, different root, so split_graph bases are NOT expected to be byte-identical to #2796's)"
+  },
+  "instances": [
+    {"p": 1279, "a": 3, "b": 8,  "r": 1291, "fixture": "public-synthetic", "cell": "p1279/c0"},
+    {"p": 1279, "a": 3, "b": 15, "r": 1289, "fixture": "public-synthetic", "cell": "p1279/c1"},
+    {"p": 1279, "a": 3, "b": 18, "r": 1307, "fixture": "public-synthetic", "cell": "p1279/c2"},
+    {"p": 2017, "a": 3, "b": 2,  "r": 2027, "fixture": "public-synthetic", "cell": "p2017/c0"},
+    {"p": 2017, "a": 3, "b": 18, "r": 1993, "fixture": "public-synthetic", "cell": "p2017/c1"},
+    {"p": 2017, "a": 3, "b": 44, "r": 2087, "fixture": "public-synthetic", "cell": "p2017/c2"},
+    {"p": 3329, "a": 3, "b": 17, "r": 3407, "fixture": "public-synthetic", "cell": "p3329/c0"},
+    {"p": 3329, "a": 3, "b": 28, "r": 3347, "fixture": "public-synthetic", "cell": "p3329/c1"},
+    {"p": 3329, "a": 3, "b": 33, "r": 3347, "fixture": "public-synthetic", "cell": "p3329/c2"},
+    {"p": 4099, "a": 3, "b": 11, "r": 4027, "fixture": "public-synthetic", "cell": "p4099/c0"},
+    {"p": 4099, "a": 3, "b": 33, "r": 4091, "fixture": "public-synthetic", "cell": "p4099/c1"},
+    {"p": 4099, "a": 3, "b": 41, "r": 4079, "fixture": "public-synthetic", "cell": "p4099/c2"},
+    {"p": 8191, "a": 3, "b": 2,  "r": 8219, "fixture": "public-synthetic", "cell": "p8191/c0"},
+    {"p": 8191, "a": 3, "b": 5,  "r": 8179, "fixture": "public-synthetic", "cell": "p8191/c1"},
+    {"p": 8191, "a": 3, "b": 13, "r": 8161, "fixture": "public-synthetic", "cell": "p8191/c2"}
+  ],
+  "instance_note": "The 15 curves y^2 = x^3 + 3x + b are exactly those scored by isogeny-labs/cryptanalysis#2796 (its REPORT.md 'Inputs'); the generator G is re-derived by the copied ec.rs, not taken on trust. The power sweep itself needs only the 15 group orders r = N, because the planted construction and the null live in Z/N.",
+  "theta_grid": [0, 2, 4, 6, 8, 10, 12, 14, 16],
+  "theta_note": "dial values are theta = theta_num/16; the grid is frozen here before any measurement",
+  "held_out": {"reserved": true, "derived_only_after_freeze": true}
+}}

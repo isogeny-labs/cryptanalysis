@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#365f88"/></marker>
+    <style>
+      .title { font: 700 25px sans-serif; fill: #172033; }
+      .box { fill: #eef4fb; stroke: #54799e; stroke-width: 2; rx: 14; }
+      .control { fill: #f7f1df; stroke: #a47b24; stroke-width: 2; rx: 14; }
+      .gate { fill: #f9e9e7; stroke: #a84a42; stroke-width: 2; rx: 14; }
+      .win { fill: #e9f4e8; stroke: #4d7a4a; stroke-width: 2; rx: 14; }
+      .label { font: 600 16px sans-serif; fill: #172033; text-anchor: middle; }
+      .small { font: 13.5px sans-serif; fill: #34445a; text-anchor: middle; }
+      .arrow { stroke: #365f88; stroke-width: 2.2; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <text x="600" y="40" class="title">Cheon silent selector: box enumeration replaced by one congruence family</text>
+
+  <rect x="40" y="75" width="255" height="105" class="box"/>
+  <text x="167" y="106" class="label">Fixed public source base</text>
+  <text x="167" y="132" class="small">dev p = 31, 43; held-out 59, 83,</text>
+  <text x="167" y="152" class="small">101, 103, 107, 109; base [G..kG]</text>
+
+  <rect x="335" y="75" width="255" height="105" class="box"/>
+  <text x="462" y="106" class="label">Squareclass arm eligibility</text>
+  <text x="462" y="132" class="small">arm sigma eligible iff sigma*x is a QR;</text>
+  <text x="462" y="152" class="small">same-sign arms -> selector; mixed -> box</text>
+
+  <rect x="630" y="75" width="255" height="105" class="win"/>
+  <text x="757" y="106" class="label">Silent selector (same-sign)</text>
+  <text x="757" y="132" class="small">accepted (j,k) iff det | Delta(j,k),</text>
+  <text x="757" y="152" class="small">one linear solve per s in [-16,16]</text>
+
+  <rect x="925" y="75" width="235" height="105" class="box"/>
+  <text x="1042" y="106" class="label">Unchanged per-cell pipeline</text>
+  <text x="1042" y="132" class="small">build_lift, exact rational replay,</text>
+  <text x="1042" y="152" class="small">non-torsion + mutation controls</text>
+  <path d="M295 127 L335 127" class="arrow"/><path d="M590 127 L630 127" class="arrow"/><path d="M885 127 L925 127" class="arrow"/>
+
+  <rect x="630" y="215" width="255" height="88" class="gate"/>
+  <text x="757" y="243" class="label">Frozen box (reference arm)</text>
+  <text x="757" y="268" class="small">289 cells per representative pair;</text>
+  <text x="757" y="288" class="small">mixed-sign fallback; dev equivalence</text>
+  <path d="M757 180 L757 215" class="arrow"/>
+
+  <rect x="100" y="345" width="300" height="105" class="control"/>
+  <text x="250" y="378" class="label">Losslessness controls</text>
+  <text x="250" y="404" class="small">18 frozen fixtures reproduced;</text>
+  <text x="250" y="424" class="small">brute-force set equality in-process;</text>
+  <text x="250" y="442" class="small">6,956-pair design-time check</text>
+  <rect x="450" y="345" width="300" height="105" class="control"/>
+  <text x="600" y="378" class="label">Alias and direct-cost gates</text>
+  <text x="600" y="404" class="small">line/conic/cubic multisets over F_r;</text>
+  <text x="600" y="424" class="small">rank gain, not raw relation count;</text>
+  <text x="600" y="442" class="small">charged-API totals, both arms</text>
+  <rect x="800" y="345" width="300" height="105" class="control"/>
+  <text x="950" y="378" class="label">Coordinate-only target control</text>
+  <text x="950" y="404" class="small">input: p, G and Q coordinates only;</text>
+  <text x="950" y="424" class="small">every d in 1..r-1; candidate returned</text>
+  <text x="950" y="442" class="small">only after [x]G = Q</text>
+  <path d="M1042 180 C1042 260 250 280 250 345" class="arrow"/>
+  <path d="M1042 180 L1042 310 L600 310 L600 345" class="arrow"/>
+  <path d="M1042 180 L1042 310 L950 310 L950 345" class="arrow"/>
+
+  <rect x="150" y="510" width="430" height="110" class="win"/>
+  <text x="365" y="542" class="label">Adoption verdict: selector = box, cheaper</text>
+  <text x="365" y="568" class="small">P1 ordered relation identity, P2 strictly below</text>
+  <text x="365" y="588" class="small">on all six non-vacuous cells (ratios 0.41-0.75)</text>
+  <text x="365" y="608" class="small">P3 same-sign localization; P4 zero non-alias rank</text>
+  <rect x="620" y="510" width="430" height="110" class="gate"/>
+  <text x="835" y="542" class="label">Promotion conjunction: still fails</text>
+  <text x="835" y="568" class="small">P5 identical recovery sets, coverage incomplete;</text>
+  <text x="835" y="588" class="small">P6 held_out_promotion=false; nine new dependencies,</text>
+  <text x="835" y="608" class="small">all line aliases; frozen panel reproduced byte-identically</text>
+  <path d="M365 450 L365 510" class="arrow"/>
+  <path d="M835 450 L835 510" class="arrow"/>
+
+  <rect x="150" y="665" width="900" height="95" class="box"/>
+  <text x="600" y="695" class="label">Frozen-panel regression: byte-identical at SHA-256 aced3ff...f229</text>
+  <text x="600" y="720" class="small">cheon_lift.rs surgery (visibility, search_arm, RelationRecorder) preserves the frozen panel exactly;</text>
+  <text x="600" y="740" class="small">the first recorder pass miscounted non-alias rank, caught by this regression, fixed before any run</text>
+</svg>

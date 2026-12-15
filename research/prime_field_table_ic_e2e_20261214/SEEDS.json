@@ -1,0 +1,64 @@
+{
+  "schema": "isogeny-labs/experiment-seeds/v1",
+  "study_id": "PRIME-FIELD-TABLE-IC-E2E-20261214",
+  "master_seed_hex": "0x5e1d7a93c4b2f860",
+  "seed_width_bits": 64,
+  "seed_encoding": "unsigned big-endian hexadecimal",
+  "randomized_experiment": true,
+  "prng": {
+    "algorithm": "SHA-256 keyed domain separation, no stateful PRNG",
+    "library": "Rust sha2 0.10",
+    "initialization": "hash_words(domain, words) hashes domain bytes, one zero byte, then each u64 as eight big-endian bytes"
+  },
+  "instance_generation": {
+    "cell_seed_derivation": "cell_seed = first eight big-endian bytes of hash_words(\"prime-table-ic/v1/cell-seed\", [master_seed, p])",
+    "curve_stream": "fresh_select_curve(p, cell_seed): for attempt=0..255, a,b from hash_words(\"prime-split-graph-fresh/v1/curve\", [cell_seed,p,attempt]); require prime order >= 23, order != p, j not in {0,1728}",
+    "scalar_stream": "for i=0..7, evaluator-only challenge scalar d_i = 1 + word0(hash_words(\"prime-table-ic/v1/scalar\", [cell_seed,p,i])) mod (r-1), never passed to a solver",
+    "target_stream": "table solver target t draws a,b = 1 + word0(hash_words(\"prime-table-ic/v1/ab\", [cell_seed,p,t,which])) mod (r-1) for which in {0,1}; R = a*G + b*Q",
+    "base_choice": "the n points of smallest abscissa x >= 1 with x^3+ax+b a nonzero quadratic residue, y the smaller square root"
+  },
+  "cells": [
+    {
+      "cell": "tic-p1031",
+      "p": 1031,
+      "bits": 10,
+      "cell_seed_hex": "0xc8beb22baa81a92b",
+      "cell_seed_sha256": "99e40fdd519e5d066557bfca6af1e72c897498d89b16656ab7b94b6e9a597491"
+    },
+    {
+      "cell": "tic-p4099",
+      "p": 4099,
+      "bits": 12,
+      "cell_seed_hex": "0xacac327913df9438",
+      "cell_seed_sha256": "0d12b6ed54c598a504aff79d331461ecca5ea5e5d596a0a042c8b1bc23b2a763"
+    },
+    {
+      "cell": "tic-p16411",
+      "p": 16411,
+      "bits": 14,
+      "cell_seed_hex": "0xc8ba38ff176dca1c",
+      "cell_seed_sha256": "f49021d1f6b6eda1a7b89ce57741ba5517162dd326069f2e9e37391eacf72cc6"
+    },
+    {
+      "cell": "tic-p65537",
+      "p": 65537,
+      "bits": 16,
+      "cell_seed_hex": "0xb15d482be7274e65",
+      "cell_seed_sha256": "9e91dda1391d194cac07df09938416e75cdb0dd6f9f28ed39db7b788c4c11e3c"
+    },
+    {
+      "cell": "tic-p262147",
+      "p": 262147,
+      "bits": 18,
+      "cell_seed_hex": "0x42cf08be70975094",
+      "cell_seed_sha256": "1a3a56f7c069950323be59e4c1002100d9531ba6b32fb343d6c0332498b00e2e"
+    },
+    {
+      "cell": "tic-p1048583",
+      "p": 1048583,
+      "bits": 20,
+      "cell_seed_hex": "0xa84247654f3b6441",
+      "cell_seed_sha256": "fb9fb71bfe5a12d11b235600c19414ada85fbebd845fb055a8dc492058d1ed74"
+    }
+  ]
+}

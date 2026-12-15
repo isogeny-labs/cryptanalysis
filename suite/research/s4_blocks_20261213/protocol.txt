@@ -1,0 +1,47 @@
+Fixed 891 S4 finite inputs from #2824, original 78 grid equations
+and symmetric quartic of #2807 only. No survivor list, quotient
+basis, quartic image or dimension in construction. Build a universal
+block of exponents B through six including zero and unit vectors.
+Require B+B to cover degrees 0..12, connectivity of triple fibers
+under pair replacements, triangular factorizations, and coverage of
+degrees 11..18 by the degree 11 and 12 grid layers shifted by B.
+Lift quartic multiples using a subcover of degrees 0..10 by B+B.
+Start with the full block and seek sparse divisor-closed and
+triangular blocks by deterministic deletions. Verify ideal equality
+and affine rank via independent structural certificates and matched
+ranks against #2824. Count rows, columns and construction costs.
+No timing, held-out or generalization claims.
+
+Pad exponents to homogeneous degree six with a fourth variable.
+Test all triangular faces containing the three vertices and offsets
+one and two on each edge, varying the three midpoints and ten
+interior points. For each midpoint pattern retain all face blocks
+of minimum size passing degree-12 coverage and degree-18 triple
+connectivity. Compute bounds by summing face interiors with the
+unique edges. Test the full block, all minimum divisor closures
+of feasible top faces, then 32 greedy deletion orders generated
+by sorting index i on (i*a mod 89) for a=1..32. No random sampling.
+
+Greedy reached 47 entries. As a local exploratory step try a
+sequential counter with degree-twelve coverage and lazy connectivity
+cuts. Use CaDiCaL 2.1.3 with default parameters, starting at size
+42, descending on acceptance, increasing on exclusion, up to 40
+candidate blocks per size, 25 CPU seconds per call. Timeouts or
+solver-only exclusions will not be used as proofs. Keep the
+smallest independently verified block. The 64-entry divisor
+minimum is checked separately by exhaustive face enumeration.
+
+The SAT screen reached 46 after returning UNSAT up to 45.
+Independently certify the size-45 exclusion by regenerating
+necessary cuts from the logged 45-candidates, emitting a fresh CNF
+and checking a proof. Restrict the claim to padded pair coverage
+and connected triples. Select quartic shifts by greedy coverage of
+degrees <=10 then prune redundant shifts. Use all grid rows
+and their three coordinate shifts. Verify structure separately.
+
+The initial 46-slot lift passed all 891 independent checks. Keep its
+digest. Test retaining 91 shifted grid rows by multiplying every row
+by u, the 12 rows with j=11 by v and the unmodified product by r.
+Verify the top degree-twelve rank independently. Seek a smallest
+quartic shift cover for this block by exhaustive branching on an
+uncovered exponent, dropping supersets of other requirements.

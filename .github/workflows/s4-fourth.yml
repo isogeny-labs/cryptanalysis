@@ -1,0 +1,76 @@
+name: S4 fourth replay
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'suite/research/s4_fourth_20261213/**'
+      - '.github/workflows/s4-fourth.yml'
+permissions:
+  contents: read
+jobs:
+  fourth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: suite/research/s4_fourth_20261213
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            suite/research/s4_floor_20261213
+            suite/research/s4_eight_20261213
+            suite/research/s4_lift_20261213
+            suite/research/s4_support_20261213
+            suite/research/s4_prefix_20261213
+            suite/research/s4_extension_20261213
+            suite/research/s4_direction_20261213
+            suite/research/s4_collision_20261213
+            suite/research/s4_menu_20261213
+            suite/research/s4_universal_20261213
+            suite/research/s4_symbolic_20261213
+            suite/research/s4_adaptive_20261213
+            suite/research/s4_double_20261213
+            suite/research/s4_triple_20261213
+            suite/research/s4_fourth_20261213
+            suite/research/s4_graph_20261213
+            suite/research/s4_threshold_20261213
+            suite/research/s4_bucket_check_20261213
+            suite/research/s4_row_span_20261213
+            suite/research/s4_one_round_20261213
+      - name: Classify normalized extensions
+        run: |
+          sha256sum -c inputs.sha256
+          xz -dc ../s4_symbolic_20261213/results.csv.xz >plain.csv
+          xz -dc ../s4_triple_20261213/results.csv.xz >ref.csv
+          rustc --edition=2021 -O -C overflow-checks=yes search.rs -o "$RUNNER_TEMP/search"
+          "$RUNNER_TEMP/search" >"$RUNNER_TEMP/search.csv"
+          diff -u search.csv "$RUNNER_TEMP/search.csv"
+      - name: Construct in isolation and verify all profiles
+        run: |
+          ../s4_double_20261213/prepare.sh "$RUNNER_TEMP"
+          (cd "$RUNNER_TEMP/build"; rustc --edition=2021 -O -C overflow-checks=yes main.rs -o construct; ./construct >../bases)
+          rustc --edition=2021 -O -C overflow-checks=yes audit.rs -o "$RUNNER_TEMP/audit"
+          "$RUNNER_TEMP/audit" "$RUNNER_TEMP/bases"
+          (cd "$RUNNER_TEMP"; sha256sum bases) | diff -u bases.sha256 -
+          grep -v '^R ' "$RUNNER_TEMP/bases" | diff -u <(xz -dc results.csv.xz) -
+          python3 report.py
+          diff -u <(git show HEAD:suite/research/s4_fourth_20261213/report.svg) report.svg
+  implications:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: suite/research/s4_fourth_20261213
+      - name: Check the pinned Lean implications
+        working-directory: suite/research/s4_fourth_20261213
+        shell: bash
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+          "$HOME/.elan/bin/lean" FourthGraph.lean | tee "$RUNNER_TEMP/axioms"
+          diff -u lean-axioms.txt "$RUNNER_TEMP/axioms"

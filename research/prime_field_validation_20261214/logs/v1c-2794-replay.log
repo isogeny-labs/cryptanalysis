@@ -1,0 +1,20 @@
+# V1c (PR #2794) replay + summarize at merge commit 9e5ca5b25edca502f9d26cad5bbdb5ce0de496ea ; fresh worktree /tmp/pfv-20261214/wt-2794/research/prime_field_qrs_tower_split_20261213 ; binary (rebuilt here, sha256 equal to the hash recorded in REPORT.md section 2) 62c320611570b6489ccf8766f46956919b7ebeb21db9b901ce2c07e6f7a410a1 ; 2026-12-14T21:59:38Z ; taskset=400000 ; msolve resolved to /usr/bin/msolve (version 0.9.4)
+## hydrated rows (pointers verified by tools/artifacts/artifacts.py verify: 3 hydrated, 0 problems)
+7b6dae4730ba99b281d992bde24cbc75cd2e7e22e61a557d9eb7570be2b01df1  data/bijection.jsonl (200 rows)
+85a467411a0248e4c86edebdf4df1a32a89e71831376fc81c6b040036b6d8728  data/staircase.jsonl (272 rows)
+486c739ad309101af0127ec9620dd2f138ce0106cf9a5e874067c7e484f99a48  data/holdout.jsonl (61 rows)
+590fedd0d1691853582c21579575d0c32b7658b73216e2511e844a530640d5cb  data/bilinear.jsonl (22 rows, tracked)
+b6ac18e24b4b7642b2625be0064fdec708fa83d68c48344bdbb949aa359d10f9  data/rho.jsonl (120 rows, tracked)
+## qrs-tower summarize --out data --results <scratch> ; SHA-256 regenerated vs committed results-summary.json
+P1 pass=true agree 200/200
+P2 dev 27/27 holdout 5/5 falsifier_fired=false
+P4 bil slower 6/6
+regenerated 1339904a377071794919a678ea7368b603560630143babfac2680fa2d618419d
+committed   1339904a377071794919a678ea7368b603560630143babfac2680fa2d618419d
+results-summary.json: IDENTICAL
+## qrs-tower replay --out data   (rebuilds every recorded msolve input and checks its SHA-256 against the recorded input_sha256)
+replay bijection: input hashes match 320, mismatch 0
+replay staircase: input hashes match 405, mismatch 0
+replay holdout: input hashes match 402, mismatch 0
+replay bilinear: input hashes match 22, mismatch 0
+exit=0

@@ -1,0 +1,43 @@
+{
+  "experiment-seeds/v1": {
+    "study": "prime_field_large_prime_residual_20261214",
+    "created": "2026-12-14T06:15:00Z",
+    "frozen_before_outcomes": true,
+    "protocol": "research/prime_field_large_prime_residual_20261214/PROTOCOL.md",
+    "prng": { "name": "splitmix64", "version": "1", "width_bits": 64, "encoding": "big-endian first 8 bytes of the SHA-256 digest" },
+    "root": "08a9308ec2f9d94efec90f2f19023546a6925907323418a2f6a8e448dc31d620",
+    "derivation": "every logical child stream is seeded by the first 8 big-endian bytes of SHA256(\"<stream-name>\" || root) for a global stream, and of SHA256(\"<stream-name>\" || root || \"|\" || \"<cell>\" || \"|\" || \"<replicate>\") for a per-cell stream, with <cell> and <replicate> in ASCII. Scheduling order, worker identity and machine count never enter a seed.",
+    "streams": {
+      "curve": "SHA256(\"curve\" || root || \"|\" || \"<bits label>\" || \"|0\") -> the (a, b) coefficient search order for each instance",
+      "factor_base": "SHA256(\"factor_base\" || root || \"|\" || \"<bits label>\" || \"|0\") -> the abscissa search order for the generator G",
+      "targets": "SHA256(\"targets\" || root || \"|\" || \"<bits label>\" || \"|0\") -> the evaluator-custody scalar d of Q = [d]G; SHA256(\"targets\" || root || \"|rho-<bits label>|<replicate>\") -> the Pollard rho walk seed",
+      "stream": "SHA256(\"stream\" || root || \"|m<m>-<label>-<arm>-k<kappa>|<replicate>\") -> the shared ordered relation stream (multipliers a_i and per-attempt scan offsets) of one arm run",
+      "null_permutations": "SHA256(\"null_permutations\" || root || \"|m<m>-<label>-dlp-k4|0\") -> the per-occurrence auxiliary relabelling of the permutation null"
+    },
+    "stream_design": {
+      "shared": "the relation stream key excludes nothing but the arm: each arm draws its own stream because each arm's oracle consumes a different number of random draws per attempt, so a numerically equal seed would not give a replayable common stream. The arms are instead paired on the identical instance, the identical charged budget, the identical binary and the identical counters, and the difference is recorded here as required by experiment-seeds/v1 for a deliberately changed input-producing stage.",
+      "replicates": 3,
+      "replicate_semantics": "independent samples; a repeated seed is reported as the A/A repeatability control and never as a fourth sample"
+    },
+    "instances": [
+      { "m": 3, "label": "p16", "p": 65537, "a": 14953, "b": 31569, "r": 65963, "generator": [33229, 26429], "target": [61616, 58566], "j": 27154, "base_bound": 41, "fixture": "public-synthetic" },
+      { "m": 3, "label": "p18", "p": 262147, "a": 144275, "b": 29133, "r": 261799, "generator": [202184, 118298], "target": [217880, 202747], "j": 109335, "base_bound": 65, "fixture": "public-synthetic" },
+      { "m": 3, "label": "p20", "p": 1048583, "a": 108753, "b": 923474, "r": 1048387, "generator": [195707, 446486], "target": [195901, 856796], "j": 873581, "base_bound": 102, "fixture": "public-synthetic" },
+      { "m": 3, "label": "p22", "p": 4194319, "a": 1378168, "b": 412223, "r": 4191391, "generator": [2296540, 397781], "target": [4109299, 2104354], "j": 920101, "base_bound": 162, "fixture": "public-synthetic" },
+      { "m": 3, "label": "p24", "p": 16777259, "a": 2531456, "b": 13501756, "r": 16784693, "generator": [8516302, 237592], "target": [8148836, 6410729], "j": 5063422, "base_bound": 257, "fixture": "public-synthetic" },
+      { "m": 4, "label": "p16", "p": 65537, "a": 14953, "b": 31569, "r": 65963, "generator": [33229, 26429], "target": [61616, 58566], "j": 27154, "base_bound": 17, "fixture": "public-synthetic" },
+      { "m": 4, "label": "p20", "p": 1048583, "a": 108753, "b": 923474, "r": 1048387, "generator": [195707, 446486], "target": [195901, 856796], "j": 873581, "base_bound": 33, "fixture": "public-synthetic" },
+      { "m": 4, "label": "p24", "p": 16777259, "a": 2531456, "b": 13501756, "r": 16784693, "generator": [8516302, 237592], "target": [8148836, 6410729], "j": 5063422, "base_bound": 65, "fixture": "public-synthetic" }
+    ],
+    "instances_digest": "43468fe23c428a123e8d13272a7dc98343381b7dd2d56c14681a43bfb09ff5b2",
+    "instances_digest_input": "SHA256 over the concatenation, one line each with a trailing newline, of \"m=<m> label=<label> p=<p> a=<a> b=<b> r=<r> gx=<gx> gy=<gy> qx=<qx> qy=<qy> j=<j> B=<B>\" in the order listed above; reproduced by `lpresidual fixtures --root <root>` and re-emitted by `lpresidual run`",
+    "instance_properties": {
+      "p": "the first prime at or above 2^bits, so the modulus is a function of bits alone",
+      "r": "r = #E(F_p), counted exactly by summing the quadratic character of x^3 + a x + b over the whole field against a precomputed residue bitset; prime in every instance, so the DLP subgroup is the whole group",
+      "j": "ordinary, non-special: j != 0 and j != 1728 in every instance, so no CM control is intended",
+      "custody": "the scalar d behind each target is derived from the targets stream and kept out of the solver path; the solver reads only (E, G, Q), and d is used only to build Q and to check a recovered answer"
+    },
+    "held_out": { "reserved": true, "derived_only_after_freeze": true,
+      "note": "no selection or tuning happens against these instances: the arms, the window multipliers, the budgets and the outcome map are all fixed by PROTOCOL.md before the first measured cell, so no held-out split is needed and none is drawn" }
+  }
+}

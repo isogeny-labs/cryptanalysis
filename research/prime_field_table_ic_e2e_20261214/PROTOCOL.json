@@ -1,0 +1,31 @@
+{
+  "schema": "isogeny-labs/prime-table-ic-e2e-protocol/v1",
+  "study_id": "PRIME-FIELD-TABLE-IC-E2E-20261214",
+  "date": "2026-12-14",
+  "branch": "research/prime-table-ic-e2e-20261214",
+  "baseline_prs": [2906, 2900],
+  "problem": "ic:prime-split-graph-secant-lane1",
+  "scope": "public_toy_prime_field_fixtures_only_p_le_1048583",
+  "question": "problems/prime-field-split-graph-ic-cost-per-relation-linear-in-order.md derives that a generic pair-table decomposition oracle at arity 4 reaches a total cost of about r^(2/3) with sparse linear algebra, or r^(3/4) with dense elimination, both above Pollard rho's r^(1/2). This study runs that generic index-calculus algorithm end to end, fully charged, against matched rho on fresh prime-order curves over six prime fields from about 2^10 to 2^20, and fits the exponent of total cost in the group order r. The table arm is a non-IC generic reference and is never ranked as an algebraic solver.",
+  "arms": {
+    "table_ic": "generic arity-4 pair-table index calculus: factor base of the n smallest-abscissa points, table of all signed pair sums, per-target query shifting R by every signed pair sum and looking up the difference, dense modular elimination for the n+1 unknowns",
+    "matched_rho": "solve_rho_negation_coordinate_only on the same instances with the same field-op accounting"
+  },
+  "workload": {
+    "cells": "six prime fields p = first prime >= 2^k for k in {10, 12, 14, 16, 18, 20}, one fresh prime-order curve each (SEEDS.json)",
+    "instances": "8 evaluator-only challenge scalars per cell (SEEDS.json); each instance solved cold by both arms",
+    "n_grid": "n = ceil(f * r^(1/4)) for f in {1, 2, 4, 8}; every grid point is run on every instance and the grid point with the lowest mean total charged ops is reported as the best n for that cell, alongside the full grid",
+    "target_cap": "at most 8n + 64 random targets per instance; hitting the cap is a failed instance and is reported"
+  },
+  "accounting": {
+    "unit": "charged_field_ops = field_adds + field_muls + field_inversions through the same counters as PR #2890 and PR #2900",
+    "components": ["factor base selection", "pair table build", "target generation (two scalar multiplications per target)", "queries", "elimination over Z/rZ", "final verification d*G == Q"],
+    "dense_elimination": "the elimination is dense and charged as implemented; a separate model line reports what a sparse n^2 solver would change, labelled as a model and not measured",
+    "custody": "challenge scalars never reach a solver; the table solver receives only (E, G, order, Q, n, seed)"
+  },
+  "analysis": {
+    "fits": "least-squares slope of log10(mean charged ops) against log10(r) across the six cells, for table_ic at its best n and for matched_rho",
+    "derived": ["ops ratio table_ic over matched_rho per cell", "best-n multiplier f per cell", "share of ops in elimination and in queries at the best n"]
+  },
+  "no_algebraic_claim": "table_ic uses no algebra beyond group addition and is a generic reference. Nothing here ranks it as an index-calculus speedup."
+}

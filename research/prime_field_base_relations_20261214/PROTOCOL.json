@@ -1,0 +1,30 @@
+{
+  "schema": "isogeny-labs/prime-base-relations-protocol/v1",
+  "study_id": "PRIME-FIELD-BASE-RELATIONS-20261214",
+  "date": "2026-12-14",
+  "branch": "research/prime-base-relations-20261214",
+  "baseline_prs": [2900, 2893],
+  "problem": "ic:prime-split-graph-secant-lane1",
+  "scope": "public_toy_prime_field_fixtures_only_p_le_16381",
+  "seeds_reuse": {
+    "path": "research/prime_field_m4_ratchet_20261214/SEEDS.json",
+    "sha256": "18f5485c73101f2ec2d2ada47764cee016c774fcc6fcf3d3cde777af95c18b3a",
+    "note": "Frozen cells of PR #2822 and PR #2900. No new randomness."
+  },
+  "question": "Stage 7 showed that the algebraic arity-4 solver costs about 23 field ops per signed tuple, so its cost per relation is linear in the group order. A route around that needs relations that cost nothing to find. The split-graph base B = {(x_i, h(x_i))} is the intersection of the curve with y = h(x), so by Abel's theorem the divisor of y - h(x) gives one known relation sum_i P_i = O. Does the base carry any further structured relation among its own points, beyond random coincidence? That is the relation-excess question (kappa) of LEAD-ICP-coincidence-harvest-structured-base, measured exhaustively on the actual split-graph bases.",
+  "workload": {
+    "cells": [
+      "fresh-p131-d3", "fresh-p149-d3", "fresh-p137-d4",
+      "fresh-p157-d5", "probe-p1009-d5", "probe-p4099-d5", "probe-p16381-d5",
+      "fresh-p163-d6", "fresh-p173-d6", "probe-p1009-d6", "probe-p4099-d6", "probe-p16381-d6"
+    ],
+    "graph": "build_split_graph_sublinear(..., 512), the same graphs as PR #2900",
+    "enumeration": "every nonempty signed subset of the 2d base points (3^(2d) sign vectors with zeros allowed), counting those whose sum is the identity, by subset size k",
+    "expected": "a signed subset of size k sums to the identity with probability 1/r for a random base, so expected count = 2^k * C(2d, k) / r; counts come in negation pairs, so the comparison is on pairs"
+  },
+  "analysis": {
+    "aggregate_excess": "observed pairs over expected pairs, excluding the Abel relation (all-plus size 2d and its negation), pooled over all cells and sizes k < 2d",
+    "per_size": "pooled observed and expected pairs by k"
+  },
+  "no_solver_change": "Diagnostic only. No solver is modified."
+}

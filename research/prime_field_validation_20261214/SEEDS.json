@@ -1,0 +1,30 @@
+{
+  "experiment-seeds/v1": {
+    "created": "2026-12-14T16:30:00Z",
+    "prng": { "name": "splitmix64", "version": "1" },
+    "root": "a21c0479bb23bd7ed98750c88ac256c536cdbc8c7b07d28879cac79a64f26890",
+    "root_rule": "SHA256(\"prime_field_validation_20261214|cryptanalysis|2794+2795+2796|frozen-2026-12-14\"); fixed before any validation measurement",
+    "stream_rule": "SHA256(\"<stream-name>\" || root_bytes); the 64-bit splitmix64 state is the first 8 bytes big-endian",
+    "streams": {
+      "replay_subsample": "0e576e885e545a1228747f609426ed6c23c6607b88376cba86503d01155538e0",
+      "rederive_rowcheck": "13bf08ad57981a474737a5f88dcf0cb1774831c91210e64b7e43d2336a6da046",
+      "msolve_recheck": "f94c0f44be394096a5261b7a4ea6b27d8b331bb08132dea3a3b77716c690d64b",
+      "null_bootstrap": "de00a5ecdc78d6f6ddb1e0820ee3cfa93c607786bc3ec5db1c78e188fc00a035",
+      "targets": "72a8ed4db6feebb64ba13bd02441480fd70e67a8af6191be72c6fd7592491d96"
+    },
+    "stream_use": {
+      "replay_subsample": "unused in V1 (the full replay of every study was affordable); reserved so a subsample would have been pre-committed",
+      "rederive_rowcheck": "unused in V2 (every committed row is re-derived, not sampled)",
+      "msolve_recheck": "V1c: selects which recorded msolve cells are re-solved end-to-end with the external msolve 0.9.4 binary",
+      "null_bootstrap": "V2c: selects null-draw resamples when re-deriving PR #2796 z-scores from the raw nulls.csv draws",
+      "targets": "reserved; this validation mints no new DLP targets (it re-derives the producers' frozen ones)"
+    },
+    "instances": [
+      { "study": "prime_field_qrs_tower_split_20261213", "pr": 2794, "merge_commit": "9e5ca5b25edca502f9d26cad5bbdb5ce0de496ea", "fixture": "public-synthetic" },
+      { "study": "prime_field_shifted_m2_qq_20261213", "pr": 2795, "merge_commit": "0cd37482d9ec29f7f04000f557be26c5d765c8f7", "fixture": "public-synthetic" },
+      { "study": "prime_log_image_u3_ex_20261213", "pr": 2796, "merge_commit": "4528aed646c421d9c8046290eecbb51e7a8b7ed6", "fixture": "public-synthetic" }
+    ],
+    "note": "This is a validation study: the elliptic-curve instances, primes, factor bases and DLP targets are NOT minted here. They are the frozen inputs of the three studies under validation, pinned by the merge commits above. No new curve, prime or scalar is generated.",
+    "held_out": { "reserved": true, "derived_only_after_freeze": true }
+  }
+}

@@ -1,0 +1,72 @@
+name: S4 qbudget replay
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'suite/research/s4_qbudget_20261213/**'
+      - '.github/workflows/s4-qbudget.yml'
+permissions:
+  contents: read
+jobs:
+  qbudget:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: suite/research/s4_qbudget_20261213
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            suite/research/s4_floor_20261213
+            suite/research/s4_eight_20261213
+            suite/research/s4_lift_20261213
+            suite/research/s4_support_20261213
+            suite/research/s4_prefix_20261213
+            suite/research/s4_extension_20261213
+            suite/research/s4_direction_20261213
+            suite/research/s4_collision_20261213
+            suite/research/s4_menu_20261213
+            suite/research/s4_universal_20261213
+            suite/research/s4_symbolic_20261213
+            suite/research/s4_adaptive_20261213
+            suite/research/s4_double_20261213
+            suite/research/s4_triple_20261213
+            suite/research/s4_fourth_20261213
+            suite/research/s4_selector_20261213
+            suite/research/s4_nested_20261213
+            suite/research/s4_cascade_20261213
+            suite/research/s4_frontier_20261213
+            suite/research/s4_macaulay_20261213
+            suite/research/s4_nine_20261213
+            suite/research/s4_qmin_20261213
+            suite/research/s4_qbudget_20261213
+            suite/research/s4_graph_20261213
+            suite/research/s4_threshold_20261213
+            suite/research/s4_bucket_check_20261213
+            suite/research/s4_row_span_20261213
+            suite/research/s4_one_round_20261213
+      - name: Replay screens, construct and verify
+        run: |
+          ./verify.sh
+          python3 -m unittest test_budget
+          python3 plot.py
+          git diff --exit-code -- report.svg
+  implications:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: suite/research/s4_qbudget_20261213
+      - name: Check the pinned Lean implications
+        working-directory: suite/research/s4_qbudget_20261213
+        shell: bash
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+          "$HOME/.elan/bin/lean" Qbudget.lean | tee "$RUNNER_TEMP/axioms"
+          diff -u lean-axioms.txt "$RUNNER_TEMP/axioms"

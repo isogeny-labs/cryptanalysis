@@ -86,10 +86,18 @@ missing `F_p` theory or certificate checker.
 - Development-fixture checks: implemented and passing as recorded in
   [`VALIDATION.md`](VALIDATION.md).
 - Held-out instances or scientific rows: 0.
-- Prime-field propagator, explanation checker and proof logger: not implemented.
+- Prime-field propagator: dev-scale source-bound implementation landed and
+  exhaustively verified on the disclosed fixtures — see
+  [`fp_trail_propagator/`](fp_trail_propagator/README.md): CaDiCaL 3.0.1 pin
+  with compile receipt, oracle parity on the landed p=7 fixture (5 projected
+  models, 96 FP2 candidates), p=11 and p=61 fixtures, independent Rust
+  exhaustive ground truth, explanation-soundness and mutation controls,
+  ASan/UBSan clean. Production typed IR/generator, canonical exporters, the
+  checked UNSAT proof-log machinery, stage instrumentation and the frozen
+  analysis/power source remain not implemented.
 - Solver exponent estimates or performance claims: 0.
 
-The next implementation lead is the source-bound `F_p` trail propagator plus
-independent explanation/proof replay on these fixtures, followed by the
-canonical exporter and scratch preflight. The open boundary is tracked in
-[`problems/prime-field-m3-cdclt-implementation.md`](../../problems/prime-field-m3-cdclt-implementation.md).
+The remaining implementation leads are the canonical exporter and scratch
+preflight (continuation lead 1 of the problem record), followed by the
+compact-selector equivalence (continuation lead 2). The open boundary is
+tracked in [`problems/prime-field-m3-cdclt-implementation.md`](../../problems/prime-field-m3-cdclt-implementation.md).

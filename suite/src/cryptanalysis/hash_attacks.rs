@@ -33,6 +33,12 @@
 //! 5. [`differential_bias`] — XOR `Δ` into the input and measure
 //!    `|Pr[byte_i(H(x)) = byte_i(H(x⊕Δ))] − 1/256|` per output byte.
 //!    An ideal hash gives bias near zero at sufficient sample count.
+//!
+//! For model-based differential/linear cryptanalysis of hash compression
+//! functions and bit-level full-hash parity/differential scans with fresh
+//! confirmations, see [`sym_techniques::hash::diff_linear`](crate::cryptanalysis::sym_techniques::hash::diff_linear)
+//! and the `hash-diff-linear` command; [`unkeyed_hash_by_name`] exposes the
+//! same adapter set to that engine.
 
 use rand::rngs::StdRng;
 use rand::{Rng, RngCore, SeedableRng};
@@ -472,6 +478,166 @@ impl HashFunction for Shake256 {
     fn hash(&self, message: &[u8]) -> Vec<u8> {
         crate::hash::shake256(message, self.0)
     }
+}
+
+// ── Empirical adapter registry ────────────────────────────────────────
+
+/// Canonical names of the unkeyed hashes reachable through [`unkeyed_hash_by_name`].
+pub const UNKEYED_HASH_NAMES: &[&str] = &[
+    "md4",
+    "md5",
+    "sha1",
+    "sha224",
+    "sha256",
+    "sha384",
+    "sha512",
+    "sha512-224",
+    "sha512-256",
+    "sha3-224",
+    "sha3-256",
+    "sha3-384",
+    "sha3-512",
+    "shake128",
+    "shake256",
+    "cshake128",
+    "cshake256",
+    "blake2b",
+    "blake2s",
+    "blake3",
+    "skein256",
+    "skein512",
+    "skein1024",
+    "sm3",
+    "ripemd160",
+    "streebog-256",
+    "streebog-512",
+    "whirlpool",
+    "tiger",
+    "tiger2",
+];
+
+/// Build the [`HashFunction`] adapter for a normalized unkeyed hash name.
+/// Variable-output hashes take `output_bytes` (required for SHAKE, cSHAKE
+/// and Skein, optional for BLAKE2 as in `hash-auto`); cSHAKE also accepts
+/// the function-name and customization byte strings. The name spellings
+/// match `hash-auto` (lowercase with `_` normalized to `-`).
+pub fn unkeyed_hash_by_name(
+    name: &str,
+    output_bytes: Option<usize>,
+    function_name: &[u8],
+    customization: &[u8],
+) -> Result<Box<dyn HashFunction>, String> {
+    let normalized = name.trim().to_ascii_lowercase().replace('_', "-");
+    let key: &str = match normalized.as_str() {
+        "sha-1" => "sha1",
+        "sha-224" => "sha224",
+        "sha-256" => "sha256",
+        "sha-384" => "sha384",
+        "sha-512" => "sha512",
+        "sha-512-224" => "sha512-224",
+        "sha-512-256" => "sha512-256",
+        "sha-3-224" => "sha3-224",
+        "sha-3-256" => "sha3-256",
+        "sha-3-384" => "sha3-384",
+        "sha-3-512" => "sha3-512",
+        "shake-128" => "shake128",
+        "shake-256" => "shake256",
+        "cshake-128" => "cshake128",
+        "cshake-256" => "cshake256",
+        "skein-256" => "skein256",
+        "skein-512" => "skein512",
+        "skein-1024" => "skein1024",
+        "ripemd-160" => "ripemd160",
+        "streebog256" => "streebog-256",
+        "streebog512" => "streebog-512",
+        other => other,
+    };
+    let cshake = matches!(key, "cshake128" | "cshake256");
+    if !cshake && (!function_name.is_empty() || !customization.is_empty()) {
+        return Err("function name and customization apply only to cSHAKE".into());
+    }
+    let variable = matches!(
+        key,
+        "shake128"
+            | "shake256"
+            | "cshake128"
+            | "cshake256"
+            | "blake2b"
+            | "blake2s"
+            | "skein256"
+            | "skein512"
+            | "skein1024"
+    );
+    if !variable && output_bytes.is_some() {
+        return Err(format!(
+            "--output-bytes applies only to variable-output hashes, not '{key}'"
+        ));
+    }
+    let len = output_bytes.unwrap_or(match key {
+        "blake2b" => 64,
+        "blake2s" => 32,
+        "skein256" => 32,
+        "skein512" => 64,
+        "skein1024" => 128,
+        _ => 0,
+    });
+    let check = |range: std::ops::RangeInclusive<usize>, what: &str| -> Result<usize, String> {
+        if range.contains(&len) {
+            Ok(len)
+        } else {
+            Err(format!(
+                "{what} output length must be in {}..={}, got {len}",
+                range.start(),
+                range.end()
+            ))
+        }
+    };
+    let boxed: Box<dyn HashFunction> = match key {
+        "md4" => Box::new(Md4),
+        "md5" => Box::new(Md5),
+        "sha1" => Box::new(Sha1),
+        "sha224" => Box::new(Sha224),
+        "sha256" => Box::new(Sha256),
+        "sha384" => Box::new(Sha384),
+        "sha512" => Box::new(Sha512),
+        "sha512-224" => Box::new(Sha512_224),
+        "sha512-256" => Box::new(Sha512_256),
+        "sha3-224" => Box::new(Sha3_224),
+        "sha3-256" => Box::new(Sha3_256),
+        "sha3-384" => Box::new(Sha3_384),
+        "sha3-512" => Box::new(Sha3_512),
+        "shake128" => Box::new(Shake128(check(1..=64, "SHAKE128")?)),
+        "shake256" => Box::new(Shake256(check(1..=64, "SHAKE256")?)),
+        "cshake128" => Box::new(Cshake128 {
+            output_bytes: check(1..=64, "cSHAKE128")?,
+            function_name: function_name.to_vec(),
+            customization: customization.to_vec(),
+        }),
+        "cshake256" => Box::new(Cshake256 {
+            output_bytes: check(1..=64, "cSHAKE256")?,
+            function_name: function_name.to_vec(),
+            customization: customization.to_vec(),
+        }),
+        "blake2b" => Box::new(Blake2b(check(1..=64, "BLAKE2b")?)),
+        "blake2s" => Box::new(Blake2s(check(1..=32, "BLAKE2s")?)),
+        "blake3" => Box::new(Blake3),
+        "skein256" => Box::new(Skein256(check(1..=64, "Skein-256")?)),
+        "skein512" => Box::new(Skein512(check(1..=64, "Skein-512")?)),
+        "skein1024" => Box::new(Skein1024(check(1..=64, "Skein-1024")?)),
+        "sm3" => Box::new(Sm3),
+        "ripemd160" => Box::new(Ripemd160),
+        "streebog-256" => Box::new(Streebog256),
+        "streebog-512" => Box::new(Streebog512),
+        "whirlpool" => Box::new(Whirlpool),
+        "tiger" => Box::new(Tiger),
+        "tiger2" => Box::new(Tiger2),
+        _ => {
+            return Err(format!(
+                "unknown unkeyed hash '{name}' (see unkeyed_hash_names / hash-auto)"
+            ))
+        }
+    };
+    Ok(boxed)
 }
 
 // ── Attack 1: length extension ───────────────────────────────────────

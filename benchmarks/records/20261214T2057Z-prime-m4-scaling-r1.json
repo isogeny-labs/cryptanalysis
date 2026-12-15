@@ -1,0 +1,108 @@
+{
+  "branch": "research/prime-m4-scaling-20261214",
+  "closed_utc": "2026-12-14T20:59:30+00:00",
+  "commands": [
+    {
+      "argv": [
+        "env",
+        "RAYON_NUM_THREADS=1",
+        "OMP_NUM_THREADS=1",
+        "suite/target/release/ca-icx",
+        "--json",
+        "m4-ratchet",
+        "scaling"
+      ],
+      "cwd": ".",
+      "exit": 0,
+      "started_utc": "2026-12-14T20:57:55+00:00",
+      "wall_s": 1.184
+    }
+  ],
+  "commit": "8b78c1c2ff0e7cbf796b80c2c05cad888a39ecde",
+  "commit_dirty": false,
+  "created_utc": "2026-12-14T20:57:55+00:00",
+  "curve_uid": null,
+  "entries": [],
+  "host": {
+    "cpu": "AMD Ryzen Threadripper PRO 9975WX 32-Cores",
+    "cpus_online": 64,
+    "hostname": "wrx90",
+    "isolation": "unstated",
+    "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43"
+  },
+  "id": "20261214T2057Z-prime-m4-scaling-r1",
+  "metrics": [
+    {
+      "baseline": null,
+      "better": "neutral",
+      "n": 12,
+      "name": "m4_pruned_pairshift_ops_per_target_loglog_slope_in_d",
+      "note": "Log-log slope of median pruned pair-shift ops per target against d over d=3..6 (12 cells; tuple count itself has slope 5.04) [pcc:unverified].",
+      "reference": null,
+      "reference_kind": null,
+      "spread": null,
+      "unit": "ratio",
+      "value": 4.84
+    },
+    {
+      "baseline": null,
+      "better": "neutral",
+      "n": 12,
+      "name": "m4_generic_table_ops_per_target_loglog_slope_in_d",
+      "note": "Same slope for the generic pair-table reference (non-IC) [pcc:unverified].",
+      "reference": null,
+      "reference_kind": null,
+      "spread": null,
+      "unit": "ratio",
+      "value": 2.13
+    },
+    {
+      "baseline": null,
+      "better": "lower",
+      "n": 16,
+      "name": "probe-p16381-d6_m4_pruned_ops_per_signed_tuple",
+      "note": "Pruned pair-shift ops per signed tuple on probe-p16381-d6 (flat 22-26 across d=3..6; 470,662 ops per relation measured) [pcc:unverified].",
+      "reference": null,
+      "reference_kind": null,
+      "spread": null,
+      "unit": "count",
+      "value": 22.3
+    },
+    {
+      "baseline": null,
+      "better": "lower",
+      "n": 16,
+      "name": "probe-p16381-d6_m4_pruned_over_generic_ops_ratio",
+      "note": "Pruned pair-shift over generic pair-table query ops at d=6 (39.5x at d=5, 9.6x at d=3) [pcc:unverified].",
+      "reference": null,
+      "reference_kind": null,
+      "spread": null,
+      "unit": "ratio",
+      "value": 63.1
+    }
+  ],
+  "problem": "ic:prime-split-graph-secant-lane1",
+  "raw": [
+    {
+      "bytes": 15644,
+      "path": "research/prime_field_m4_scaling_20261214/results-summary.json",
+      "s3_uri": "s3://setec-astronomy-artifacts/store/sha256/df/dff3092b194aee57c285a6a6943f5c1d2295c397ab57c0f1763ea5425f9b34b8",
+      "sha256": "dff3092b194aee57c285a6a6943f5c1d2295c397ab57c0f1763ea5425f9b34b8",
+      "uploaded": false
+    }
+  ],
+  "repo": "cryptanalysis",
+  "reports": {
+    "pdf": "research/prime_field_m4_scaling_20261214/REPORT.pdf",
+    "png": [],
+    "svg": [
+      "research/prime_field_m4_scaling_20261214/REPORT.svg"
+    ]
+  },
+  "schema": "bench.record/v1",
+  "session": null,
+  "slug": "prime-m4-scaling-r1",
+  "status": "measured",
+  "summary": "Pruned arity-4 solver costs ~23 field ops per signed tuple at every d=3..6 (slope 4.84 vs tuple count slope 5.04, generic pair table slope 2.13), so it has the cost of enumeration; pruned over generic grows from 9.6x to 63x-67x; all five preregistered predictions confirmed, relations per target match 16C(2d,4)/r within 0.78-1.38x [pcc:unverified].",
+  "validation": null
+}

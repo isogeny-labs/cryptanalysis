@@ -1,0 +1,30 @@
+Field-generic Hasse grid cap measurement. Fixed inputs: the Hasse-product
+grid construction of the shared-grid study (nodes x_d = d, ordinary and
+Hasse-modified factors), self-contained field arithmetic parameterized by
+the prime p. No randomness, no timing claims.
+
+For p = 13 (control) and p = 17 (target), for every width w: build all
+(w+1)(w+2)/2 grid generators, measure the echelon rank of their degree-w
+parts over F_p, and compare with dim R_w = C(w+2,2).
+
+Frozen predictions:
+P1. The span holds for every width up to the field prime: rank = dim for
+    w <= p. Over F13 this is asserted for w = 9..13 and the deficiencies at
+    w = 14, 15 must reproduce the published #2812 numbers 14 and 29
+    (independent reproduction of that suite by a second implementation).
+P2. Over F17 the span holds for every w = 9..17, in particular at the widths
+    14 and 15 that F13 could not reach.
+P3. The deficiency past the cap follows deficit(p+r) = sum_{j=1..r} (p+j)
+    for r = 1, 2, 3: over F17, 18 at w=18, 37 at w=19 and 57 at w=20.
+P4. At r=1 the duplicate-node decomposition is exact: F_p = F_0 = -r and
+    F_{p+1} = F_1 coefficientwise; exactly one generator escapes the factor r
+    (the pair modifying both colliding nodes, G_{0,p} = v^2 * prod_{d=1..p-1}
+    F_d); the C(p+2,2) generators carrying the degenerate node-p factor
+    unmodified, divided by r, are the negations of the width-p grid; the rank
+    is C(p+2,2) + 1 = dim R_p + 1. For p = 17 at width 18: 171 carrying
+    generators, rank 172, deficiency 18.
+
+The F13 control reproduces #2812 by a second, field-generic implementation;
+the F17 rows are the new measurement. The r=2,3 structure is recorded, not
+decomposed: multiple degenerate factors per generator make the clean split of
+P4 fail there, and the growth formula P3 is the claim under test.

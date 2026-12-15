@@ -87,6 +87,8 @@ $ ca-suite aes-related-key --key-bits 256
 
 # Hash attacks: length extension, birthday, Joux multicollision, differential bias
 $ ca-suite hash-auto --hash md5
+$ ca-suite hash-diff-linear --hash md5 --rounds 4   # unified diff/linear report
+$ ca-suite hash-diff-linear --hash sha3-256 --json
 $ ca-suite length-extension --hash sha1 --secret-len 16 --message-hex ... --suffix-hex ... --digest-hex ...
 
 # ML-KEM / ML-DSA: lattice estimates against the NIST floors, and the

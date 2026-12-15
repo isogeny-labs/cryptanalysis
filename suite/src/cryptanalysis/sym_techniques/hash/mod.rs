@@ -23,6 +23,11 @@
 //! * [`md_adaptor`]: lets the generic Merkle-Damgard attacks in
 //!   `cryptanalysis::hash_attacks` run against any IR-described compression
 //!   function.
+//! * [`diff_linear`]: unified differential and linear cryptanalysis for hash
+//!   functions: generalized-condition propagation and mask-trail search over
+//!   ARX compression functions, Keccak structural differential summary, and
+//!   empirical bit-level differential/linear-parity scans for every supported
+//!   unkeyed hash.
 //!
 //! Nothing here is a claim about full-round security; results are
 //! reduced-step demonstrations, each checked by evaluating the IR.
@@ -30,6 +35,7 @@
 pub mod characteristic_search;
 pub mod cnf;
 pub mod dense_lc;
+pub mod diff_linear;
 pub mod keccak_trails;
 pub mod local_collision;
 pub mod md_adaptor;

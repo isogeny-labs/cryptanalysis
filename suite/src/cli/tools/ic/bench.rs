@@ -31,6 +31,7 @@ use crate::cryptanalysis::ic_fp2::{
 use crate::cryptanalysis::ic_framework::affine::AffineS3Oracle;
 use crate::cryptanalysis::ic_framework::batch_mitm::BinaryBatchMitmOracle;
 use crate::cryptanalysis::ic_framework::chain_sat::ChainSatOracle;
+use crate::cryptanalysis::ic_framework::cm_orbit::{CmOrbitBase, CmOrbitBrokenBase, CmOrbitOracle};
 use crate::cryptanalysis::ic_framework::hashed::{HashedAffineBase, HashedTensorOracle};
 use crate::cryptanalysis::ic_framework::lift_bounded::LiftBoundedOracle;
 use crate::cryptanalysis::ic_framework::linalg::MATRIX_NAMES;
@@ -170,6 +171,9 @@ fn listing() -> Value {
                 "plugins": [
                     {"name": "prime-abscissa", "regimes": ["prime"],
                      "parameters": [{"name": "size", "means": "abscissae in the base; the family optimum is about #E^(1/3)"}]},
+                    {"name": "cm-orbit", "regimes": ["prime"],
+                     "parameters": [{"name": "size", "means": "orbits of phi(x, y) = (beta x, y) = columns (unknown logarithms); the base holds 3x as many abscissae"}],
+                     "needs": "a j = 0 prime-order curve (a = 0, p = 1 mod 3, cofactor 1), e.g. --prime-curve P,0,B,N; each point carries coef_of = +-lambda^k on its orbit's unknown"},
                     {"name": "hashed-affine", "regimes": ["prime"],
                      "parameters": [
                         {"name": "slots", "means": "independent affine-hashed slot bases, 2..=8; must match the oracle"},
@@ -257,6 +261,11 @@ fn listing() -> Value {
                                     {"name": "sieve", "means": "p (default): the reduction at p is the first sieve; aux: sieve every lift modulo 2^61-1 first and never consult E(F_p) before the final check"},
                                     {"name": "shift", "means": "J in 0..=2: lifts x + p*u, y + p*v with u, v in [-J, J] per point, (2J+1)^6 lifts per cell; 0 is the naive lift"}],
                      "needs": "point lifting (xedni): a relation over Q reduces to the same relation at every good prime, so the lift arm cannot return a relation the modp arm misses; group operations on lift-curve reductions are charged as counted additions, the exact rational certificates are unpriced and reported as lift_exact_checks / lift_exact_ns"},
+                    {"name": "cm-orbit", "summands": "2..12", "regimes": ["prime"],
+                     "parameters": [{"name": "m", "means": "summands weight(alpha) + weight(beta), 2..=12 (weight = base points the coefficient is written with)"},
+                                    {"name": "mode", "means": "eis (default): relations R = alpha P_a + beta P_j with alpha, beta in Z[lambda]; int: integer multiples of a base point only, the plain bounded search (the control arm; also runs on prime-abscissa)"},
+                                    {"name": "exhaustive", "means": "0 (default): stop at the first relation; 1: count every bounded relation of each target (cm_relations) and still return the first"}],
+                     "needs": "a j = 0 prime-order curve; eis needs the cm-orbit factor base (closed under x -> beta x); group operations of the lattice tables, probes and the row check are all charged, phi itself is one field multiplication and uncharged"},
                     {"name": "fp2-weil", "summands": 2, "regimes": ["fp2"],
                      "parameters": [],
                      "needs": "fp2-subfield: Gaudry/Diem n = 2, the Weil restriction of S3(x1, x2, x_R) over F_p in (x1 + x2, x1 x2), roots by gcd(g, X^p - X) and Cantor-Zassenhaus; F_p multiplications, inversions and square roots counted and priced at this host's measured F_p units"},
@@ -692,13 +701,17 @@ fn run_prime(
     let abscissa = PrimeAbscissaBase { instance: inst };
     let hashed = HashedAffineBase { instance: inst };
     let pullback = IsogenyPullbackBase { instance: inst };
+    let cm_base = CmOrbitBase { instance: inst };
+    let cm_broken = CmOrbitBrokenBase { instance: inst };
     let base: &dyn FactorBaseBuilder<PrimeCurve> = match fb_name {
+        "cm-orbit" => &cm_base,
+        "cm-orbit-broken" => &cm_broken,
         "prime-abscissa" => &abscissa,
         "hashed-affine" => &hashed,
         "isogeny-pullback" => &pullback,
         other => {
             return Err(format!(
-                "factor base `{other}` is not available on a prime-field curve; try prime-abscissa, hashed-affine or isogeny-pullback"
+                "factor base `{other}` is not available on a prime-field curve; try prime-abscissa, hashed-affine, isogeny-pullback, cm-orbit or cm-orbit-broken"
             ))
         }
     };
@@ -740,6 +753,7 @@ fn run_prime(
         let mut prime_batched = PrimeBatchMitmOracle::new(m);
         let mut rep_join = RepJoinOracle::new(m);
         let mut lift = LiftBoundedOracle::new(m, inst);
+        let mut cm_orbit = CmOrbitOracle::new(m, inst);
         let oracle: &mut dyn DecompositionOracle<_> = match or_name {
             "subtract" => &mut subtract,
             "mitm" => &mut mitm,
@@ -747,9 +761,10 @@ fn run_prime(
             "rep-join" => &mut rep_join,
             "hashed-tensor" => &mut hashed,
             "lift-bounded" => &mut lift,
+            "cm-orbit" => &mut cm_orbit,
             other => {
                 return Err(format!(
-                    "oracle `{other}` is not available on a prime-field curve; try subtract, mitm, rep-join, hashed-tensor or lift-bounded"
+                    "oracle `{other}` is not available on a prime-field curve; try subtract, mitm, rep-join, hashed-tensor, lift-bounded or cm-orbit"
                 ))
             }
         };

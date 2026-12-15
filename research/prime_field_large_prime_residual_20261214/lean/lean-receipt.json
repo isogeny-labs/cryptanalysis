@@ -1,0 +1,40 @@
+{
+  "admit_count": 0,
+  "command": "lake build  (per-file: lean LargePrimeResidual.lean; lean LpResidual.lean)",
+  "custom_axioms": [],
+  "cwd": "research/prime_field_large_prime_residual_20261214/lean",
+  "dependencies": "none (Lean 4 core only; no Mathlib, no lake require)",
+  "exit_code": 0,
+  "gaps": [
+    "LpResidual.oneLp_row_weight_eq_three and twoLp_row_weight_eq_four assume the legs land on pairwise distinct columns with nonzero coefficients. They do not prove that a harvested row's legs are distinct; lp_degenerate_legs_cancel exhibits the degenerate case, and the harvester adds up repeated columns before any weight is measured.",
+    "The forest/edge-count identity is proved as an invariant of the incremental union-find process the harvester runs, not over an abstract finite simple graph: Lean core carries no SimpleGraph, and a Mathlib dependency is outside this crate's zero-dependency constraint. The invariant is the form the implementation relies on and is checked against the executable structure by unionfind::tests::forest_edge_count_identity_holds.",
+    "No execution-proof backend exists in this repository, so nothing here is execution verified."
+  ],
+  "lean4checker_available": false,
+  "lean_toolchain": "leanprover/lean4:v4.35.0",
+  "lean_version": "Lean (version 4.35.0, x86_64-unknown-linux-gnu, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)",
+  "modules": {
+    "LargePrimeResidual.lean": {
+      "source_sha256": "c2897f379d716364174931d96cdf26a0cad7658505b7e9617fafa06d68d522b4",
+      "stdout": "'LargePrimeResidual.dot_smul' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LargePrimeResidual.dot_vadd' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LargePrimeResidual.dot_wrows' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LargePrimeResidual.dot_eq_zero_of_isZeroVec' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LargePrimeResidual.aux_contribution_vanishes' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LargePrimeResidual.dvd_scale' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LargePrimeResidual.single_large_prime_elimination' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LargePrimeResidual.weighted_combination_holds' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LargePrimeResidual.large_prime_cycle_elimination' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LargePrimeResidual.elimination_independent_of_aux_logs' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LargePrimeResidual.entry_smul' depends on axioms: [propext]\n'LargePrimeResidual.entry_vadd' depends on axioms: [propext]\n'LargePrimeResidual.merged_row_support_subset' depends on axioms: [propext]\n",
+      "what": "the elimination identities the pipeline rests on: (w^T M).l = w.(M l), the single-large-prime subtraction, the general cycle elimination, its independence of the unknown large-prime logarithms, and the fill bound that a merge creates no support out of nothing"
+    },
+    "LpResidual.lean": {
+      "source_sha256": "2f1b27e65c010dad324d548c39a2cd827b6bd2c1a9027ae3ed794395fb2e58e5",
+      "stdout": "'LpResidual.wf_init' depends on axioms: [propext]\n'LpResidual.wf_step' depends on axioms: [propext, Quot.sound]\n'LpResidual.wf_run' depends on axioms: [propext, Quot.sound]\n'LpResidual.verts_step' depends on axioms: [propext]\n'LpResidual.verts_run' depends on axioms: [propext]\n'LpResidual.spanning_forest_edge_count' depends on axioms: [propext, Quot.sound]\n'LpResidual.spanning_forest_edge_count_add' depends on axioms: [propext, Quot.sound]\n'LpResidual.cycle_edges_are_the_surplus' depends on axioms: [propext, Quot.sound]\n'LpResidual.connected_uses_n_minus_one' depends on axioms: [propext, Quot.sound]\n'LpResidual.coeff_single' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LpResidual.oneLp_row_weight_eq_three' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LpResidual.twoLp_row_weight_eq_four' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LpResidual.lp_degenerate_legs_cancel' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LpResidual.oneLp_lighter_than_twoLp' depends on axioms: [propext, Classical.choice, Quot.sound]\n",
+      "what": "the two lemmas the lead's L9 deliverables name: the union-find forest/edge-count identity (treeEdges + components = vertices, hence treeEdges = n - c and every further edge closes a cycle) and the row weights of the arms (1LP = 3, 2LP m4 = 4, with the degeneracy that makes the distinctness hypothesis necessary)"
+    }
+  },
+  "native_decide_count": 0,
+  "note": "Identities about integer linear algebra modulo r and about finite incremental structures. Not an ECDLP claim, not a measurement, not a speed claim. No PCC-* id is minted for them; prose citing them carries [pcc:unverified].",
+  "project": "largePrimeResidual",
+  "schema": 2,
+  "sorry_count": 0,
+  "standard_foundations_used": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "status": "lean_kernel_check_pass",
+  "warnings": 0
+}

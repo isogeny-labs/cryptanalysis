@@ -1,0 +1,48 @@
+{
+  "schema": "isogeny-labs/prime-m4-pairshift-pruned-protocol/v1",
+  "study_id": "PRIME-FIELD-M4-PAIRSHIFT-PRUNED-20261214",
+  "date": "2026-12-14",
+  "branch": "research/prime-m4-pruned-20261214",
+  "baseline_prs": [2890, 2822],
+  "baseline_record": "benchmarks/records/20261214T1843Z-prime-m4-pairshift-r1.json",
+  "problem": "ic:prime-split-graph-secant-lane1",
+  "scope": "public_toy_prime_field_fixtures_only_p_le_16381",
+  "seeds_reuse": {
+    "path": "research/prime_field_m4_ratchet_20261214/SEEDS.json",
+    "sha256": "18f5485c73101f2ec2d2ada47764cee016c774fcc6fcf3d3cde777af95c18b3a",
+    "note": "Identical frozen cells, curves, split-graphs and evaluator-only scalar streams as PR #2822 and PR #2890. No new randomness."
+  },
+  "hypothesis": "PR #2890 left the qq-horner-pseudogcd evaluations at about 98% of pair-shift ops at d=5. Every 4-tuple is currently found from several (shifted pair, signs, remaining sign) combinations. A coverage-preserving retention rule keeps one covering combination per tuple type and drops the rest: all-same-sign tuples need only shifted pairs within one class of a 3-colouring of the indices (index mod 3, every 4 indices contain two of one class); 2-2 tuples need only the (+,+) shifted pair with remaining (-,-); 3+1 tuples with odd point o need the shifted same-sign point s only outside the two smallest indices other than o (any 3 same-sign points cannot all lie in a 2-set).",
+  "retention_rule": {
+    "shift_pp_eps_plus": "a mod 3 == b mod 3",
+    "shift_pp_eps_minus": "always",
+    "shift_mm_eps_minus": "a mod 3 == b mod 3",
+    "shift_mm_eps_plus": "never",
+    "mixed_shift_keep(s, o)": "s not in the two smallest indices other than o",
+    "shift_pm_eps_plus": "mixed_keep(s=a, o=b)",
+    "shift_pm_eps_minus": "mixed_keep(s=b, o=a)",
+    "shift_mp_eps_minus": "mixed_keep(s=a, o=b)",
+    "shift_mp_eps_plus": "mixed_keep(s=b, o=a)"
+  },
+  "arms": {
+    "candidate": "m4-all16-pairshift-pruned",
+    "references": ["m4-all16-pairshift-qq (PR #2890)", "m4-all16-pigeonhole-horner (PR #2822)"],
+    "dlp_candidate": "ic-stage3-tiered-m2-m3-m4pairshift-pruned",
+    "dlp_references": ["ic-stage3-tiered-m2-m3-m4pairshift", "ic-stage3-tiered-m2-m3-m4all16", "ic-stage3-hybrid-m2-m3shifted-samewalk", "matched-negation-pollard-rho"]
+  },
+  "track_a_relation_solver": {
+    "cells": ["fresh-p131-d3", "fresh-p137-d4", "fresh-p157-d5", "probe-p4099-d5"],
+    "hard_gates": {
+      "exact_all16_distinct_4tuple_bijection_vs_exhaustive_ground_truth": true,
+      "identical_relation_set_to_baseline": true,
+      "zero_f4_matrices": true
+    },
+    "accounting": "charged_field_ops including the shared signed pair table setup"
+  },
+  "track_b_coordinate_only_dlp": {
+    "cells": ["fresh-p131-d3 (exhaustive)", "probe-p1009-d5", "probe-p4099-d5", "probe-p16381-d6"],
+    "custody_rule": "eval_point(E, G, Q) receives only public curve parameters, G and Q; challenge scalars stay in the evaluator",
+    "headline_unit": "S = cold_total_group_steps_gae / sqrt(r), with charged_field_ops alongside"
+  },
+  "non_ic_reference": "mitm-pair-table-generic-reference is never ranked as an algebraic IC solver"
+}

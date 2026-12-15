@@ -1,0 +1,38 @@
+{
+  "schema": "isogeny-labs/prime-m4-pairshift-protocol/v1",
+  "study_id": "PRIME-FIELD-M4-PAIRSHIFT-20261214",
+  "date": "2026-12-14",
+  "branch": "research/prime-m4-prescreen-20261214",
+  "baseline_prs": [2822, 2755],
+  "baseline_record": "benchmarks/records/20261214T1640Z-prime-m4-all16-shifted-ratchet-r1.json",
+  "problem": "ic:prime-split-graph-secant-lane1",
+  "scope": "public_toy_prime_field_fixtures_only_p_le_16381",
+  "seeds_reuse": {
+    "path": "research/prime_field_m4_ratchet_20261214/SEEDS.json",
+    "sha256": "18f5485c73101f2ec2d2ada47764cee016c774fcc6fcf3d3cde777af95c18b3a",
+    "note": "Identical frozen cells, curves, split-graphs and evaluator-only scalar streams as PR #2822. No new randomness; both arms run on the same instances."
+  },
+  "hypothesis": "In PR #2822 the arity-4 solver m4-all16-pigeonhole-horner spends most field ops in 2*2d calls to the cubic-quotient same-sign m=3 solver (one per 1-point shift). Replacing those with a signed pair shift (R - sa*P_a - sb*P_b, 4 sign combinations over all C(2d,2) pairs) and one same-sign qq-horner-pseudogcd evaluation of the remaining pair covers all 16 sign patterns (every 4 signs contain an equal-sign pair) with no cubic quotient, the same trick that cut m=3 cost 24x-282x in PR #2822 Track 1.",
+  "arms": {
+    "candidate": "m4-all16-pairshift-qq",
+    "baseline": "m4-all16-pigeonhole-horner",
+    "dlp_candidate": "ic-stage3-tiered-m2-m3-m4pairshift",
+    "dlp_baseline": "ic-stage3-tiered-m2-m3-m4all16",
+    "dlp_reference_arms": ["ic-stage3-hybrid-m2-m3shifted-samewalk", "matched-negation-pollard-rho"]
+  },
+  "track_a_relation_solver": {
+    "cells": ["fresh-p131-d3", "fresh-p137-d4", "fresh-p157-d5", "probe-p4099-d5"],
+    "hard_gates": {
+      "exact_all16_distinct_4tuple_bijection_vs_exhaustive_ground_truth": true,
+      "identical_relation_set_to_baseline": true,
+      "zero_f4_matrices": true
+    },
+    "accounting": "charged_field_ops = field_adds + field_muls + field_inversions, including the pair-shift table setup (signed pair sums and one Montgomery batch inversion of all 4*C(2d,2) shift differences)"
+  },
+  "track_b_coordinate_only_dlp": {
+    "cells": ["fresh-p131-d3 (exhaustive)", "probe-p1009-d5", "probe-p4099-d5", "probe-p16381-d6"],
+    "custody_rule": "eval_point(E, G, Q) receives only public curve parameters, G and Q; challenge scalars stay in the evaluator",
+    "headline_unit": "S = cold_total_group_steps_gae / sqrt(r), with charged_field_ops reported alongside"
+  },
+  "non_ic_reference": "mitm-pair-table-generic-reference is never ranked as an algebraic IC solver (LEAD-ICP-generic-table-decomposition)"
+}

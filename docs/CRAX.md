@@ -152,7 +152,7 @@ describes the prefix and verification protocol.
 | index calculus | `ic zp` ((Z/pZ)^*, C library), `ic prime \| run \| compare \| fixed \| workflow \| boundary \| bench \| rho \| descent \| corpus \| budget \| ...`, `icx` |
 | sibling crypto integration | `ecdlp-nist`, `ic` / `icx` `solve-prime \| solve-prime-file \| solve-cubic \| prime-route-generate \| cubic-graph \| cubic-route-generate`, `isogeny-walk`, `store`, `crypto` |
 | curves and challenges | `curve names \| info`, `challenge list \| show \| solve \| rho-job` |
-| symmetric and hash | `aes-attack`, `aes-sbox-table`, `hash`, `list-ciphers`, `auto`, `boomerang`, `rectangle`, `sbox`, `aes-related-key`, `hash-auto`, `length-extension` |
+| symmetric and hash | `aes-attack`, `aes-sbox-table`, `hash`, `list-ciphers`, `auto`, `boomerang`, `rectangle`, `sbox`, `aes-related-key`, `hash-auto`, `hash-diff-linear`, `length-extension` |
 | lattice and post-quantum | `mlwe` |
 | isogenies | `isogeny` |
 | distributed rho | `rho-collab` |
@@ -334,6 +334,8 @@ crax --json hash-auto --hash sha3-256
 crax --json hash-auto --hash sha-3-512
 crax --json hash-auto --hash blake2s --output-bytes 1
 crax --json hash-auto --hash cshake256 --output-bytes 1 --custom-hex 74657374
+crax --json hash-diff-linear --hash md5 --rounds 4
+crax hash-diff-linear --hash ripemd160
 crax --json aes-sbox-table --kind ddt --row 1
 crax --json aes-sbox-table --kind lat > aes-lat.json
 crax --json aes-sbox-table --kind bct --row 1
@@ -388,6 +390,20 @@ contains both blocks at each link, the initial and final reduced states, a
 search can exhaust its trial cap and report an unknown outcome. It does not
 assert a collision of the ordinary full-width digest.
 
+`hash-diff-linear` is the unified differential and linear cryptanalysis report:
+for MD4, MD5, SHA-1, SHA-256, SHA-512, BLAKE2s and BLAKE2b it compiles the
+first `--rounds` rounds (`0` = all rounds) of the ARX compression function
+into an SSA word circuit and reports generalized-condition differential
+propagation, single-bit difference scans, exact-addition-correlation linear
+mask trails (fixed standard IV, candidate-limited beam search) and circuit
+empirical checks; for SHA-3 it reports the existing `keccak_trails` two-round
+kernel differential summary; for every one of the 30 unkeyed hash adapters it
+also runs an empirical bit-level differential and linear-parity scan with
+fresh confirmations for the selected top candidates. It is a reduced-step
+model unless `--rounds 0` is used, and makes no full-collision claim. See
+[`docs/hash-diff-linear.md`](./hash-diff-linear.md) for the engine design,
+coverage matrix, controls and claim limits.
+
 `aes-sbox-table` exports exact 256-by-256 AES S-box DDT, LAT, BCT, and DLCT tables, or one input row. DDT counts XOR transitions, LAT gives signed linear imbalance, BCT counts boomerang switches, and DLCT gives half the signed differential-linear parity sum. `aes-attack` runs verified key recovery on the implemented
 AES-128 reduced-round differential (2), linear (1), or integral (4) models.
 For captured reduced-round data, `--pairs-file` accepts a JSON object with
@@ -429,7 +445,7 @@ all 65,536 entries of each DDT, LAT, BCT, and DLCT export with the sibling
 | Requested surface | Available command | Current boundary |
 | --- | --- | --- |
 | SHA-256, SHA-3, and related digests | `crax hash` | Native text, hex, local-file, and checked `store:` file inputs for SHA-1, SHA-2, SHA-3, SHAKE, BLAKE3, MD4, and MD5. BLAKE2b/s, cSHAKE128/256, SM3, RIPEMD-160, Streebog-256/512, Whirlpool, Tiger/Tiger2, and Skein-256/512/1024 use the sibling `crypto` executable through `CRAX_CRYPTO_BIN` or `PATH`. The sibling file path streams input in bounded chunks. SHAKE and cSHAKE output is limited to 1 MiB per call. |
-| Hash cryptanalysis | `crax hash-auto`, `crax length-extension` | MD4/5, SHA-1/256/512 length extension where implemented; bounded truncated birthday search and differential-bias measurements for supported unkeyed hashes, including SHA-2/3, SHAKE/cSHAKE, BLAKE2/3, Skein, SM3, RIPEMD-160, Streebog, Whirlpool, and Tiger. A missing length-extension adapter is reported explicitly. |
+| Hash cryptanalysis | `crax hash-auto`, `crax hash-diff-linear`, `crax length-extension` | MD4/5, SHA-1/256/512 length extension where implemented; bounded truncated birthday search and differential-bias measurements for supported unkeyed hashes, including SHA-2/3, SHAKE/cSHAKE, BLAKE2/3, Skein, SM3, RIPEMD-160, Streebog, Whirlpool, and Tiger. `hash-diff-linear` is the unified hash differential/linear report: ARX circuit GC propagation and linear mask trails for MD4/MD5/SHA-1/SHA-2/BLAKE2, Keccak two-round kernel summary, and empirical bit-level differential/linear-parity scans for all 30 supported unkeyed hashes. A missing length-extension adapter is reported explicitly. |
 | AES primitives, differential and linear analysis | `crax aes block-encrypt/block-decrypt/ctr/cbc-encrypt/cbc-decrypt/gcm-encrypt/gcm-decrypt`, `crax aes-attack`, `crax aes-sbox-table`, `crax sbox`, `crax auto`, `crax aes <attack-command>` | AES block and mode operations use the sibling `crypto aes` implementation; a successful JSON invocation includes `report.output_hex`. The full AES S-box DDT, LAT, BCT, and DLCT or a selected row are exported as JSON. Key-recovery examples use the implemented one-, two-, or four-round AES-128 models. Attack commands include observed differential and linear analysis, distinguishers, power and cache analyses, DFA, trail checks, and related-key experiments, with the producing executable's parameter and evidence limits. |
 | Keyed SHA and authentication codes | `crax mac hmac-sha256`, `crax mac kmac128/kmac256/kmacxof128/kmacxof256`; other `crypto mac` algorithms | Delegates to the sibling implementation. Computed tags appear in `report.tag_hex` with `--json`; constant-time tag verification preserves the native success or failure exit code. Secret keys can be supplied with `--key-file`. |
 | Standardized-curve ECDLP | `crax ecdlp-nist list/audit/solve/smart/bench` | Delegates to the sibling `ecdlp-nist` executable. External points and checked target artifacts follow its bounded interval and feasibility rules. |

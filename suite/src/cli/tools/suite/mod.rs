@@ -3,7 +3,7 @@
 //!
 //! One subcommand per tool: the auto-attack runner and its individual
 //! attacks (`auto`, `boomerang`, `rectangle`, `sbox`), the hash attacks
-//! (`hash-auto`, `length-extension`), the AES related-key study, the visual
+//! (`hash-auto`, `hash-diff-linear`, `length-extension`), the AES related-key study, the visual
 //! demos, the research bench, the collaborative Pollard rho (`rho-collab`)
 //! and the ML-KEM / ML-DSA cryptanalysis (`mlwe`).  `ca-suite --help` lists
 //! them; every subcommand has its own `--help`.
@@ -114,6 +114,50 @@ enum Cmd {
         /// cSHAKE customization string encoded as hex.
         #[arg(long)]
         custom_hex: Option<String>,
+    },
+    /// Unified differential and linear cryptanalysis report for a
+    /// supported unkeyed hash: structural ARX propagation/trail search for
+    /// MD4, MD5, SHA-1, SHA-256, SHA-512, BLAKE2s/b (and the Keccak
+    /// structural differential summary), plus empirical bit-level
+    /// differential and linear-parity scans for every supported hash.
+    HashDiffLinear {
+        /// Hash identifier (see `hash-auto`; also md4/blake2b/blake2s/sha3-256).
+        #[arg(long)]
+        hash: String,
+        /// IR rounds analyzed structurally (`0` = all rounds; one ARX step
+        /// for MD4/MD5/SHA-1/SHA-2, full rounds for BLAKE2).
+        #[arg(long, default_value_t = 4)]
+        rounds: usize,
+        /// Samples for structural empirical differential/linear checks.
+        #[arg(long, default_value_t = 4096)]
+        samples: u64,
+        /// Deterministic seed.
+        #[arg(long, default_value_t = 0x4841_5348_4449_4646u64)]
+        seed: u64,
+        /// Beam width of the linear trail search.
+        #[arg(long, default_value_t = 4)]
+        beam_width: usize,
+        /// Leading input bits scanned per side in the differential scan.
+        #[arg(long, default_value_t = 8)]
+        scan_input_bits: usize,
+        /// Leading output bits scanned by the linear trail search.
+        #[arg(long, default_value_t = 2)]
+        scan_output_bits: usize,
+        /// Message length in bytes for the full-hash empirical scan.
+        #[arg(long, default_value_t = 16)]
+        hash_message_bytes: usize,
+        /// Search samples per `(input, output)` bit pair in the full-hash scan.
+        #[arg(long, default_value_t = 512)]
+        hash_empirical_samples: u64,
+        /// Fresh confirmation samples for each top candidate.
+        #[arg(long, default_value_t = 2048)]
+        hash_confirm_samples: u64,
+        /// Leading message bits scanned in the full-hash scan.
+        #[arg(long, default_value_t = 16)]
+        hash_input_bits: usize,
+        /// Emit the serializable report as JSON instead of Markdown.
+        #[arg(long)]
+        json: bool,
     },
     /// Length-extension attack demo against a Merkle-Damgård hash.
     LengthExtension {
@@ -687,6 +731,56 @@ fn run(op: Cmd) {
                 Ok(md) => println!("{}", md),
                 Err(e) => {
                     eprintln!("error: {}", e);
+                    std::process::exit(1);
+                }
+            }
+        }
+        Cmd::HashDiffLinear {
+            hash,
+            rounds,
+            samples,
+            seed,
+            beam_width,
+            scan_input_bits,
+            scan_output_bits,
+            hash_message_bytes,
+            hash_empirical_samples,
+            hash_confirm_samples,
+            hash_input_bits,
+            json,
+        } => {
+            use crate::cryptanalysis::sym_techniques::hash::diff_linear::{
+                analyze_hash, render_markdown, DiffLinearOptions,
+            };
+            let opts = DiffLinearOptions {
+                rounds: if rounds == 0 { None } else { Some(rounds) },
+                samples,
+                seed,
+                beam_width,
+                scan_input_bits,
+                scan_output_bits,
+                hash_message_bytes,
+                hash_empirical_samples,
+                hash_confirm_samples,
+                hash_input_bits,
+                ..DiffLinearOptions::default()
+            };
+            match analyze_hash(&hash, &opts) {
+                Ok(report) => {
+                    if json {
+                        match serde_json::to_string_pretty(&report) {
+                            Ok(text) => println!("{text}"),
+                            Err(e) => {
+                                eprintln!("error: could not serialize report: {e}");
+                                std::process::exit(1);
+                            }
+                        }
+                    } else {
+                        print!("{}", render_markdown(&report));
+                    }
+                }
+                Err(e) => {
+                    eprintln!("error: {e}");
                     std::process::exit(1);
                 }
             }

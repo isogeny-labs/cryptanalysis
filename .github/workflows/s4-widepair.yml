@@ -1,0 +1,43 @@
+name: S4 universal wide pair lift
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'suite/research/s4_widepair_20261213/**'
+      - '.github/workflows/s4-widepair.yml'
+permissions:
+  contents: read
+jobs:
+  blocks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: suite/research/s4_widepair_20261213
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            suite/research/s4_symbolic_20261213
+            suite/research/s4_bucket_check_20261213
+            suite/research/s4_widepair_20261213
+      - run: python3 -m pip install numpy
+      - run: ./replay.sh
+  implications:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: suite/research/s4_widepair_20261213
+      - name: Check the pinned Lean implications
+        working-directory: suite/research/s4_widepair_20261213
+        shell: bash
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+          "$HOME/.elan/bin/lean" WidePair.lean | tee "$RUNNER_TEMP/axioms"
+          diff -u lean-axioms.txt "$RUNNER_TEMP/axioms"

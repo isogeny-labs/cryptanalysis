@@ -36,11 +36,11 @@ pub struct CheonStudyInput {
 }
 
 #[derive(Clone, Copy, Debug, Default)]
-struct SearchConfig {
-    t_max: u64,
-    representatives: usize,
-    shift: i64,
-    relation_bound: i64,
+pub(crate) struct SearchConfig {
+    pub(crate) t_max: u64,
+    pub(crate) representatives: usize,
+    pub(crate) shift: i64,
+    pub(crate) relation_bound: i64,
 }
 
 impl From<&CheonStudyInput> for SearchConfig {
@@ -61,25 +61,25 @@ pub struct SourcePoint {
 }
 
 #[derive(Clone, Debug, Default)]
-struct SearchTotals {
-    residue_probes: u64,
-    ordinate_inversions: u64,
-    candidate_cells: u64,
-    exact_division_calls: u64,
-    zero_denominators: u64,
-    nonintegral_cells: u64,
-    singular_curves: u64,
-    torsion_rejections: u64,
-    nonsingular_candidates: u64,
-    two_nontorsion_candidates: u64,
-    rational_on_curve_checks: u64,
-    rational_scalar_mul_calls: u64,
-    rational_add_calls: u64,
-    xedni_replay_calls: u64,
+pub(crate) struct SearchTotals {
+    pub(crate) residue_probes: u64,
+    pub(crate) ordinate_inversions: u64,
+    pub(crate) candidate_cells: u64,
+    pub(crate) exact_division_calls: u64,
+    pub(crate) zero_denominators: u64,
+    pub(crate) nonintegral_cells: u64,
+    pub(crate) singular_curves: u64,
+    pub(crate) torsion_rejections: u64,
+    pub(crate) nonsingular_candidates: u64,
+    pub(crate) two_nontorsion_candidates: u64,
+    pub(crate) rational_on_curve_checks: u64,
+    pub(crate) rational_scalar_mul_calls: u64,
+    pub(crate) rational_add_calls: u64,
+    pub(crate) xedni_replay_calls: u64,
 }
 
 impl SearchTotals {
-    fn add(&mut self, other: &Self) {
+    pub(crate) fn add(&mut self, other: &Self) {
         self.residue_probes += other.residue_probes;
         self.ordinate_inversions += other.ordinate_inversions;
         self.candidate_cells += other.candidate_cells;
@@ -96,7 +96,7 @@ impl SearchTotals {
         self.xedni_replay_calls += other.xedni_replay_calls;
     }
 
-    fn charged_ops(&self) -> u64 {
+    pub(crate) fn charged_ops(&self) -> u64 {
         self.residue_probes
             + self.ordinate_inversions
             + self.candidate_cells
@@ -107,7 +107,7 @@ impl SearchTotals {
             + self.xedni_replay_calls
     }
 
-    fn to_json(&self) -> Value {
+    pub(crate) fn to_json(&self) -> Value {
         json!({
             "residue_probes": self.residue_probes,
             "ordinate_inversions": self.ordinate_inversions,
@@ -129,26 +129,26 @@ impl SearchTotals {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-enum RationalPoint {
+pub(crate) enum RationalPoint {
     Infinity,
     Affine(BigRational, BigRational),
 }
 
 #[derive(Clone, Debug)]
-struct RationalCurve {
-    a: BigInt,
-    b: BigInt,
+pub(crate) struct RationalCurve {
+    pub(crate) a: BigInt,
+    pub(crate) b: BigInt,
 }
 
 #[derive(Clone, Debug, Default)]
-struct RationalWork {
-    on_curve_checks: u64,
-    scalar_mul_calls: u64,
-    add_calls: u64,
+pub(crate) struct RationalWork {
+    pub(crate) on_curve_checks: u64,
+    pub(crate) scalar_mul_calls: u64,
+    pub(crate) add_calls: u64,
 }
 
 impl RationalCurve {
-    fn new(a: BigInt, b: BigInt) -> Self {
+    pub(crate) fn new(a: BigInt, b: BigInt) -> Self {
         Self { a, b }
     }
 
@@ -156,11 +156,11 @@ impl RationalCurve {
         &self.a * &self.a - BigInt::from(4) * &self.b
     }
 
-    fn nonsingular(&self) -> bool {
+    pub(crate) fn nonsingular(&self) -> bool {
         !self.b.is_zero() && !self.discriminant_core().is_zero()
     }
 
-    fn on_curve(&self, point: &RationalPoint, work: &mut RationalWork) -> bool {
+    pub(crate) fn on_curve(&self, point: &RationalPoint, work: &mut RationalWork) -> bool {
         work.on_curve_checks += 1;
         match point {
             RationalPoint::Infinity => true,
@@ -301,7 +301,7 @@ impl RationalCurve {
 }
 
 #[derive(Clone, Debug)]
-struct LiftDescription {
+pub(crate) struct LiftDescription {
     p: u64,
     source_p: SourcePoint,
     source_q: SourcePoint,
@@ -316,11 +316,11 @@ struct LiftDescription {
 }
 
 impl LiftDescription {
-    fn curve(&self) -> RationalCurve {
+    pub(crate) fn curve(&self) -> RationalCurve {
         RationalCurve::new(self.a.clone(), self.b.clone())
     }
 
-    fn points(&self) -> (RationalPoint, RationalPoint) {
+    pub(crate) fn points(&self) -> (RationalPoint, RationalPoint) {
         let p = RationalPoint::Affine(
             BigRational::from_integer(BigInt::from(self.sigma * (self.t as i64).pow(2))),
             BigRational::from_integer(BigInt::from(self.t as i64 * self.w)),
@@ -332,7 +332,7 @@ impl LiftDescription {
         (p, q)
     }
 
-    fn to_json(&self) -> Value {
+    pub(crate) fn to_json(&self) -> Value {
         json!({
             "p": self.p,
             "source_p": [self.source_p.x, self.source_p.y],
@@ -396,17 +396,17 @@ fn plane_cubic_replay(
 }
 
 #[derive(Clone, Debug)]
-struct Dependency {
-    a: i64,
-    b: i64,
-    torsion_x: Option<BigInt>,
-    lift: LiftDescription,
-    global_replay: bool,
-    mutation_rejected: bool,
+pub(crate) struct Dependency {
+    pub(crate) a: i64,
+    pub(crate) b: i64,
+    pub(crate) torsion_x: Option<BigInt>,
+    pub(crate) lift: LiftDescription,
+    pub(crate) global_replay: bool,
+    pub(crate) mutation_rejected: bool,
 }
 
 impl Dependency {
-    fn to_json(&self) -> Value {
+    pub(crate) fn to_json(&self) -> Value {
         json!({
             "a": self.a,
             "b": self.b,
@@ -419,11 +419,11 @@ impl Dependency {
     }
 }
 
-struct PairSearchOutcome {
-    totals: SearchTotals,
-    arms: Vec<Value>,
-    dependencies: Vec<Dependency>,
-    first_nonsingular: Option<LiftDescription>,
+pub(crate) struct PairSearchOutcome {
+    pub(crate) totals: SearchTotals,
+    pub(crate) arms: Vec<Value>,
+    pub(crate) dependencies: Vec<Dependency>,
+    pub(crate) first_nonsingular: Option<LiftDescription>,
 }
 
 fn mod_pow_u64(mut base: u64, mut exponent: u64, modulus: u64) -> u64 {
@@ -439,12 +439,12 @@ fn mod_pow_u64(mut base: u64, mut exponent: u64, modulus: u64) -> u64 {
     result
 }
 
-fn mod_inv_u64(value: u64, p: u64) -> Option<u64> {
+pub(crate) fn mod_inv_u64(value: u64, p: u64) -> Option<u64> {
     let value = value % p;
     (value != 0).then(|| mod_pow_u64(value, p - 2, p))
 }
 
-fn representatives(
+pub(crate) fn representatives(
     p: u64,
     point: SourcePoint,
     sign: i64,
@@ -477,13 +477,13 @@ fn representatives(
     Ok(result)
 }
 
-fn exact_division(numerator: BigInt, denominator: BigInt) -> Option<BigInt> {
+pub(crate) fn exact_division(numerator: BigInt, denominator: BigInt) -> Option<BigInt> {
     let (quotient, remainder) = numerator.div_rem(&denominator);
     remainder.is_zero().then_some(quotient)
 }
 
 #[allow(clippy::too_many_arguments)]
-fn build_lift(
+pub(crate) fn build_lift(
     p: u64,
     source_p: SourcePoint,
     source_q: SourcePoint,
@@ -557,7 +557,7 @@ fn build_lift(
     }))
 }
 
-fn find_dependencies(
+pub(crate) fn find_dependencies(
     lift: LiftDescription,
     bound: i64,
     totals: &mut SearchTotals,
@@ -652,56 +652,18 @@ fn search_pair(
     let mut dependencies = Vec::new();
     let mut first_nonsingular = None;
     for (sigma, tau) in [(1, 1), (1, -1), (-1, 1), (-1, -1)] {
-        let p_reps = representatives(p, source_p, sigma, config, &mut totals)?;
-        let q_reps = representatives(p, source_q, tau, config, &mut totals)?;
-        let before = totals.candidate_cells;
-        let before_nonsingular = totals.nonsingular_candidates;
-        let before_dependencies = dependencies.len();
-        for &(t, w0) in &p_reps {
-            for &(u, z0) in &q_reps {
-                for j in -config.shift..=config.shift {
-                    for k in -config.shift..=config.shift {
-                        let w = w0 + p as i64 * j;
-                        let z = z0 + p as i64 * k;
-                        let Some(lift) =
-                            build_lift(p, source_p, source_q, sigma, t, w, tau, u, z, &mut totals)?
-                        else {
-                            continue;
-                        };
-                        let curve = lift.curve();
-                        let (global_p, global_q) = lift.points();
-                        let mut check_work = RationalWork::default();
-                        if !curve.on_curve(&global_p, &mut check_work)
-                            || !curve.on_curve(&global_q, &mut check_work)
-                        {
-                            return Err("exact global incidence failed before screening".into());
-                        }
-                        totals.rational_on_curve_checks += check_work.on_curve_checks;
-                        if !curve.nonsingular() {
-                            totals.singular_curves += 1;
-                            continue;
-                        }
-                        if first_nonsingular.is_none() {
-                            first_nonsingular = Some(lift.clone());
-                        }
-                        dependencies.extend(find_dependencies(
-                            lift,
-                            config.relation_bound,
-                            &mut totals,
-                        )?);
-                    }
-                }
-            }
-        }
-        arms.push(json!({
-            "signs": [sigma, tau],
-            "eligible": !p_reps.is_empty() && !q_reps.is_empty(),
-            "p_representatives": p_reps.iter().map(|v| v.0).collect::<Vec<_>>(),
-            "q_representatives": q_reps.iter().map(|v| v.0).collect::<Vec<_>>(),
-            "candidate_cells": totals.candidate_cells-before,
-            "nonsingular_candidates": totals.nonsingular_candidates-before_nonsingular,
-            "dependencies": dependencies.len()-before_dependencies,
-        }));
+        let arm = search_arm(
+            p,
+            source_p,
+            source_q,
+            sigma,
+            tau,
+            config,
+            &mut totals,
+            &mut dependencies,
+            &mut first_nonsingular,
+        )?;
+        arms.push(arm);
     }
     Ok(PairSearchOutcome {
         totals,
@@ -711,16 +673,81 @@ fn search_pair(
     })
 }
 
+/// One sign arm of a pair search: the unchanged frozen box enumeration.
+/// Extracted verbatim from the original `search_pair` loop body (2026-12-14,
+/// silent-selector study) so the selector search can share it as its
+/// mixed-sign fallback.  Operation order and charged accounting are
+/// unchanged; the frozen-panel regression run pins byte identity.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn search_arm(
+    p: u64,
+    source_p: SourcePoint,
+    source_q: SourcePoint,
+    sigma: i64,
+    tau: i64,
+    config: SearchConfig,
+    totals: &mut SearchTotals,
+    dependencies: &mut Vec<Dependency>,
+    first_nonsingular: &mut Option<LiftDescription>,
+) -> Result<Value, String> {
+    let p_reps = representatives(p, source_p, sigma, config, totals)?;
+    let q_reps = representatives(p, source_q, tau, config, totals)?;
+    let before = totals.candidate_cells;
+    let before_nonsingular = totals.nonsingular_candidates;
+    let before_dependencies = dependencies.len();
+    for &(t, w0) in &p_reps {
+        for &(u, z0) in &q_reps {
+            for j in -config.shift..=config.shift {
+                for k in -config.shift..=config.shift {
+                    let w = w0 + p as i64 * j;
+                    let z = z0 + p as i64 * k;
+                    let Some(lift) =
+                        build_lift(p, source_p, source_q, sigma, t, w, tau, u, z, totals)?
+                    else {
+                        continue;
+                    };
+                    let curve = lift.curve();
+                    let (global_p, global_q) = lift.points();
+                    let mut check_work = RationalWork::default();
+                    if !curve.on_curve(&global_p, &mut check_work)
+                        || !curve.on_curve(&global_q, &mut check_work)
+                    {
+                        return Err("exact global incidence failed before screening".into());
+                    }
+                    totals.rational_on_curve_checks += check_work.on_curve_checks;
+                    if !curve.nonsingular() {
+                        totals.singular_curves += 1;
+                        continue;
+                    }
+                    if first_nonsingular.is_none() {
+                        *first_nonsingular = Some(lift.clone());
+                    }
+                    dependencies.extend(find_dependencies(lift, config.relation_bound, totals)?);
+                }
+            }
+        }
+    }
+    Ok(json!({
+        "signs": [sigma, tau],
+        "eligible": !p_reps.is_empty() && !q_reps.is_empty(),
+        "p_representatives": p_reps.iter().map(|v| v.0).collect::<Vec<_>>(),
+        "q_representatives": q_reps.iter().map(|v| v.0).collect::<Vec<_>>(),
+        "candidate_cells": totals.candidate_cells-before,
+        "nonsingular_candidates": totals.nonsingular_candidates-before_nonsingular,
+        "dependencies": dependencies.len()-before_dependencies,
+    }))
+}
+
 #[derive(Clone)]
-struct CellSetup {
-    curve_order: u64,
-    r: u64,
-    generator: SourcePoint,
-    base: Vec<SourcePoint>,
-    ec: Ec,
-    short_generator: AffinePoint,
-    short_base: Vec<AffinePoint>,
-    setup_ec_ops: u64,
+pub(crate) struct CellSetup {
+    pub(crate) curve_order: u64,
+    pub(crate) r: u64,
+    pub(crate) generator: SourcePoint,
+    pub(crate) base: Vec<SourcePoint>,
+    pub(crate) ec: Ec,
+    pub(crate) short_generator: AffinePoint,
+    pub(crate) short_base: Vec<AffinePoint>,
+    pub(crate) setup_ec_ops: u64,
 }
 
 fn source_rhs(p: u64, x: u64) -> u64 {
@@ -729,14 +756,14 @@ fn source_rhs(p: u64, x: u64) -> u64 {
     ((x * ((x * x + p - x + 16) % p)) % p) as u64
 }
 
-fn to_short(p: u64, point: SourcePoint) -> AffinePoint {
+pub(crate) fn to_short(p: u64, point: SourcePoint) -> AffinePoint {
     AffinePoint::Affine(
         BigUint::from((9 * point.x + p - 3) % p),
         BigUint::from(27 * point.y % p),
     )
 }
 
-fn from_short(p: u64, point: &AffinePoint) -> Result<SourcePoint, String> {
+pub(crate) fn from_short(p: u64, point: &AffinePoint) -> Result<SourcePoint, String> {
     let AffinePoint::Affine(x, y) = point else {
         return Err("cannot convert infinity to an affine source point".into());
     };
@@ -750,7 +777,12 @@ fn from_short(p: u64, point: &AffinePoint) -> Result<SourcePoint, String> {
     })
 }
 
-fn point_order(ec: &Ec, point: &AffinePoint, curve_order: u64, setup_ops: &mut u64) -> u64 {
+pub(crate) fn point_order(
+    ec: &Ec,
+    point: &AffinePoint,
+    curve_order: u64,
+    setup_ops: &mut u64,
+) -> u64 {
     let mut current = AffinePoint::Infinity;
     for order in 1..=curve_order {
         current = ec.add(&current, point);
@@ -762,7 +794,7 @@ fn point_order(ec: &Ec, point: &AffinePoint, curve_order: u64, setup_ops: &mut u
     0
 }
 
-fn select_cell(p: u64, base_size: usize) -> Result<CellSetup, String> {
+pub(crate) fn select_cell(p: u64, base_size: usize) -> Result<CellSetup, String> {
     let ec = Ec::new(
         &BigUint::from(p),
         &BigUint::from(1269u64 % p),
@@ -822,11 +854,11 @@ fn select_cell(p: u64, base_size: usize) -> Result<CellSetup, String> {
     })
 }
 
-struct SourceSumOutcome {
-    point: AffinePoint,
-    mul_calls: u64,
-    add_calls: u64,
-    neg_calls: u64,
+pub(crate) struct SourceSumOutcome {
+    pub(crate) point: AffinePoint,
+    pub(crate) mul_calls: u64,
+    pub(crate) add_calls: u64,
+    pub(crate) neg_calls: u64,
 }
 
 impl Default for SourceSumOutcome {
@@ -840,7 +872,7 @@ impl Default for SourceSumOutcome {
     }
 }
 
-fn source_sum(ec: &Ec, scalars: &[i64], points: &[AffinePoint]) -> SourceSumOutcome {
+pub(crate) fn source_sum(ec: &Ec, scalars: &[i64], points: &[AffinePoint]) -> SourceSumOutcome {
     let mut out = SourceSumOutcome::default();
     let mut sum = AffinePoint::Infinity;
     for (&scalar, point) in scalars.iter().zip(points) {
@@ -860,14 +892,14 @@ fn source_sum(ec: &Ec, scalars: &[i64], points: &[AffinePoint]) -> SourceSumOutc
     out
 }
 
-fn row_mod(scalars: &[i64], q: u64) -> Vec<u64> {
+pub(crate) fn row_mod(scalars: &[i64], q: u64) -> Vec<u64> {
     scalars
         .iter()
         .map(|&v| v.rem_euclid(q as i64) as u64)
         .collect()
 }
 
-fn contains(system: &RelationSystem, row: &[u64]) -> bool {
+pub(crate) fn contains(system: &RelationSystem, row: &[u64]) -> bool {
     let mut probe = system.clone();
     !probe.insert(row.to_vec(), 0)
 }
@@ -894,22 +926,22 @@ where
 }
 
 #[derive(Clone, Copy)]
-enum AliasMode {
+pub(crate) enum AliasMode {
     DirectEc,
     LogScreen,
 }
 
 #[derive(Default)]
-struct AliasOutcome {
-    system: Option<RelationSystem>,
-    multisets: u64,
-    zero_sum_rows: u64,
-    ec_add_calls: u64,
-    log_add_calls: u64,
-    rank_insert_calls: u64,
+pub(crate) struct AliasOutcome {
+    pub(crate) system: Option<RelationSystem>,
+    pub(crate) multisets: u64,
+    pub(crate) zero_sum_rows: u64,
+    pub(crate) ec_add_calls: u64,
+    pub(crate) log_add_calls: u64,
+    pub(crate) rank_insert_calls: u64,
 }
 
-fn alias_system(
+pub(crate) fn alias_system(
     ec: &Ec,
     geometric_points: &[AffinePoint],
     geometric_logs: &[u64],
@@ -972,7 +1004,107 @@ fn alias_system(
     Ok(out)
 }
 
-fn evaluate_cell(input: &CheonStudyInput, phase: &str, p: u64) -> Result<Value, String> {
+/// Records dependency rows with source replay, alias classification and
+/// rank tracking.  Extracted verbatim from the `evaluate_cell` inner loop
+/// (2026-12-14, silent-selector study) so the selector driver records rows
+/// through the identical code path; the frozen-panel regression run pins
+/// byte identity.
+pub(crate) struct RelationRecorder {
+    pub(crate) all_source_replays: bool,
+    pub(crate) all_mutations: bool,
+    pub(crate) source_nonzero: usize,
+    pub(crate) line_aliases: usize,
+    pub(crate) conic_aliases: usize,
+    pub(crate) higher_aliases: usize,
+    pub(crate) novel_line_conic: usize,
+    pub(crate) novel_higher: usize,
+    pub(crate) beyond_line_conic: RelationSystem,
+    pub(crate) beyond_higher: RelationSystem,
+    pub(crate) total_system: RelationSystem,
+    pub(crate) source_replay_ops: u64,
+    pub(crate) rank_insert_ops: u64,
+    pub(crate) rows: Vec<Value>,
+}
+
+impl RelationRecorder {
+    /// `beyond_line_conic_init` and `beyond_higher_init` must be clones of
+    /// the line+conic and line+conic+degree-three alias systems, exactly
+    /// as the frozen `evaluate_cell` initialized them; a fresh empty system
+    /// would miscount the non-alias ranks.
+    pub(crate) fn new(
+        q: u64,
+        base_len: usize,
+        beyond_line_conic_init: RelationSystem,
+        beyond_higher_init: RelationSystem,
+    ) -> Self {
+        Self {
+            all_source_replays: true,
+            all_mutations: true,
+            source_nonzero: 0,
+            line_aliases: 0,
+            conic_aliases: 0,
+            higher_aliases: 0,
+            novel_line_conic: 0,
+            novel_higher: 0,
+            beyond_line_conic: beyond_line_conic_init,
+            beyond_higher: beyond_higher_init,
+            total_system: RelationSystem::new(q, base_len),
+            source_replay_ops: 0,
+            rank_insert_ops: 0,
+            rows: Vec::new(),
+        }
+    }
+
+    pub(crate) fn record(
+        &mut self,
+        dependency: &Dependency,
+        i: usize,
+        j: usize,
+        ec: &Ec,
+        short_base: &[AffinePoint],
+        q: u64,
+        line_system: &RelationSystem,
+        conic_system: &RelationSystem,
+        higher_system: &RelationSystem,
+    ) {
+        self.all_mutations &= dependency.mutation_rejected;
+        let mut expanded = vec![0i64; short_base.len()];
+        expanded[i] = dependency.a;
+        expanded[j] = dependency.b;
+        let source = source_sum(ec, &expanded, short_base);
+        self.source_replay_ops += source.mul_calls + source.add_calls + source.neg_calls;
+        let source_ok = source.point == AffinePoint::Infinity;
+        let scalar_ok = (dependency.a as i128 * (i as i128 + 1)
+            + dependency.b as i128 * (j as i128 + 1))
+            .rem_euclid(q as i128)
+            == 0;
+        self.all_source_replays &= source_ok && scalar_ok;
+        let row = row_mod(&expanded, q);
+        let nonzero = row.iter().any(|&v| v != 0);
+        self.source_nonzero += usize::from(nonzero);
+        let line_alias = contains(line_system, &row);
+        let conic_alias = contains(conic_system, &row);
+        let higher_alias = contains(higher_system, &row);
+        self.line_aliases += usize::from(line_alias);
+        self.conic_aliases += usize::from(conic_alias);
+        self.higher_aliases += usize::from(higher_alias);
+        self.novel_line_conic += usize::from(self.beyond_line_conic.insert(row.clone(), 0));
+        self.novel_higher += usize::from(self.beyond_higher.insert(row.clone(), 0));
+        self.total_system.insert(row, 0);
+        self.rank_insert_ops += 1;
+        let mut record = dependency.to_json();
+        record["base_positions"] = json!([i, j]);
+        record["expanded_source_row"] = json!(expanded);
+        record["source_group_replay"] = json!(source_ok);
+        record["source_scalar_replay"] = json!(scalar_ok);
+        record["source_line_alias"] = json!(line_alias);
+        record["source_line_or_conic_alias"] = json!(conic_alias);
+        record["source_degree_through_three_alias"] = json!(higher_alias);
+        self.rows.push(record);
+    }
+}
+
+pub(crate) fn evaluate_cell(input: &CheonStudyInput, phase: &str, p: u64) -> Result<Value, String> {
     let setup = select_cell(p, input.base_size)?;
     let config = SearchConfig::from(input);
     let q = setup.r;
@@ -1020,21 +1152,13 @@ fn evaluate_cell(input: &CheonStudyInput, phase: &str, p: u64) -> Result<Value, 
 
     let mut totals = SearchTotals::default();
     let mut pair_rows = Vec::new();
-    let mut dependencies_out = Vec::new();
-    let mut beyond_line_conic = conic_system.clone();
-    let mut beyond_higher = higher_system.clone();
-    let mut total_system = RelationSystem::new(q, setup.base.len());
+    let mut recorder = RelationRecorder::new(
+        q,
+        setup.base.len(),
+        conic_system.clone(),
+        higher_system.clone(),
+    );
     let mut all_global_replays = true;
-    let mut all_source_replays = true;
-    let mut all_mutations = true;
-    let mut source_nonzero = 0usize;
-    let mut line_aliases = 0usize;
-    let mut conic_aliases = 0usize;
-    let mut higher_aliases = 0usize;
-    let mut novel_line_conic = 0usize;
-    let mut novel_higher = 0usize;
-    let mut source_replay_ops = 0u64;
-    let mut rank_insert_ops = 0u64;
     let mut first_nonsingular = None;
 
     for i in 0..setup.base.len() {
@@ -1050,42 +1174,19 @@ fn evaluate_cell(input: &CheonStudyInput, phase: &str, p: u64) -> Result<Value, 
                 "dependencies": outcome.dependencies.len(),
                 "charged_ops": outcome.totals.charged_ops(),
             }));
-            for dependency in outcome.dependencies {
+            for dependency in &outcome.dependencies {
                 all_global_replays &= dependency.global_replay;
-                all_mutations &= dependency.mutation_rejected;
-                let mut expanded = vec![0i64; setup.base.len()];
-                expanded[i] = dependency.a;
-                expanded[j] = dependency.b;
-                let source = source_sum(&setup.ec, &expanded, &setup.short_base);
-                source_replay_ops += source.mul_calls + source.add_calls + source.neg_calls;
-                let source_ok = source.point == AffinePoint::Infinity;
-                let scalar_ok = (dependency.a as i128 * (i as i128 + 1)
-                    + dependency.b as i128 * (j as i128 + 1))
-                    .rem_euclid(q as i128)
-                    == 0;
-                all_source_replays &= source_ok && scalar_ok;
-                let row = row_mod(&expanded, q);
-                let nonzero = row.iter().any(|&v| v != 0);
-                source_nonzero += usize::from(nonzero);
-                let line_alias = contains(&line_system, &row);
-                let conic_alias = contains(&conic_system, &row);
-                let higher_alias = contains(&higher_system, &row);
-                line_aliases += usize::from(line_alias);
-                conic_aliases += usize::from(conic_alias);
-                higher_aliases += usize::from(higher_alias);
-                novel_line_conic += usize::from(beyond_line_conic.insert(row.clone(), 0));
-                novel_higher += usize::from(beyond_higher.insert(row.clone(), 0));
-                total_system.insert(row, 0);
-                rank_insert_ops += 1;
-                let mut record = dependency.to_json();
-                record["base_positions"] = json!([i, j]);
-                record["expanded_source_row"] = json!(expanded);
-                record["source_group_replay"] = json!(source_ok);
-                record["source_scalar_replay"] = json!(scalar_ok);
-                record["source_line_alias"] = json!(line_alias);
-                record["source_line_or_conic_alias"] = json!(conic_alias);
-                record["source_degree_through_three_alias"] = json!(higher_alias);
-                dependencies_out.push(record);
+                recorder.record(
+                    dependency,
+                    i,
+                    j,
+                    &setup.ec,
+                    &setup.short_base,
+                    q,
+                    &line_system,
+                    &conic_system,
+                    &higher_system,
+                );
             }
         }
     }
@@ -1094,14 +1195,21 @@ fn evaluate_cell(input: &CheonStudyInput, phase: &str, p: u64) -> Result<Value, 
         off_curve = AffinePoint::Affine(x, (y + BigUint::one()) % &setup.ec.p);
     }
     let off_curve_rejected = !setup.ec.is_on_curve(&off_curve);
-    let lift_cost = setup.setup_ec_ops + totals.charged_ops() + source_replay_ops + rank_insert_ops;
+    let lift_cost = setup.setup_ec_ops
+        + totals.charged_ops()
+        + recorder.source_replay_ops
+        + recorder.rank_insert_ops;
     let below_direct_total = lift_cost < direct_cost;
-    let below_direct_per_relation = novel_higher > 0
+    let below_direct_per_relation = recorder.novel_higher > 0
         && direct_rank > 0
         && (lift_cost as u128) * (direct_rank as u128)
-            < (direct_cost as u128) * (novel_higher as u128);
-    let valid = all_global_replays && all_source_replays && all_mutations && off_curve_rejected;
-    let promotable = valid && novel_higher > 0 && below_direct_total && below_direct_per_relation;
+            < (direct_cost as u128) * (recorder.novel_higher as u128);
+    let valid = all_global_replays
+        && recorder.all_source_replays
+        && recorder.all_mutations
+        && off_curve_rejected;
+    let promotable =
+        valid && recorder.novel_higher > 0 && below_direct_total && below_direct_per_relation;
     Ok(json!({
         "phase": phase,
         "p": p,
@@ -1121,37 +1229,37 @@ fn evaluate_cell(input: &CheonStudyInput, phase: &str, p: u64) -> Result<Value, 
             "degree_through_three": {"cubic_multisets": higher.multisets, "cubic_zero_sum_rows": higher.zero_sum_rows, "rank": higher_system.rank()},
         },
         "summary": {
-            "certified_global_relations": dependencies_out.len(),
-            "source_nonzero_relations": source_nonzero,
-            "source_line_aliases": line_aliases,
-            "source_line_or_conic_aliases": conic_aliases,
-            "source_degree_through_three_aliases": higher_aliases,
-            "source_relation_rank": total_system.rank(),
-            "rank_beyond_line_conic": novel_line_conic,
-            "rank_beyond_degree_through_three": novel_higher,
+            "certified_global_relations": recorder.rows.len(),
+            "source_nonzero_relations": recorder.source_nonzero,
+            "source_line_aliases": recorder.line_aliases,
+            "source_line_or_conic_aliases": recorder.conic_aliases,
+            "source_degree_through_three_aliases": recorder.higher_aliases,
+            "source_relation_rank": recorder.total_system.rank(),
+            "rank_beyond_line_conic": recorder.novel_line_conic,
+            "rank_beyond_degree_through_three": recorder.novel_higher,
             "all_global_replays": all_global_replays,
-            "all_source_replays": all_source_replays,
-            "coefficient_mutations_rejected": all_mutations,
+            "all_source_replays": recorder.all_source_replays,
+            "coefficient_mutations_rejected": recorder.all_mutations,
             "off_curve_mutation_rejected": off_curve_rejected,
             "valid": valid,
         },
         "cost": {
             "model": "charged API operations; not wall time or field-operation counts",
             "lift_charged_ops": lift_cost,
-            "source_replay_ops": source_replay_ops,
-            "rank_insert_ops": rank_insert_ops,
+            "source_replay_ops": recorder.source_replay_ops,
+            "rank_insert_ops": recorder.rank_insert_ops,
             "direct_line_conic_charged_ops": direct_cost,
             "direct_line_conic_rank": direct_rank,
             "below_direct_total_cost": below_direct_total,
             "below_direct_cost_per_independent_relation": below_direct_per_relation,
             "promotable": promotable,
         },
-        "status": if novel_higher > 0 { "geometrically_positive" } else { "negative_bounded_zero_non_alias" },
-        "relations": dependencies_out,
+        "status": if recorder.novel_higher > 0 { "geometrically_positive" } else { "negative_bounded_zero_non_alias" },
+        "relations": recorder.rows,
     }))
 }
 
-fn setup_for_generator(
+pub(crate) fn setup_for_generator(
     p: u64,
     generator: SourcePoint,
     base_size: usize,
@@ -1281,7 +1389,11 @@ pub fn solve_coordinate_only(
     }))
 }
 
-fn evaluate_targets(input: &CheonStudyInput, phase: &str, p: u64) -> Result<Value, String> {
+pub(crate) fn evaluate_targets(
+    input: &CheonStudyInput,
+    phase: &str,
+    p: u64,
+) -> Result<Value, String> {
     let setup = select_cell(p, input.base_size)?;
     let mut rows = Vec::new();
     for d in 1..setup.r {

@@ -1,0 +1,40 @@
+{
+  "experiment-seeds/v1": {
+    "created": "2026-12-14T00:09:29Z",
+    "prng": {"name": "splitmix64", "version": "1"},
+    "root": "0xa1fc781e4a187d89",
+    "streams": {
+      "curve": "deterministic: PR #2755 track_4 committed curves for p=131/1009/4099 (a,b,G,r pinned below); deterministic find_curve(p) (a in {1,2,3,5,7}, b in 1..=199, disc != 0, prime order != p, first x with y != 0) for p=149/137/157; no random stream",
+      "factor_base": "per cell: seed_fb = u64(SHA256('factor_base' || root || ':' || p || ':' || d)[0..8]); split-graph built by build_split_graph(curve, d, seed_fb) (SplitMix64-driven node sampling, min(64,2^d) sign-orientation sweep, nodal Frobenius screen)",
+      "targets": "component cells: Q_i = [i]G for i = 1..=n_targets (deterministic walk); end-to-end cells: k_i = 1 + u64(SHA256('targets' || root || ':' || p || ':' || i)[0..8]) mod (r-1), Q_i = [k_i]G; k_i is evaluator-custody and never enters a solver",
+      "null_permutations": "permutation pi of {0..2d-1}: SplitMix64 stream seeded by u64(SHA256('null_permutations' || root)[0..8]) with Fisher-Yates over the first 2d draws; applied as factor-base relabeling on the first target of every component cell",
+      "walk": "pre-outcome amendment 2026-12-14T02:40Z: seed_walk = u64(SHA256('walk' || root || ':' || p || ':' || d || ':' || i)[0..8]) seeds, per end-to-end target i, the SplitMix64 stream of the IC walk step choice and the Teske-16 rho table; the m2-only, hybrid and rho arms share it",
+      "factor_base_replicates": "pre-outcome amendment: two extra independent fresh split graphs at p=131 d=3 with seed u64(SHA256('factor_base' || root || ':131:3:rep1' or ':131:3:rep2')[0..8])",
+      "replay": "re-run of the first target of every component cell on identical public inputs; repeatability check only, never counted as an independent replicate"
+    },
+    "instances": [
+      {"p": 131, "a": 7, "b": 104, "r": 139, "generator": [1, 51], "source": "PR #2755 track_4 committed curve (results-summary.json)", "fixture": "public-synthetic"},
+      {"p": 149, "a": 1, "b": 15, "r": 151, "generator": [1, 49], "source": "deterministic find_curve(149)", "fixture": "public-synthetic"},
+      {"p": 137, "a": 1, "b": 17, "r": 157, "generator": [0, 90], "source": "deterministic find_curve(137)", "fixture": "public-synthetic"},
+      {"p": 157, "a": 1, "b": 4, "r": 151, "generator": [0, 155], "source": "deterministic find_curve(157)", "fixture": "public-synthetic"},
+      {"p": 1009, "a": 81, "b": 926, "r": 997, "generator": [1, 469], "source": "PR #2755 track_4 committed curve (results-summary.json)", "fixture": "public-synthetic"},
+      {"p": 4099, "a": 263, "b": 3596, "r": 4129, "generator": [0, 443], "source": "PR #2755 track_4 committed curve (results-summary.json)", "fixture": "public-synthetic"}
+    ],
+    "component_cells": [
+      {"cell": "fresh-p131-d3", "p": 131, "d": 3, "targets": 138, "exhaustive": "all nonzero scalars k=1..=138 (r=139)"},
+      {"cell": "fresh-p149-d3", "p": 149, "d": 3, "targets": 150, "exhaustive": "all nonzero scalars k=1..=150 (r=151)"},
+      {"cell": "fresh-p137-d4", "p": 137, "d": 4, "targets": 156, "exhaustive": "all nonzero scalars k=1..=156 (r=157)"},
+      {"cell": "fresh-p157-d5", "p": 157, "d": 5, "targets": 32, "exhaustive": "capped sample, mirrors PR #2755 target count"},
+      {"cell": "probe-p1009-d5", "p": 1009, "d": 5, "targets": 32, "exhaustive": "capped sample, mirrors PR #2755 target count"},
+      {"cell": "probe-p4099-d5", "p": 4099, "d": 5, "targets": 32, "exhaustive": "capped sample, mirrors PR #2755 target count"},
+      {"cell": "probe-p4099-d6", "p": 4099, "d": 6, "targets": 16, "exhaustive": "capped sample, brief-mandated extra cell"}
+    ],
+    "end_to_end_cells": [
+      {"cell": "e2e-p131-d3", "p": 131, "d": 3, "targets": 16, "holdout": "k_i from targets stream, evaluator custody"},
+      {"cell": "e2e-p1009-d5", "p": 1009, "d": 5, "targets": 16, "holdout": "k_i from targets stream, evaluator custody"},
+      {"cell": "e2e-p4099-d5", "p": 4099, "d": 5, "targets": 16, "holdout": "k_i from targets stream, evaluator custody"}
+    ],
+    "held_out": {"reserved": true, "derived_only_after_freeze": true},
+    "note": "PR #2755's exact split-graph instances are NOT regenerable from its committed seeds (its results-summary.json records per-cell aggregates and e2e curves only, not the h(x)/abscissa sets), so every split graph here is a fresh fixture from the frozen factor_base stream and is labelled 'fresh fixtures, not PR #2755's'."
+  }
+}

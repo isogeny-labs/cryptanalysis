@@ -48,17 +48,16 @@ typedef struct {
     int type;         /* WC_ML_KEM_* or WC_ML_DSA_* */
     size_t pk_len;
     size_t sk_len;    /* raw expanded private key */
-    size_t ct_len;    /* ML-KEM ciphertext */
     size_t sig_len;   /* ML-DSA signature */
 } param_t;
 
 static const param_t PARAMS[] = {
-    { "ML-KEM-512",  1, WC_ML_KEM_512,  800, 1632,  768,    0 },
-    { "ML-KEM-768",  1, WC_ML_KEM_768, 1184, 2400, 1088,    0 },
-    { "ML-KEM-1024", 1, WC_ML_KEM_1024,1568, 3168, 1568,    0 },
-    { "ML-DSA-44",   0, WC_ML_DSA_44,  1312, 2560,    0, 2420 },
-    { "ML-DSA-65",   0, WC_ML_DSA_65,  1952, 4032,    0, 3309 },
-    { "ML-DSA-87",   0, WC_ML_DSA_87,  2592, 4896,    0, 4627 },
+    {"ML-KEM-512", 1, WC_ML_KEM_512, 800, 1632, 0},
+    {"ML-KEM-768", 1, WC_ML_KEM_768, 1184, 2400, 0},
+    {"ML-KEM-1024", 1, WC_ML_KEM_1024, 1568, 3168, 0},
+    {"ML-DSA-44", 0, WC_ML_DSA_44, 1312, 2560, 2420},
+    {"ML-DSA-65", 0, WC_ML_DSA_65, 1952, 4032, 3309},
+    {"ML-DSA-87", 0, WC_ML_DSA_87, 2592, 4896, 4627},
 };
 #define NPARAMS (sizeof(PARAMS) / sizeof(PARAMS[0]))
 
