@@ -1,0 +1,153 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,xcolor,hyperref}
+\usepackage[letterpaper,margin=0.86in]{geometry}
+\definecolor{navy}{HTML}{163247}
+\definecolor{sea}{HTML}{006961}
+\hypersetup{colorlinks=true,urlcolor=sea,pdftitle={Rank from the support of the quotient}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt}
+\newcommand{\head}[2]{{\color{sea}\bfseries\sffamily\small M31\quad / \quad CYCLE 03\quad / \quad #1}\par{\LARGE\sffamily\bfseries\color{navy}#2}\par\vspace{1pt}\hrule\vspace{5pt}}
+\newcommand{\subh}[1]{\par{\large\sffamily\bfseries\color{sea}#1}\par}
+\newcommand{\F}{\mathbb F}
+\newcommand{\Prob}{\mathbb P}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\HH}{\mathcal H}
+\begin{document}
+\head{01\quad RESULTS}{Rank from the support of the quotient}
+\textbf{Result.} The following bounds apply under arbitrary valid tie breaking. They use the number of isolated rows through each column and the number of distinct targets. No new point enumeration or sign-pair information is needed. All four finite cases pass both sufficient tests on page 2.
+
+\subh{Model}
+Use the signed, distinct-column domain of \href{https://github.com/isogeny-labs/cryptanalysis/pull/2934}{Isogeny Labs PR 2934}. Let $P_1,\ldots,P_B$ be group elements in a group of prime order $r>m$, with $m=4$ or $6$. Set
+\[
+ V=\{v\in\{-1,0,1\}^B:|\operatorname{supp}(v)|=m\},
+ \quad S(v)=\sum_i v_iP_i,\qquad
+ N=2^m\binom Bm,\quad D=mN/B .
+\]
+Each query draws a fresh uniform target in the whole group including zero. A nonempty fiber returns any one of its valid rows, possibly chosen using the entire prior history. A row is isolated when it is the fiber's only row. Write $T=|S(V)|$, $U_i$ for the number of isolated rows incident to column $i$, and $u=\min_i U_i/D$.
+
+\subh{Sufficient quotas for at least 99 percent full column rank}
+\begin{center}
+\begin{tabular}{rrrrrrr}
+\toprule
+$m$ & $B$ & $u$ & $T/N$ & Cycle 1 & Cycle 2 & Cycle 3\\
+\midrule
+4&128&.9188&.9612&23,870&9,893&5,091\\
+4&215&.5207&.7369&108,160&7,255&1,852\\
+4&220&.4892&.7167&inconclusive&7,809&1,839\\
+6&36&.9417&.9733&5,862&2,242&1,352\\
+\bottomrule
+\end{tabular}
+\end{center}
+These are conservative sufficient sample sizes conditional on the archived counts. They do not measure time, solver success, necessity of a quota, or actual rank trajectories. A nonempty fiber must always yield a valid row.
+
+\subh{What changes for growing families}
+Let $W$ denote the current row span in $\F_r^B$, let $d>0$ be its codimension and set $q_i=e_i+W$. Call $A=\{i:q_i\ne0\}$ the active set. Its size $s$ satisfies $s\ge d$. If $s$ is small, many rows meeting $A$ have exactly one active coordinate and cannot lie in $W$. If $s$ is large, relatively few targets can have a representative in $W$. Combining the two regimes shows that $u\ge1/4$ and $T/N\ge5/8$ suffice for $O(B\log B)$ queries when $B\asymp r^{1/m}$. A separate single-statistic test works even without $T$.
+
+These criteria apply to whole prime-order curves. Whether either holds uniformly on their first $B$ liftable abscissae remains open. Cycle 2's constructive examples use possibly large cofactors. This analysis does not transfer them to bounded cofactor.
+\newpage
+\head{02\quad SUFFICIENT CONDITIONS}{Two ways to certify rank growth}
+\textbf{A. Isolation alone.} Assume $B\ge5$ for $m=4$, $B\ge9$ for $m=6$. For each active $i$, the fraction of incident rows in $W$ is at most $\beta_4=3/8$ or $\beta_6=5/16$. Thus at least $(u-\beta_m)D$ isolated rows through $i$ lie outside $W$. Counting over all active columns overcounts a row at most $m$ times. Distinct isolated rows force distinct targets. For $u>\beta_m$,
+\[
+ \Pr(\text{rank increases}\mid\text{history})\ge (N/r)(u-\beta_m)d/B .
+\]
+
+\textbf{Counting proof.} Choose $L=4$ or $8$ other indices uniformly without replacement, then take $m-1$ of these uniformly and use independent uniform signs including at $i$. This is uniform over rows through $i$. If a chosen quotient vector is outside $\{0,\pm q_i\}$, the two signs on it and $q_i$ yield four distinct values, giving probability at most $1/4$ of zero. Otherwise, with $k$ other copies up to sign, the probability is $b_{1+k}$, where $b_j=0$ for odd $j$ and $b_j=2^{-j}\binom j{j/2}$ for even $j$, as $r>m$.
+
+Among the $L$ indices let $g$ be in $\{0,\pm q_i\}$ and $a$ be nonzero among these. For $M=\binom L{m-1}$ the conditional upper bound multiplied by $16M$ is
+\[
+ 4\left(M-\binom g{m-1}\right)
+ +\sum_{k=0}^{m-1}16 b_{k+1}\binom ak\binom{g-a}{m-1-k}.
+\]
+Maximizing over $0\le a\le g$ for consecutive $g=0,\ldots,L$ yields
+\[
+ \frac{(16,16,16,20,24)}{64},\qquad
+ \frac{(224,224,224,224,224,228,240,260,280)}{896}.
+\]
+The maxima are attained for an abstract hyperplane with all $q_i$ equal and nonzero. This proves sharpness of the incident-row cap, without claiming sharpness of the rank criterion.
+
+\textbf{B. Isolation and coverage.} If $u\ge1/4$ and $T/N\ge5/8$, progress probability is at least $(N/r)d/(32B)$. Put $x=s/B$ and $\theta=3/(5m)$. For $x\le\theta$, the fraction of rows through an active $i$ avoiding all other active indices is
+\[
+ Q=\prod_{j=0}^{m-2}\left(1-\frac{s-1}{B-1-j}\right)\ge(1-x)^{m-1}
+\]
+since $x(1+j)\le1$. These rows lie outside $W$. On the rest at most half lie inside by flipping sign $i$. Hence the incident fraction isolated and outside is at least $1/4-(1-Q)/2>1/32$ for either $m$. Count as in A.
+\newpage
+\head{03\quad COVERAGE AND COLLISIONS}{From coverage to a collision criterion}
+For $x\ge\theta$ let $n_k=2^m\binom sk\binom{B-s}{m-k}$. No row with exactly one active column lies in $W$. At most half do with two or more. Thus
+\[
+ |V\cap W|\le(N+n_0-n_1)/2 .
+\]
+If $n_0>0$, then $n_1/n_0=ms/(B-s-m+1)\ge mx/(1-x)$ and $n_0/N\le(1-x)^m$. Including the case $n_0=0$ gives
+\[
+ (n_0-n_1)/N\le (1-\theta)^{m-1}\max\{0,1-(m+1)\theta\}.
+\]
+Indeed both factors decrease up to the zero of the second. At least $T-|V\cap W|$ targets therefore force progress, a fraction of $N$ of at least
+\[
+ 1/8-\tfrac12(1-\theta)^{m-1}(1-(m+1)\theta)
+ =\begin{cases}0.048234375 & m=4,\\0.0364265 & m=6.\end{cases}
+\]
+Both exceed $1/32$. Since $d/B\le1$, this completes test B.
+
+\subh{One concrete inequality for bounded cofactor}
+Let $a_R$ be the number of rows summing to $R$, and $a_{i,R}$ the number among those using column $i$. Define
+\[
+ \lambda_i =D^{-1}\sum_R a_{i,R}(a_R-1).
+\]
+If $\max_i\lambda_i\le3/4$, both conditions in test B follow. Every nonisolated row has at least one competitor, so $U_i\ge D(1-\lambda_i)$. Summing over columns gives $\sum_R a_R(a_R-1)=D\sum_i\lambda_i/m\le 3N/4$. Since $(a-1)_+\le a(a-1)/2$ for any integer $a\ge0$, we have $N-T\le3N/8$. The archived counts establish B directly. They do not give these second moments.
+
+\subh{Uniform implication and limitations}
+If each step has progress probability at least $c d/B$, conditional expectation gives
+\[
+ \Pr(d_t>0)\le B e^{-ct/B},\qquad
+ \E T_{\rm full}\le (B/c)\sum_{j=1}^B 1/j .
+\]
+For test B take $c=N/(32r)$, bounded below on any growing family with $B\asymp r^{1/m}$. For A one additionally needs a uniform positive margin above $\beta_m$. The bounds need no independence of the successive ranks. For an interval family, proving the collision inequality or the two direct conditions is still necessary to use test B as an asymptotic argument. Failure of a test alone cannot refute rank growth.
+\newpage
+\head{04\quad FINITE CERTIFICATE}{Using the exact deficiency and active set}
+The quotas use more information than the uniform tests. For each $d$ minimize over $d\le s\le B$. Keep $n_k$ from page 3. Define $w_0=n_0$ and for $1\le k\le m$ set
+\[
+ w_k=\min\left\{h_k n_k,\quad
+ 2^{m-k}\binom{B-s}{m-k}\sum_{a=\max(1,k-d)}^{k}2^a\binom{s-d}{a}\right\},
+\]
+where $(h_1,\ldots,h_6)=(0,1/2,1/4,3/8,1/4,5/16)$. These bound the number of rows in $W$ with $k$ active entries. The first term follows by the same two-sign or equal-up-to-sign argument as page 2. For the second, choose $d$ coordinate images forming a quotient basis. Projecting onto the other $B-d$ positions is injective on $W$. A row with $k>0$ active positions in $W$ must retain at least one active entry, as the basis positions alone cannot cancel. At most $d$ positions are deleted. Counting the retained active entries and the untouched inactive entries gives the second term.
+
+Let $A_s$ be the sum of the $s$ smallest $U_i$. At least $A_s$ isolated incidences touch active columns. If $X$ isolated rows lie outside $W$, then for $1\le j\le m$,
+\[
+ A_s\le jX+\sum_{k=0}^{m}\left[(k-j)_+ n_k+\min(k,j)w_k\right].
+\]
+To see this, charge $j$ per outside row and bound excess multiplicities above $j$ on all rows. For an inside row charge the remaining $\min(k,j)$ incidences. The inequality only overcounts. Each isolated outside row forces its own target.
+
+Let $H(d,s)$ be the maximum of zero, $T-\sum_k w_k$ and the $m$ lower bounds for $X$ obtained by taking ceilings. An additional projection bound ignores $s$ entirely. Every retained row has weight from one through $m$, since projection is injective on $W$ and no original row is zero. The certified number of forced targets is therefore at least
+\[
+ F_d=\max\left\{\min_{s\ge d}H(d,s),\quad T-\sum_{a=1}^m 2^a\binom{B-d}a\right\}.
+\]
+
+\subh{A consequence for hyperplanes}
+A coordinate hyperplane $v_i=0$ has at most $D$ forced targets. For a noncoordinate hyperplane $s\ge2$. The minima of $H(1,s)$ over $s\ge2$ are $26{,}303{,}774>D=25{,}769{,}024$ at $(4,215)$ and $34{,}687{,}502>D=20{,}776{,}448$ at $(6,36)$. Thus the least escape probability over all hyperplanes under worst valid tie breaking is attained at a coordinate hyperplane in these cells. This statement concerns all hyperplanes, including those potentially never reached by sampling. The comparison is inconclusive at $(4,220)$.
+\newpage
+\head{05\quad REPRODUCIBILITY}{Probability bounds and replay}
+\textbf{Data.} Use the public M31 curve $y^2=x^3+2x+14$ over the prime field of order $2^{31}-1$ with $r=2{,}147{,}505{,}293$. The bases use the first $B$ liftable abscissae in increasing order, one column per sign pair. Input files come from Cycle 2's two forward enumerations. Their per-column counts are identical. The three original panels trace to \href{https://github.com/isogeny-labs/cryptanalysis/tree/b24b53450990a5a468938fdea658b890888212af/research/m31_one_witness_rank_20261215/archive}{PR 2934's pinned archive}. The stress panel with 220 columns was added in Cycle 2. No new group enumeration was run this cycle.
+
+\textbf{Probability recursion.} Put $f_0(t)=1$, $f_d(0)=0$ for $d>0$, $p_d=F_d/r$. A lower bound on success within $t+1$ steps from deficiency $d$ is
+\[
+ f_d(t+1)=f_d(t)+p_d(f_{d-1}(t)-f_d(t)).
+\]
+Each update stays between the old adjacent entries, preserving monotonicity in $d$. A step gains zero or one rank. Inducting on the time left, the smallest permitted progress probability gives a valid lower bound even against an adaptive choice of valid rows. Round down after every step on a $10^{-12}$ grid.
+
+\textbf{Cross-check.} The second implementation uses Pascal coefficients and greedy allocation. It puts up to $w_k$ rows inside, deducts their $k$ incidences, then pays remaining incidences with outside capacities $n_k-w_k$ from largest $k$ downward. This gives the same integer lower bound as maximizing over $j$: paying at most $j$ each leaves exactly the excess above $j$ to be accounted for. Choosing the last weight used in greedy allocation attains the rounded bound. The second implementation rounds failure probabilities upward on a $10^{-11}$ grid.
+\begin{center}
+\begin{tabular}{rrrrr}
+\toprule
+$m$&$B$&Queries&Success lower bound&Failure upper bound\\
+\midrule
+4&128&5,091&.990020593165&.00997942168\\
+4&215&1,852&.990005458791&.00999454663\\
+4&220&1,839&.990015986016&.00998401932\\
+6&36&1,352&.990045044237&.00995495961\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Limitations and next step.} Counting only isolated pairs discards many single endpoints. Conversely, total image size alone does not control small active sets. The new argument uses both kinds of information. The second-moment criterion on page 3 is a sufficient condition that remains unmeasured. Test it on a predeclared sequence of smaller whole prime-order curves by accumulating the column-weighted competitor counts, separating overlapping supports from disjoint ones. A finite check can falsify a proposed uniform inequality for a specified range but cannot prove an asymptotic bound. This is a local research note without peer review or formal proof certification.
+\end{document}

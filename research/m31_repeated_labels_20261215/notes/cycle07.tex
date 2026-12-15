@@ -1,0 +1,144 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,xcolor,hyperref}
+\usepackage[letterpaper,margin=0.86in]{geometry}
+\definecolor{navy}{HTML}{163247}
+\definecolor{sea}{HTML}{006961}
+\hypersetup{colorlinks=true,urlcolor=sea,pdftitle={Conditioning a dilation on being a square}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt}
+\newcommand{\head}[2]{{\color{sea}\bfseries\sffamily\small M31\quad / \quad CYCLE 07\quad / \quad #1}\par{\LARGE\sffamily\bfseries\color{navy}#2}\par\vspace{1pt}\hrule\vspace{5pt}}
+\newcommand{\subh}[1]{\par{\large\sffamily\bfseries\color{sea}#1}\par}
+\newcommand{\F}{\mathbb F}
+\newcommand{\Prob}{\mathbb P}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\HH}{\mathcal H}
+\begin{document}
+\head{01\quad RESULT}{Smaller fields for one-witness rank}
+\textbf{Theorem.} For $m=4,6$ write $a_m=4m-3+2/m$. Let $r$ grow through primes, $B=\lfloor r^{1/m}\rfloor$, and $p$ be prime. On a uniformly sampled short Weierstrass curve over $\F_p$ marked by a rational point $P$ of order $r$ (uniform over marked tuples), take the first $B$ distinct abscissae \emph{in the subgroup} $\langle P\rangle$, sorted by least nonnegative residue. If $p/r^{a_m}\to\infty$, a fraction $1-o(1)$ of marked tuples give full rank with probability at least $1-\delta$ in
+\[
+ O_m\big(B(\log B+\log(1/\delta))\big)
+\]
+independent uniform queries, under arbitrary valid tie breaking. The same marked tuple works at both arities if $p/r^{64/3}\to\infty$.
+
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+Arity & Cycle 06 exponent & New integer exponent & $a_m$\\
+\midrule
+Four & 24 & 14 & $27/2$\\
+Six & 40 & 22 & $64/3$\\
+Both on one tuple & 40 & 22 & $64/3$\\
+\bottomrule
+\end{tabular}
+\end{center}
+An integer exponent $e$ means that one may take the least prime above $r^e$, which lies below $2r^e$. A more precise existence statement holds at the fractional exponent. For $p\ge 10^{36}r^{64/3}$ the limiting upper bound on the fraction failing either test is below $.002$. This constant is deliberately conservative. This probability over curves is separate from rank confidence for a chosen passing curve.
+
+\subh{Explicit choice and scope}
+Take the least prime $p>r^{22}$ and the lexicographically first $(a,b,x(P),y(P))$ giving a nonsingular curve $y^2=x^3+ax+b$ and point of order $r$ that passes the two competitor tests on page 4. Existence holds for all sufficiently large $r$. This defines a growing family without a rank simulation. For four summands alone replace $22$ by $14$ and use the four-summand test alone.
+
+The cofactor in the simultaneous integer-exponent family is still $\Theta(r^{21})$. We do not obtain a whole-curve or bounded-cofactor asymptotic theorem. The improvement comes from a probability comparison. We show first why a direct character-sum improvement fails, then use an auxiliary random dilation to avoid the exceptional frequencies.
+
+\newpage
+\head{02\quad OBSTRUCTION}{When a frequency is already a square}
+Write $n=(r-1)/2$ and $x_j=x([j]P)$ for $1\le j\le n$. Sample a uniform point of $Y_1(r)(\F_p)$ and choose any short representative. Uniform actual models result from scaling coordinates by $(u^2,u^3)$ for uniform $u\in\F_p^\times$. For a nonzero frequency vector $c$, put $L_c=\sum c_jx_j$, let $z=\Pr(L_c=0)$ and write $\chi$ for the quadratic character extended by zero. Use $e_p(x)=\exp(2\pi \mathrm{i}x/p)$ and $G=\sum_y\chi(y)e_p(y)$. Then
+\[
+ \E e_p(u^2 L_c)=\frac{pz-1+G\,\E\chi(L_c)}{p-1},\qquad |G|=\sqrt p.
+\]
+Indeed a nonzero square has two square roots and a nonsquare has none. The character is independent of the chosen short representative. Cycle 06 page 2 gives $z\le (r^2-1)/(12\,\#Y_1(r)(\F_p))=O(r^2/p)$.
+
+\subh{Where a double cover helps}
+The local forms $L_c$ change by a square under change of short model. Thus adjoining $\sqrt{L_c}$ defines a double cover after normalization. If geometrically connected, its genus is $O(r^2)$. Ramification is tame and is confined to cusps and zeros. There are $O(r^2)$ cusps and at most $(r^2-1)/12$ interior zeros by the divisor argument of Cycle 06. Apply Riemann--Hurwitz and subtract Hasse--Weil estimates for the two curves. Away from those points the count of rational points above a rational point is $1+\chi(L_c)$. The omitted fibers cost $O(r^2)$, giving $\E\chi(L_c)=O(r^2/\sqrt p)$ and a Fourier bound $O(r^2/p)$.
+
+For example, if $\sum c_j=0$, take an index $j$ with $c_j\ne0$. On the Tate curve $q=t^r$ choose the mark $t^b$ with $bj=1\bmod r$. Its $j$th abscissa starts with $1/12+t+O(t^2)$, and all others start with $1/12+O(t^2)$ since the indices are distinct up to sign. The resulting order one precludes a geometric square, even after changing local short models.
+
+\subh{Why the bound is not uniform}
+The tangent and secant laws give exact identities
+\[
+ 2x_1+x_2=\left(\frac{3x_1^2+a}{2y_1}\right)^2,\qquad
+ x_1+x_2+x_3=\left(\frac{y_2-y_1}{x_2-x_1}\right)^2 .
+\]
+Here $y_j=y([j]P)$ and $r\ge7$. For either form $\E\chi(L_c)=1-z$, so the Fourier magnitude is $(1+o(1))/\sqrt p$ when $p/r^4\to\infty$. This defeats a uniform $O(r^2/p)$ estimate on actual models.
+
+\newpage
+\head{03\quad COMPARISON}{Condition only after bounding failure}
+Replace $u^2$ temporarily by $v$ uniform in $\F_p^\times$. Keep the labels $1,\ldots,n$ and assign them the keys $v x_j$. All group-sum tests use the labels modulo $r$. Nonsquare dilations are only auxiliary key orderings. No claim about a rational point on a twist is needed. Conditional on $v$ being square, the keys have exactly the actual-model distribution. Thus for any event $A$ computed from the keys and independent auxiliary randomness,
+\[
+ \Pr_{\rm model}(A)=\Pr_{\rm all}(A\mid v\text{ square})\le2\Pr_{\rm all}(A).
+\]
+Apply this once to failure. Conditioning individual signed Fourier coefficients would lose the improvement. Averaging all nonzero dilations gives
+\[
+ \E_{\rm all}e_p(vL_c)=\frac{pz-1}{p-1},\qquad
+ \left|\E_{\rm all}e_p(vL_c)\right|\le 2r^2/p
+\]
+for every nonzero $c$ and sufficiently large $r$, by page 2 and $\#Y_1(r)(\F_p)\sim p$.
+
+\subh{A smooth estimate that keeps the actual prefix}
+Take $\ell=\lfloor1.01Bp/n\rfloor$ and $w=\lfloor.005Bp/n\rfloor$. Define a weight on residues by
+\[
+ f(x)=w^{-1}\sum_{j=0}^{w-1}\mathbf1_{[0,\ell)}(x+j\bmod p),\qquad
+ \alpha=\ell/p .
+\]
+It is identically one on $[0,\ell-w+1)$. With $\widehat f(a)=p^{-1}\sum_x f(x)e_p(-ax)$, Cauchy--Schwarz and Parseval for the two interval factors give $\sum_a|\widehat f(a)|\le\sqrt{\ell/w}<16$ eventually. Independently conditional on the keys include index $j$ with probability $f(vx_j)$. For $t$ distinct indices, Fourier expansion bounds the joint inclusion error relative to $\alpha^t$ by $2r^2(16/\alpha)^t/p$. Write
+\[
+ T=4m-1,\quad \eta=2r^2(16/\alpha)^T/p,\qquad
+ B\eta\le2\cdot16^T r^{a_m}/p .
+\]
+Here $\alpha\ge r^{1/m-1}$ eventually. Every nonnegative combination of squarefree inclusion monomials of degree $\le T$ has expectation within relative error $\eta$ of independent Bernoulli inclusion at rate $\alpha$.
+
+The number $K$ included is at most $1.012B$ with probability $1-o(1)$, by applying the comparison to $K,K^2$ with $n\alpha\sim1.01B$ and $\eta=O(1/B)$. The plateau contains at least $B$ keys with probability $1-o(1)$. Indeed its mean under independent inclusion is asymptotic to $1.005B$. For its sharp indicator use the geometric-series Fourier norm $O(\log p)$ only at degrees one and two. The relative error $O(r^2\log^2(p)/(p\alpha^2))$ tends to zero, so the second moment gives concentration. Every one of the first $B$ keys is therefore included on this event.
+
+\newpage
+\head{04\quad RANK}{Transfer the centered second moment}
+On $k$ columns let $N(k)=2^m\binom{k}{m}$ and $D(k)=2^m\binom{k-1}{m-1}$. Rows have exactly $m$ distinct signed entries. Let $C_i$ count ordered pairs of distinct rows with equal sum, the first using $i$, and $R_i$ count the pairs before requiring equality. For an included $i$, $R_i=D(K)(N(K)-1)$ when $K\ge m$. Both counts vanish for missing indices or $K<m$. Put $D=D(B)$ and
+\[
+ Z=\sum_i(C_i-R_i/r)^2,\qquad H=\sum_i R_i^2/r^2 .
+\]
+Under independent inclusion at rate $\alpha$, Cycle 06 page 4 gives $\E_0 Z=O_m(BD)$. Its argument applies unchanged since $\E_0K\sim1.01B$ and the tail beyond $2B$ is exponentially small. Briefly, for independent uniform labels each equation has probability $1/r$. Only proportional differences contribute covariance. Overlap in $s$ positions allows $O_m(K^{m-s})$ competitors per first row and $O_m(K^s)$ proportional pairs per competitor. Condition on nonzero labels distinct up to sign, an event of probability $1-o(1)$ for $K\le2B$. Also
+\[
+ \frac{\E_0 H}{BD^2}\longrightarrow
+ \left(2^m/m!\right)^2(1.01)^{4m-1}<1
+\]
+by concentration of $K/B$ and the same tail bound.
+
+Expand $Z$ into its three terms. Each unsigned term has nonnegative monomial coefficients and degree at most $4m-1$ since both pairs use $i$. The sum of the unsigned terms is at most $2Z+8H$ by the square inequality. Thus page 3 gives
+\[
+ \E_{\rm all}Z\le O_m(BD)+20\eta BD^2
+\]
+eventually. On the size and plateau events $R_i/(rD)\le(2^m/m!)(1.012)^{2m-1}+o(1)<.73$. If $Z\le D^2/2500$, each $C_i\le.75D$. Deleting down to the first $B$ columns cannot increase $C_i$. This proves the $3/4$ competitor test for the actual prefix.
+
+\textbf{Failure accounting.} By Markov and the factor two for conditioning, the probability a real marked tuple fails is at most
+\[
+ o(1)+100000 B\eta\ \le\ o(1)+200000\cdot16^T r^{a_m}/p .
+\]
+The union bound at the common endpoint is at most $2\cdot200000\cdot16^{23}/10^{36}+o(1)<.002$ eventually. The extra selection coins disappear because prefix failure implies failure of the sufficient events for every coin outcome.
+
+\textbf{From test to rank.} Each fresh query is uniform in the subgroup including zero, and a nonempty fiber returns any one row, with ties allowed to depend on the past. The test gives at least $D/4$ isolated rows per column and $5N(B)/8$ represented targets. By Cycle 03 pages 2--3, the probability of deficient rank over $\F_r$ after $t$ queries is at most $B\exp(-tN(B)/(32rB))$. This proves page 1.
+
+\newpage
+\head{05\quad CHECKPOINT}{Finite checks and next question}
+The local check enumerated marked classes by Tate normal form on the three small fields from Cycle 06. For each listed form the table shows $\sum\chi(L_c)$ over the marked classes. The tangent and secant identities were also tested directly in the short models.
+\begin{center}
+\begin{tabular}{rrrrrrr}
+\toprule
+$p$ & $r$ & Classes & Tangent & Secant & $x_1-x_2$ & $x_1$\\
+\midrule
+101 & 11 & 95 & 93 & 95 & $-5$ & 16\\
+103 & 13 & 112 & 111 & 112 & $-4$ & $-9$\\
+211 & 17 & 224 & 224 & 223 & $108$ & $17$\\
+\bottomrule
+\end{tabular}
+\end{center}
+For each form, exact histograms of the exponents in $\F_p$ verified both character identities without complex rounding. For all nonzero dilations each nonzero exponent has the same multiplicity. For square scales the multiplicity differs from this by the character of that exponent times the displayed sum. For example, on $(211,17)$ the tangent form is nonzero and square on all 224 classes.
+
+\subh{Controls for the comparison}
+The sum over the three fields is 67,964 class and nonzero-dilation combinations per experiment. For both arities the check compared the distributions of selected subsets using all dilations, square dilations and all actual scale parameters. The conditional identity held exactly. We also summed $r^2 Z$ for the toy subsets, including all auxiliary coin outcomes in a second weighted experiment. The results include a zero-row case for six summands at $r=11$, and failures of the finite competitor test. These tiny groups use a diagnostic interval of length about $3p/4$ so that rows exist. They do not instantiate the asymptotic parameter prescription. The checks are internal and do not certify the proof.
+
+\subh{Costs, references and open scope}
+The \href{https://github.com/isogeny-labs/cryptanalysis/tree/b24b53450990a5a468938fdea658b890888212af/research/m31_one_witness_rank_20261215}{pinned PR 2934 study} supplies the model. The appended Cycle 06 gives the modular curve background, sources, divisor calculation and independent variance bound. The additional inputs are the short Weierstrass chord and tangent laws, quadratic Gauss sums, Riemann--Hurwitz, Hasse--Weil and finite Fourier orthogonality. See Silverman, \emph{The Arithmetic of Elliptic Curves}, chapter III, for the group law. The auxiliary dilation argument uses elementary conditioning.
+
+The explicit search could inspect up to $p^4$ tuples with $O_m(r+N(B)^2)$ field operations per tuple apart from ordering and bit costs. No such search or new M31 census was run. The prior sufficient 99\% M31 quotas remain 1,852 at $(4,215)$ and 1,352 at $(6,36)$. The theorem concerns queries only. Locating or ruling out witnesses and total solving time remain open.
+
+\textbf{Cycle 08.} Investigate the $r^2$ factor in the linear-form zero count. For differences $x_i-x_j$ it vanishes entirely on the open curve. Test whether averaging over frequency supports in the centered moment can save a power of $r$, keeping the exceptional forms and the interval weights explicit.
+\end{document}

@@ -1,0 +1,156 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,xcolor,hyperref}
+\usepackage[letterpaper,margin=0.86in]{geometry}
+\definecolor{navy}{HTML}{163247}
+\definecolor{sea}{HTML}{006961}
+\hypersetup{colorlinks=true,urlcolor=sea,pdftitle={The first uncontrolled interaction in an interval rank bound}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt}
+\newcommand{\head}[2]{{\color{sea}\bfseries\sffamily\small M31\quad / \quad CYCLE 11\quad / \quad #1}\par{\LARGE\sffamily\bfseries\color{navy}#2}\par\vspace{1pt}\hrule\vspace{5pt}}
+\newcommand{\subh}[1]{\par{\large\sffamily\bfseries\color{sea}#1}\par}
+\newcommand{\F}{\mathbb F}
+\newcommand{\Prob}{\mathbb P}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\HH}{\mathcal H}
+\begin{document}
+\head{01\quad RESULTS}{Which frequency pairs still matter for rank?}
+\textbf{Result.} In the centered collision statistic for a prefix starting at zero, all equal and opposite frequency pairs together have vanishing expected contribution after rank normalization on a typical size event. This covers the first support size beyond the bounded-weight estimate of Cycle 10. The proof works for the actual smoothing of the prefix in the auxiliary ensemble. It does not require a conjecture about the covariance on that page.
+
+\begin{center}
+\begin{tabular}{rrrrrr}
+\toprule
+$m$ & Shared $q$ & Union $T$ & Private $2h$ & Field threshold $a$ & Parallel error\\
+\midrule
+4&2&14&12&$47/4$&$O(B^{-1})$\\
+6&5&19&14&$17$&$O(B^{-1/2})$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Here $r$ tends through odd primes, $B=\lfloor r^{1/m}\rfloor$, $p$ is prime with $p/r^a\to\infty$, and the error is an absolute bound on a \emph{signed expectation}. These thresholds suffice for the reduction. They are not proved field thresholds for rank.
+
+\subh{What remains}
+At the top degree, the only remaining term is the sum over nonzero frequency pairs $(u,v)$ modulo $r$ with $v\ne\pm u$. A bound for any fixed ratio $v/u$ is uniform in the ratio and costs $O(B^{-1})$ after rank normalization. Summing the bound over all $r-3$ ratios fails. Page 6 proves a stronger obstruction to taking absolute values before combining frequencies.
+
+With $p$ the least prime above $r^{17}\log r$, four summands are already covered by Cycle 08. Page 5 gives a single sufficient signed inequality for six summands at that common field size. Proving that inequality is open. The unconditional common sufficient powers remain $18$ at start zero and $103/6$ with a chosen start, with the large multipliers of Cycles 08 and 09. The cofactor grows in each family.
+
+\subh{Query model}
+On $y^2=x^3+Ax+C$ over $\F_p$, take a marked point of prime order $r$. The columns are the first $B$ subgroup abscissae in least-residue order, one point per sign pair. Each row has $m$ distinct entries $\pm1$ and zeros elsewhere. Each query takes a fresh uniform subgroup target, including zero, with one valid row returned on every nonempty fiber. Ties may depend on the history. Full rank is over $\F_r$. Query counts exclude selecting a curve and answering the queries.
+
+\newpage
+\head{02\quad SPLIT}{An exact extension identity}
+Write $n=(r-1)/2$, $h=2m-q$ and $T=2h+q$. Labels are the nonzero residues modulo sign. For a selected label set $Y$ of size $K$, let $Z$ be the sum over $q$-sets $S$ of $(C_S-R_S/r)^2$. Here $C_S$ counts ordered pairs of disjoint signed rows with equal sum whose first row uses $S$, and $R_S$ counts the candidates before testing the sum. Both are zero if $S$ is absent. As in Cycle 10 page 2, the degree-$T$ part in selection indicators is
+\[
+ Z_T=M\sum_{U\subseteq Y,\ |U|=T}s_U,\quad
+ M=\left(\binom h{m-q}2^{2m}/r\right)^2\binom T{2m}\binom{2m}q.
+\]
+Average over ordered $2m$-sets $A,D$ with union $U$. Then $s_U$ is the average of $f_A f_D$, where for any set $V$ we use
+\[
+ f_V=rF(V)/2^{|V|}-1=\sum_{u\ne0}\prod_{x\in V}\cos(2\pi ux/r).
+\]
+$F(V)$ counts signed zero sums on $V$. This identity follows from character orthogonality. All frequencies here live in $\F_r$, distinct from the field frequencies modulo $p$ of the interval estimate.
+
+\subh{The two parallel ratios}
+Expand the two factors at $u,v\ne0$. For $v=\pm u$ each shared label contributes $\cos^2 t=(1+\cos 2t)/2$. Thus the part with $c$ doubled shared coordinates is $2^{1-q}\binom qc$ times the mean over disjoint $V,J\subseteq U$ of sizes $2h,c$ of
+\[
+ \sum_{u\ne0}\prod_{x\in V}\cos(2\pi ux/r)\prod_{x\in J}\cos(4\pi ux/r).
+\]
+For $c=0$ this is the first possible interaction from Cycle 10, with weight $2^{1-q} f_V$. Averaging the inclusion of its extensions at fixed $V$ gives
+\[
+ \frac{1}{\binom{n-2h}q}\sum_{U\supseteq V,\ |U|=T}\mathbf1_{U\subseteq Y}
+ =\mathbf1_{V\subseteq Y}\frac{\binom{K-2h}q}{\binom{n-2h}q}.
+\]
+Use zero when $K<T$. This counts extensions without replacement. A yes-or-no relation indicator loses the multiplicity in $f_V$.
+
+\newpage
+\head{03\quad MOMENTS}{Bounds below the degree of the union}
+Use the Cycle 07 ensemble of a uniform marked class, uniform nonzero dilation of all abscissae and independent label selection conditional on the keys. Use the average of the interval $[0,\ell)$ on the key and its next $w-1$ residues, with $\ell=\lfloor1.01Bp/n\rfloor$, $w=\lfloor.005Bp/n\rfloor$. Put $\alpha=\ell/p$, $\mu=n\alpha$ and $G=\{|K-\mu|\le.001B\}$. Write $\E_0$ for independent Bernoulli inclusion of rate $\alpha$. By Cycle 07, a polynomial of degree at most $d$ in the indicators has transfer error at most its independent absolute-coefficient mean times
+\[
+ \eta_d=2r^2(16/\alpha)^d/p=o(B^{-(T-1-d)(m-1)})\quad(d\le T-1).
+\]
+The absolute-coefficient mean replaces every coefficient by its absolute value after reduction to squarefree monomials. In particular $G$ holds with probability $1-o(1)$.
+
+\subh{Even moments}
+Put $S_u=\sum_{x\in Y}\cos(2\pi ux/r)$ and $L_d=\sum_{u\ne0}|S_u|^d$ for even $d$. For $d=12$ at four and $d=14,16$ at six,
+\[
+ \E L_d=O(rB^{d/2}),\qquad
+ \E[(K-\mu)^2(L_{14}+rK^7)]=O(rB^8)\quad(m=6).
+\]
+Indeed each $S_u$ under independent inclusion has mean $-\alpha/2$ and centered even moments $O_d(B^{d/2})$. Expand the centered power. Singleton indices vanish, and an index used twice or more costs $O_d(\alpha)$ in expectation. The same argument works for $K-\mu$. Cauchy--Schwarz gives the weighted estimate in the independent law, using moments through 28 only there.
+
+For transfer, summing each ordered cosine product over $u\ne0$ gives $r$ times a nonnegative fraction minus one, even with repeated labels. Thus the absolute-coefficient mean is bounded by $\E_0(L_d+2K^d)$. With the squared weight use $\E_0[(K+\mu)^2(L_d+2K^d)]$ instead. Hence the errors are $O(\eta_d B^d)$ and $O(\eta_{16}B^{16})$ for the weighted $d=14$ case. The extra $rK^7$ obeys the same weighted budget. Since $\eta_{12}=o(B^{-3})$ at four and $\eta_{16}=o(B^{-10})$ at six, the claims follow.
+
+\newpage
+\head{04\quad PROOF}{Removing both parallel ratios}
+Let $J_j$ sum the product of $j$ cosines over ordered distinct selected labels and $u\ne0$, with arguments $2\pi u a_i x_i/r$ for fixed nonzero $a_i$. For $j=2h+c$ the sum on page 2 over selected $T$-sets, excluding $M$, is
+\[
+ 2^{1-q}\binom qc\,(K-j)_{T-j}J_j/T!,
+\]
+where $(z)_b$ denotes a falling factorial. Count ordered placements of the $T$ labels, with the inactive positions last. Work on $G$, so $K\asymp B$.
+
+\subh{A bound uniform in the multipliers}
+Use inclusion-exclusion on equality partitions of the positions. A singleton block contributes $S_{a_i u}$, every other block is bounded by $K$. With $s$ singleton blocks there are at most $(j-s)/2$ others. Weighted arithmetic-geometric mean therefore bounds the absolute sum by
+\[
+ |J_j|\le C_j\left(\sum_{u\ne0}|S_u|^j+rK^{j/2}\right).
+\]
+Here multiplication by each $a_i$ permutes the nonzero frequencies. For $j\ge d$, on $G$ the same estimate is $O_j(B^{j-d}(L_d+rK^{d/2}))$. Take $d=12$ at four and $16$ at six whenever $j\ge d$. Page 3 gives $\E[\mathbf1_G|J_j|]/B^j=O(B^{-2})$. At six, $j=15$ gives $O(B^{-3/2})$ by Cauchy--Schwarz between 14 and 16.
+
+\subh{The private term at six}
+At $j=14$ let all $a_i=1$. Then $\E J_{14}/B^{14}=O(r^{-6}+\eta_{14})$. In the independent selection law the distinct-label average is $O(r^{-6})$ by the pairing estimate of Cycle 10 page 3, summed over $r-1$ frequencies. Transfer costs $O(\eta_{14})$ by the same positive expansion as on page 3, now restricted to distinct entries. Put $D=|K-\mu|/B$. Page 3 yields $\E|J_{14}|/B^{14}=O(B^{-1})$ and $\E[D^2|J_{14}|]/B^{14}=O(B^{-2})$. Discarding $G^c$ therefore costs $O(B^{-2})$ in these units. On $G$ replace $(K-14)_5/B^5$ by $(\mu-14)_5/B^5$ with error $O(D)$. By Cauchy--Schwarz the expected cost is $O(B^{-3/2})$. Finally $MB^T/W=\Theta_m(B)$ with $W$ on page 5. This proves both rates on page 1.
+
+\newpage
+\head{05\quad REDUCTION}{A sufficient bound involving only other ratios}
+Let $R$ be the part of $Z_T$ with $v\ne\pm u$, including $M$, and let
+\[
+ W=\binom{B-1}{q-1}\left(2^m\binom{B-q}{m-q}\right)^2 .
+\]
+\textbf{Claim.} In the auxiliary ensemble of page 3,
+\[
+ \E[\mathbf1_G Z]/W\le V+\E[\mathbf1_G R]/W+o(1),
+ \qquad V_4=0,\quad V_6=14(4/45)(1.01)^{12}/320 .
+\]
+Here $V=V_m$ is the independent variance cap of Cycle 08. In particular $\limsup\E[\mathbf1_G R]/W\le0$ suffices. This last inequality remains unproved.
+
+\subh{Lower-degree terms and the discarded tail}
+Group the residual square by the union size $t<T$ of the two $2m$-sets. For unequal sets both signed linear equations are independent before conditioning labels to be distinct up to sign. Conditioning costs a bounded factor. Thus $\E|f_A f_D|=O_m(1)$ for a uniform placement, and $O_m(r)$ for identical sets by the single-equation bound. With the factor $O_m(r^{-2})$ the independent unsigned costs are $O_m(B^t/r^2)$ for $t>2m$ and $O_m(B^{2m}/r)$ at equality. Both are $O_m(W)$. Transfer costs $o(W)$ because $\eta_{T-1}=o(1)$.
+
+For a truncated upper bound only negative terms on $G^c$ pose a problem. In the expansion $f_A f_D$, each negative term has just one nonnegative factor $rF(A)/2^{2m}$. At fixed $t$, summing it gives a constant times $H(K-2m)_{t-2m}$ before the $r^{-2}$ scaling, with $H=\sum_{A\subseteq Y,|A|=2m}rF(A)/2^{2m}$. Under weighting by $H$, the independent size is $2m+\mathrm{Bin}(n-2m,\alpha)$. Transfer of $HK^i$ for $i=0,1,2,t-2m$ preserves the normalized moments up to $o(1)$, since each degree is at most $T-1$. Therefore $K/B\to1.01$ in weighted probability and the full moment of order $t-2m$ converges to the corresponding constant. Its part on $G$ has that same limit by boundedness. Hence the tail costs $o(W)$. The independent top term is $o(W)$ by Cycle 10 page 3. Together with page 4 this proves the claim.
+
+\newpage
+\head{06\quad LIMITS}{Why the remaining sum needs cancellation}
+\subh{Consequence if the signed bound holds}
+The overlap statistic grouped at $m-2$ has degree at most $3m\le T-1$. Its independent unsigned cost is $o(W_{m-2})$ by Cycle 08 pages 3--4, since $L_{\rm ov}(K)=O_m(K^{m-1})$ and the independent centered square is $o(W_{m-2})$. Thus transfer suffices. The plateau contains the first $B$ keys with probability $1-o(1)$ as in Cycle 07. Conditioning the failure event on square dilations costs at most two. Cycle 08 then gives a limiting test failure cap of zero at four and $2.4V_6/.63^2<.027$ at six under the page 5 condition for the respective arity.
+
+At the least prime $p>r^{17}\log r$, four already passes with probability tending to one by Cycle 08. Even $\limsup\E[\mathbf1_G R]/W\le.15$ at six would suffice there, since $2.4(V_6+.15)/.63^2<.94$. Under that assumption choose the lexicographically first passing marked tuple for both arities. The test requires the mean number of competitors through each column to be at most $3/4$. Cycle 03 gives failure probability at most $B\exp(-tN/(32rB))$ after $t$ queries, $N=2^m\binom Bm$, hence $O_m(B\log(B/\delta))$ queries for failure at most $\delta$. This conditional reduction concerns a different field size from the unconditional theorem.
+
+\subh{A limit of absolute bounds}
+At a fixed ratio $\gamma=v/u\ne\pm1$, each shared product becomes the average of cosines with multipliers $1\pm\gamma$. No multiplier vanishes. Page 4 with $j=T$ bounds the normalized absolute expectation by $O(B^{-1})$ per ratio. This removes any predetermined $o(B)$ ratios.
+
+In fact taking absolute values separately for each frequency pair and sign pattern of shared multipliers fails even on a uniform $k$-set, $k\asymp B$. Fix one such term and sum its products of cosines over distinct ordered indices, calling this $X$. Start with $k$ independent uniform labels in $\F_r$. The second moment is at least $(k)_T 2^{-T}$ from identical tuples, since the other products have nonnegative expectation by character expansion. In the fourth moment a singleton index forces zero, so at most $2T$ indices occur and $\E X^4=O_m(k^{2T})$. Interpolation gives $\E|X|\gg_m k^{T/2}$. Excluding zeros and repeated sign classes loses $o(k^{T/2})$ by Cauchy--Schwarz and $k^2/r=o(1)$. Summing absolute values over all pairs with their positive pattern weights and scaling by $M/(T!\,W)$ thus costs at least order $B^{1+q/2}$. This is an obstruction to that estimate alone.
+
+\newpage
+\head{07\quad CHECKPOINT}{Direct counts and the next signed test}
+The two archived panels have $(p,r)=(487,31),(929,43)$. We used the Cycle 10 histograms of all marked classes, nonzero dilations and translations. For each support $U$, $\Delta_U$ is the hard-window inclusion probability at zero minus its translated average. Entries below are covariances over uniform $U$ between the indicated coefficient and $\Delta_U$. They use the raw contrast, without a size restriction. Columns for $c$ use the split on page 2. The final two columns give the other ratios and the entire coefficient.
+\begin{center}
+\small
+\begin{tabular}{rrrrrrrr}
+\toprule
+$m,q$ & Length & Scale & $c=0$ & $0<c<q$ & $c=q$ & Other & Total\\
+\midrule
+4,3&244&$10^{10}$&$-9.450$&3.177&6.513&1.243&1.484\\
+4,3&366&$10^{10}$&$-69.75$&23.07&39.62&$-3.710$&$-10.78$\\
+4,3&427&$10^{10}$&58.82&$-35.05$&$-7.800$&$-.501$&15.47\\
+6,5&465&$10^{13}$&3.772&$-2.017$&$-1.649$&$-.0932$&.0120\\
+6,5&697&$10^{13}$&120.28&$-109.35$&$-2.085$&$-7.557$&1.295\\
+6,5&813&$10^{13}$&$-114.00$&118.17&$-10.39$&$-7.514$&$-13.73$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The $q=m-2$ cases omit one label, so generator symmetry forces every covariance to zero. All four private-set panels were saturated. At $(4,2),(4,3),(6,4),(6,5)$ respectively, even the minimum number of signed zero sums was $130,26,1504,346$. The indicator in Cycle 10 is therefore constant here. The multiplicity still varies. The extension formula and direct averaging agreed for every private set at every width. The remaining ratios were computed by subtraction. These small, wide windows give no asymptotic bound.
+
+\subh{Sources and scope}
+The \href{https://github.com/isogeny-labs/cryptanalysis/tree/b24b53450990a5a468938fdea658b890888212af/research/m31_one_witness_rank_20261215}{pinned PR 2934 study} defines the rows. The appended Cycles 03 and 06--10 supply the rank, geometry, transfer and coefficient lemmas. The earlier sufficient 99\% M31 counts remain 1,852 for $(4,215)$ and 1,352 for $(6,36)$. No M31 census was repeated. A naive existence search can inspect $p^4$ tuples with $O_m(r+N^2)$ field operations per tuple apart from sorting and bit costs. This local note has no external review.
+
+\textbf{Cycle 12.} At six summands, keep the other ratios together. Expand $J_T$ by equality partitions and sum $u,v$ before taking absolute values. Separate partitions with a zero block multiplier vector, meaning that both coefficients vanish identically, from those forcing a single ratio. Bound the repeated-index correction at scale $o(W)$ or exhibit its leading nonzero term. Check the split against the archived residual on one orbit per panel.
+\end{document}

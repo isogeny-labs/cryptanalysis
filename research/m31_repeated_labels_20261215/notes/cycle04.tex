@@ -1,0 +1,145 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,xcolor,hyperref}
+\usepackage[letterpaper,margin=0.86in]{geometry}
+\definecolor{navy}{HTML}{163247}
+\definecolor{sea}{HTML}{006961}
+\hypersetup{colorlinks=true,urlcolor=sea,pdftitle={Collisions on whole prime-order curves}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt}
+\newcommand{\head}[2]{{\color{sea}\bfseries\sffamily\small M31\quad / \quad CYCLE 04\quad / \quad #1}\par{\LARGE\sffamily\bfseries\color{navy}#2}\par\vspace{1pt}\hrule\vspace{5pt}}
+\newcommand{\subh}[1]{\par{\large\sffamily\bfseries\color{sea}#1}\par}
+\newcommand{\F}{\mathbb F}
+\newcommand{\Prob}{\mathbb P}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\HH}{\mathcal H}
+\begin{document}
+\head{01\quad RESULTS}{Collisions on whole prime-order curves}
+\textbf{Result.} The worst-column collision test from Cycle 3 passed seven of eight primary cases. Its failure at four summands and 23 columns is explained in part by one short signed relation. We give a more permissive sufficient condition and two bounds on overlapping supports. Neither is an unconditional asymptotic result for whole prime-order curves.
+
+\subh{Model and predeclared study}
+Take the first $B$ liftable abscissae in increasing order on $y^2=x^3+2x+b$ over $\F_p$, one column per sign pair. The entire group has prime order $r$. Each signed row uses exactly $m$ distinct columns. Each fresh query is uniform in the group, including zero, and the solver returns any one valid row on a nonempty fiber. Ties can be chosen adversarially using all past observations.
+
+For each listed $k$ take the least prime $p\ge 2^k$ congruent to three modulo four, then the first $b\ge14$ with prime order in the declared search range. Primary $B$ is the nearest integer to $r^{1/m}$. Stress cells multiply the real size by $1.16$ at $m=4$ or $1.55$ at $m=6$ before rounding. All 16 cells ran. The protocol and its local digest were recorded before the panel. This was exploratory, without external timestamping.
+
+\begin{center}
+\begin{tabular}{rrrrrr}
+\toprule
+$k$&$p$&$b$&$r$&Primary $B_4,B_6$&Stress $B_4,B_6$\\
+\midrule
+18&262147&53&261881&23, 8&26, 12\\
+20&1048583&22&1048799&32, 10&37, 16\\
+22&4194319&47&4194217&45, 13&52, 20\\
+23&8388619&29&8385337&54, 14&62, 22\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subh{Competitors per incident row}
+Let $N=2^m\binom Bm$, $D=mN/B$. With $a_R$ the fiber size and $a_{i,R}$ its count using $i$, put $\lambda_i=\sum_R a_{i,R}(a_R-1)/D$ and $\Lambda=\max_i\lambda_i$. Each ordered competitor counts once. The columns below give the primary density, primary maximum, stress maximum and sufficient 99\% primary query quota from the finite Cycle 3 recursion.
+
+\begin{center}
+\begin{tabular}{rrrrrr}
+\toprule
+$m$&$k$&$N/r$&$\Lambda$&Stress $\Lambda$&Queries\\
+\midrule
+4&18&.5410&.7866&1.0689&197\\
+4&20&.5486&.5799&1.0874&248\\
+4&22&.5684&.6534&1.1596&373\\
+4&23&.6034&.6555&1.1102&430\\
+6&18&.0068&.0000&.2167&2,694\\
+6&20&.0128&.0372&.5272&1,710\\
+6&22&.0262&.0519&.5799&1,059\\
+6&23&.0229&.0071&.5241&1,275\\
+\bottomrule
+\end{tabular}
+\end{center}
+\newpage
+\head{02\quad DIAGNOSIS}{Why the original shortcut failed}
+For distinct rows $v,w$ with the same sum, let $c$ count shared positions with equal signs and $a$ count those with opposite signs. Each row has $\ell=m-a-c$ exclusive positions. Split competitors into disjoint ($a=c=0$), cancellation ($c>0$) and opposite-only ($c=0,a>0$) classes. The last two categories are disjoint by definition.
+
+\subh{Exact decomposition at the exceptional column}
+At $k=18$, $m=4$, $B=23$, the worst column has $x=47$. Its 24,640 incident rows have 19,382 competitors in total, exceeding the original cap of 18,480. The other two primary criteria in Cycle 3 apply directly here since $u=.4603$ and $T/N=.7596$, where $u$ is the minimum fraction of incident rows isolated and $T$ counts distinct sums.
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+Class & Count & Count$/D$ & Independent-label mean\\
+\midrule
+Disjoint & 5,950 & .2415 & .2368\\
+Cancellation & 10,312 & .4185 & .1695\\
+Opposite-only & 3,120 & .1266 & .1347\\
+\bottomrule
+\end{tabular}
+\end{center}
+For a fixed incident row the independent uniform label model has $\binom mc\binom{m-c}a\binom{B-m}\ell 2^\ell$ competitors of type $(a,c)$ before checking equality. Exclude the identical row. Each remaining equality has probability $1/r$. This comparison has mean $(N-1)/r$ for a fixed column. It is not the expected maximum over columns, nor does the independent model enforce distinct labels up to sign.
+
+\subh{One short relation, many competitors}
+The signed difference $v-w$ has $a$ entries of magnitude two and $2\ell$ of magnitude one. Each such zero relation has exactly
+\[
+ f_{a,c}=\binom{2\ell}{\ell}\binom{B-a-2\ell}{c}2^c
+\]
+ordered lifts. Choose which singleton positions go to $v$, then add the $c$ shared signed positions. For $a=0,c=2$ the census has 8,208 ordered pairs and $f=4,104$. There are just two opposite differences, one relation up to sign. The worst column is a singleton of this relation, so it belongs to the first row in half the lifts of each orientation. Its contribution alone is $4,104/D$. Removing this class from the accounting leaves $15,278$ at this column. This is a diagnostic subtraction, not a modified experiment.
+
+A high overlap share can also be mechanical. At $m=6,B=10$ disjoint supports are impossible, yet $\Lambda=.0372$. At $B=8$ there are no competitors at all. No overlap fraction is defined in the latter case.
+\newpage
+\head{03\quad THEORY}{A less restrictive sufficient condition}
+\textbf{Post hoc refinement.} For $m=4,6$ it suffices to have $u\ge1/5$ and $T/N\ge3/5$. A simple sufficient route is $\Lambda\le4/5$. All eight primary cells pass that shortcut. All four $m=4$ stress cells fail it, yet all 16 cells pass the direct conditions. The thresholds here were derived after inspecting the panel and are not an independent prediction.
+
+\textbf{Proof.} A nonisolated row has at least one competitor, so $u\ge1-\Lambda$. Summing all incident competitor counts over columns counts each ordered pair $m$ times. Thus $\sum_R a_R(a_R-1)\le N\Lambda$ and $N-T=\sum_R(a_R-1)_+\le N\Lambda/2$. This proves the implication.
+
+Let $W$ be the current span of codimension $d>0$ over $\F_r$. Call $i$ active when $e_i\notin W$. Let $s\ge d$ count active indices and $x=s/B$. Use $\theta=3/20$ for four summands and $\theta=12/125$ for six.
+
+When $x\le\theta$, the fraction of rows incident to an active $i$ avoiding every other active column is
+\[
+ Q=\prod_{j=0}^{m-2}\left(1-\frac{s-1}{B-1-j}\right)\ge(1-\theta)^{m-1},
+\]
+since $(1+j)x\le1$. All these rows lie outside $W$. Of the rest at most half lie inside, by flipping sign $i$. The isolated outside fraction through $i$ is therefore at least $Q/2-3/10$. Counting over $s$ indices gives at least $sD(Q/2-3/10)/m$ distinct forced targets.
+
+When $x\ge\theta$, let $n_j=2^m\binom sj\binom{B-s}{m-j}$. No row with one active coordinate lies inside and at most half with two or more do. Hence $|W\cap V|\le (N+n_0-n_1)/2$. If $n_0>0$, then $n_1/n_0=ms/(B-s-m+1)\ge mx/(1-x)$ and $n_0/N\le(1-x)^m$. With $n_0=0$ the bound is immediate. Thus the fraction of $N$ forced outside is at least
+\[
+ (T-|W\cap V|)/N\ \ge\ 1/10-\tfrac12(1-\theta)^{m-1}(1-(m+1)\theta).
+\]
+The small and large case margins respectively exceed $.0070,.0232$ at $m=4$ and $.00186,.00098$ at $m=6$. Both regimes give conditional progress probability at least $Nd/(2048rB)$. Taking conditional expectations of deficiency bounds the probability of rank failure after $t$ queries by $B\exp(-Nt/(2048rB))$. This yields $O(B\log B)$ queries on any growing family satisfying the stated conditions with $B\asymp r^{1/m}$. No uniform claim for the interval family follows from 16 cells. The sharper quotas on page 1 use the exact deficiency recursion in the attached Cycle 3 report.
+\newpage
+\head{04\quad REDUCTION}{Overlap bounds from one fewer summand}
+Write $h=m-1$. Keep the same $B$ columns, let $N_h=2^h\binom Bh$, $D_h=hN_h/B$ and $\Lambda_h$ be the maximum competitor mean at arity $h$. All counts are for ordered pairs with a specified first row. Let $M_{m,i}(a,c)$ be the count using $i$ in that row for a given overlap class.
+
+\textbf{Cancellation.} Mark one of the $c>0$ equal positions and delete it from both rows. The remaining rows are distinct, have equal sums and type $(a,c-1)$. Put $g=B-2h+a+c-1$, the number of positions outside their union. Let $J$ count all such lower pairs whose union avoids $i$. Then
+\[
+ cM_{m,i}(a,c)=2\big[g M_{h,i}(a,c-1)+J\big].
+\]
+For a first row already using $i$ there are $g$ choices. Otherwise the marked column must be $i$ and avoid both lower rows. Either sign works. The second traversal checks this identity for every column and class in the panel. Since $g\le B-h$, $D_m=2(B-h)D_h/h$ and the total number of lower competitors is at most $N_h\Lambda_h$, the cancellation contribution to $\lambda_i$ is bounded by
+\[
+ \lambda_i^{\rm cancel}\le \left(h+\frac{B}{B-h}\right)\Lambda_h .
+\]
+
+\textbf{Opposite-only.} Mark an opposite position $j$ and remove it from both rows. The lower rows avoid $j$, have no common equal entry, and their sums differ by $\pm2P_j$. Let $L_h$ be the largest count of such ordered pairs using a specified $i\ne j$ in the first row, divided by $D_h$, over $j,i$ and one fixed sign of the shift at a time. For a given shift, the count with no first-row condition is at most $N_h L_h$ by summing over columns and dividing by $h$. For $j=i$ use this unrestricted count. For each other $j$ use the incident bound. Marking counts every pair at least once, giving
+\[
+ \lambda_i^{\rm opp}\le
+ \frac{2N_h+2(B-1)D_h}{D_m}L_h
+ =\frac{B+(B-1)h}{B-h}L_h .
+\]
+This is a conditional upper bound. No shifted maximum was measured. If both lower quantities are $o(1)$ and the disjoint part stays uniformly below $4/5$ by a fixed margin, the shortcut eventually applies. The coefficients above can be loose at the finite sizes here.
+
+\textbf{Limitation.} The unshifted counts cannot simply stand in for the shifted counts. Even zero unshifted collisions need not exclude a nonzero difference. The next test is to measure both quantities directly on the same small curves and compare the bound with exact overlap counts.
+\newpage
+
+\head{05\quad EVIDENCE}{Replay, limits and checkpoint}
+\textbf{Scope.} This study uses only fixed local forward counts on public toy curves. It does not rerun the M31 census. The previously reported sufficient M31 quotas of 1,852 at $(m,B)=(4,215)$ and 1,352 at $(6,36)$ are unchanged. See the appended Cycle 3 proof and \href{https://github.com/isogeny-labs/cryptanalysis/tree/b24b53450990a5a468938fdea658b890888212af/research/m31_one_witness_rank_20261215/archive}{the original PR 2934 archive}. No algorithm for locating witnesses or certifying empty fibers is inferred.
+
+\subh{What was checked}
+\begin{itemize}
+\item The C++ traversal counted $30{,}858{,}784$ signed rows across the 16 cells. It used an exhaustive residue table to count group orders on 99 candidate curves. It counted ordered collisions directly by support intersection and checked every per-column total from the final fiber sizes.
+\item Each reduced difference count had integral multiplicity and was even under negation. The checker reconciled all three roles of a column in a difference. It occurs in both opposite rows, in the first row for half the singleton assignments, or as a shared equal position chosen outside the difference.
+\item A separate JavaScript control used another traversal, modular square roots by powering and division by Euclidean inversion. It checked the four smallest-field cells directly and all 16 one-lower-arity cancellations. The control visited $2{,}988{,}968$ rows. It did not independently recount every curve order or all disjoint and opposite classes at larger sizes.
+\item A fresh temporary-directory replay reproduced all forward and derived tables byte for byte. These are local checks by the producer. No formal certification or independent review is claimed.
+\end{itemize}
+
+\subh{What the panel rules out}
+A universal $3/4$ competitor cap covering all the tested primary sizes is false. This does not refute an eventual cap or the rank bound itself. Two stress cases also miss the old coverage cutoff of $5/8$ despite passing the new direct condition. Individual worst columns were chosen after enumeration, so an independent fixed-column expectation is only a reference.
+
+\textbf{Cost.} Field tables take order $p$ storage and the census retains order $N$ temporary signed rows. Processing ordered competitors costs work proportional to their number for fixed $m$. The diagnostic is outside a proposed near-quadratic collection budget. Query counts, elapsed time and solver complexity are separate quantities.
+
+\textbf{Next checkpoint.} Isolate the nonzero-shift obstruction on the bounded panel before extrapolating. Preserve zero and failing cases. The growing-family result on whole prime-order curves remains open.
+\end{document}

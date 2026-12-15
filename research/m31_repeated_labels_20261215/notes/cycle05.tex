@@ -1,0 +1,160 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,xcolor,hyperref}
+\usepackage[letterpaper,margin=0.86in]{geometry}
+\definecolor{navy}{HTML}{163247}
+\definecolor{sea}{HTML}{006961}
+\hypersetup{colorlinks=true,urlcolor=sea,pdftitle={Which columns can a tie rule avoid?}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt}
+\newcommand{\head}[2]{{\color{sea}\bfseries\sffamily\small M31\quad / \quad CYCLE 05\quad / \quad #1}\par{\LARGE\sffamily\bfseries\color{navy}#2}\par\vspace{1pt}\hrule\vspace{5pt}}
+\newcommand{\subh}[1]{\par{\large\sffamily\bfseries\color{sea}#1}\par}
+\newcommand{\F}{\mathbb F}
+\newcommand{\Prob}{\mathbb P}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\HH}{\mathcal H}
+\begin{document}
+\head{01\quad FINDINGS}{Which columns can a tie rule avoid?}
+\textbf{Main result.} Under two explicit collision bounds, the one-witness process reaches rank $B-O(1)$ in $O(B\log B)$ uniform queries. For full rank at fixed confidence the remaining criterion is exact. Each column must be unavoidable on at least order $D/\log B$ targets, where $D$ is the number of rows through that column. Only a bounded number of columns can need a separate check. The constants can be large. We have not proved the hypotheses for growing whole prime-order interval bases.
+
+\subh{Setup and finite evidence}
+Use the \href{https://github.com/isogeny-labs/cryptanalysis/pull/2934}{PR 2934} model. Let $P_1,\dots,P_B$ be nonzero and distinct up to sign in a group of odd prime order $r>m$, $m=4,6$. A row $v$ has $m$ distinct nonzero entries, each $\pm1$. It represents $S(v)=\sum v_iP_i$. Put $N=2^m\binom Bm$, $D=mN/B$ and $h=m-1$. Each fresh query is uniform including the identity. Every represented target yields one valid row, with arbitrary choices based on the past. Rank is over $\F_r$.
+
+Cycle 04 fixed four whole prime-order curves and took the first $B$ liftable abscissae. For the primary cases $B$ is nearest to $r^{1/m}$. The table shows three upper bounds and a measurement of the largest mean competitor count through a column. The last column is the new finite progress coefficient from page 3. A positive value suffices.
+\begin{center}
+\begin{tabular}{rrr rrrrr}
+\toprule
+$m$ & $k$ & $B$ & Old & Both marked & Shift marked & Exact & Progress\\
+\midrule
+4&18&23&1.4835&.9677&.8011&.7866&.1008\\
+4&20&32&.7699&.5890&.5890&.5799&.1828\\
+4&22&45&.9429&.7510&.6582&.6534&.1300\\
+4&23&54&.7513&.6589&.6589&.6555&.0868\\
+6&18&8&0&0&0&0&.5000\\
+6&20&10&.1830&.0774&.0417&.0372&.4875\\
+6&22&13&.2411&.1038&.0564&.0519&.4830\\
+6&23&14&.0610&.0169&.0169&.0071&.4934\\
+\bottomrule
+\end{tabular}
+\end{center}
+The old ceilings pass the $4/5$ test in six primary cells. Summing actual marks across columns recovers one more. At $B=23$, even after exact cancellation accounting, $19{,}740$ exceeds $4D/5=19{,}712$. Multiple marks explain the remaining excess. The new finite argument passes all eight primary cells and four of eight stress cells. Cycle 04's direct isolation and coverage test passes all sixteen. The new argument is useful because it avoids requiring a uniform bound on every shift.
+
+\newpage
+\head{02\quad COUNTS}{Separating the marked column}
+An ordered competitor is a pair $(v,w)$ of distinct rows with equal sum. Let $a$ count common columns with opposite signs and $c$ those with equal signs. For first rows using $i$, write $d_i,C_i,O_i$ for counts in the disjoint, cancellation ($c>0$) and opposite-only ($c=0,a>0$) classes. Normalize by $D$ for per-row means. Define $\bar\lambda=\sum_i(d_i+C_i+O_i)/(BD)$. Each ordered pair is charged $m$ times, so $\bar\lambda$ equals the total number of ordered competitors divided by $N$.
+
+\subh{An exact shifted identity}
+Mark an opposite position $j$ in the last class. Delete it from both rows. The two remaining $h$-rows avoid $j$, share no equal entry, and differ in group sum by $\pm2P_j$. For the positive shift let $t_{j,b}$ count ordered pairs with $b$ opposite entries and $t_{ji,b}$ the subset using $i$ in the first row. Negation handles the other sign. For the original class $a=b+1$, let $H_{i,a},X_{i,a}$ count competitors with $i$ respectively shared or absent from the second row. Then
+\[
+ 2t_{i,a-1}=H_{i,a},\qquad
+ 2\sum_{j\ne i}t_{ji,a-1}=(a-1)H_{i,a}+aX_{i,a}.
+\]
+Indeed the first count marks $i$ itself. The second has $a-1$ choices when $i$ is shared and $a$ otherwise. Write $J_i=2\sum_b t_{i,b}$ and $A_i=2\sum_{j\ne i,b} t_{ji,b}$. Thus $O_i\le J_i+A_i$, $\sum_a X_{i,a}\le A_i$, and $\sum_i A_i=h\sum_i J_i$.
+
+\subh{Cancellation and the table on page 1}
+For unshifted distinct lower pairs of type $(a,c)$ define $n$ as their count, $f_i$ as the count using $i$ first and $u_i$ as the count using $i$ in either row. Write $g=B-2h+a+c$. Adding a common signed column yields $2(gf_i+n-u_i)$ marked incidences at $i$. Divide by $c+1$ for their exact contribution to $C_i$. The part using $i$ only in the first row is $2g(u_i-f_i)/(c+1)$ by reversal. The part with equal entries at $i$ is $2(n-u_i)$ since marking $i$ itself counts it once.
+
+The old column uses both Cycle 04 page 4 ceilings plus the disjoint mean. Both marked uses all cancellation marks and $J_i+A_i$. Shift marked uses $C_i$ and $J_i+A_i$. Exact divides out both marking multiplicities. Each statistic maximizes the combined per-column expression. Raw lower counts, both old ceilings and the intermediate sums are archived.
+
+\newpage
+\head{03\quad RANK}{A target that forces a column}
+Call a represented target \emph{essential for $i$} if every row representing it uses $i$. Write $E_i$ for their number. Among cancellation pairs through $i$, let $Z_i$ count first-only incidences plus half the equal incidences, as calculated on page 2. Define
+\[
+ b_i=(d_i+Z_i)/D,\quad \phi_i=b_i+A_i/D,\qquad
+ \omega=\frac{\sum_i(d_i+C_i+m A_i/h)}{BD}\ge\bar\lambda .
+\]
+\textbf{Key inequality.} $E_i\ge D(1-\phi_i)/2$. Start with the $D/2$ rows with $v_i=+1$. Drop any row whose target also has a witness omitting $i$. Each loss is charged to a first-only competitor pair, and negation splits the charge equally between signs. Among survivors, collapse repeated targets. A fiber of size $n$ among the survivors loses $n-1\le n(n-1)/2$ for $n\ge1$. Only equal-sign competitors at $i$ are needed for this charge, again half in the positive sign. Consequently the total loss is at most $(d_i+Z_i+A_i)/2$. A competing row using $-1$ at $i$ still uses the column.
+
+\subh{Progress at any span}
+For a current span $W$ of deficiency $d>0$ let $I=\{i:e_i\notin W\}$ and $s=|I|\ge d$. A target forces progress when it has no witness in $W$ and has at least one witness. Through each $i\in I$, the fraction of rows meeting no other active coordinate is
+\[
+ Q_s=\binom{B-s}h/\binom{B-1}h .
+\]
+These rows are outside $W$. Of the rest, sign flipping $i$ leaves at most half in $W$. Thus at least $(E_i-D(1-Q_s)/2)_+$ essential targets force progress. A target is essential for at most $m$ columns. Order $\phi_{(1)}\ge\cdots\ge\phi_{(B)}$. The probability of progress is at least $Ns/(rB)$ times
+\[
+ \max\left\{\frac{\sum_{i=1}^s(Q_s-\phi_{(i)})_+}{2s},\
+ \frac{B}{2s}\left(1-\omega-\frac{\binom{B-s}m-s\binom{B-s}h}{\binom Bm}\right)\right\}.
+\]
+For the second term the number of represented targets is at least $N(1-\bar\lambda/2)$ by the same duplicate charge. Subtract an upper bound on rows in $W$ by counting all rows with no active position, none with one and half with more. One may substitute $\bar\lambda$ for $\omega$. The finite coefficient on page 1 minimizes the displayed maximum over all $s$, using $\omega$.
+
+\newpage
+\head{04\quad FOURIER BOUND}{Only finitely many large shifted sums}
+\textbf{Lemma.} Suppose $\bar\lambda=O(1)$ with $m$ fixed. For every set $I$ of $s$ columns,
+\[
+ \sum_{i\in I} A_i/D\le C s^{1-1/m}.
+\]
+In particular for any fixed $\epsilon>0$ at most $(C/\epsilon)^m$ columns have $A_i/D>\epsilon$. This conclusion is uniform in $B$ and uses no random-label assumption.
+
+\subh{Passing from distinct to unrestricted positions}
+Use counting measure on the group and normalized counting measure on its characters. Define $F(\chi)=\sum_j(\chi(P_j)+\chi(-P_j))$. Let $R_t$ count sums of all ordered signed $t$-tuples, allowing repetitions, and put $M=\|F\|_{2m}$. By character orthogonality and monotonicity of probability norms,
+\[
+ \|R_t\|_2=\|F\|_{2t}^{\,t}\le M^t \quad(1\le t\le m).
+\]
+Distinct-column tuples at level $m$ have counting norm $m!\sqrt{N(1+\bar\lambda)}$. In any other tuple, designate a repeated pair of positions, their common column and their two signs. Each choice contributes a translate of $R_{m-2}$. Overcount and use the triangle inequality to obtain
+\[
+ M^m\le m!\sqrt{N(1+\bar\lambda)}+4B\binom m2 M^{m-2}.
+\]
+Thus $M\le K\sqrt B$. For instance take $K$ to be the larger of $\sqrt{8\binom m2}$ and $(2\sqrt{m!2^m(1+\bar\lambda)})^{1/m}$ by considering which summand is at least half.
+
+\subh{Counting with a distinguished first entry}
+Write $F_I$ for the corresponding sum restricted to $I$. Each incidence in $\sum_{i\in I}A_i$ gives a zero sum with a signed entry from $I$, a signed doubled column $j$, and $2h-1$ further signed entries. This map into ordered tuples is injective. List the first row's remaining $h-1$ positions in order, followed by the negated second row's $h$ remaining positions in order. The doubled entry fixes the two deleted signs. Relaxing all restrictions and applying character orthogonality and H\"older gives
+\[
+ \sum_{i\in I}A_i\le\E_\chi |F_I(\chi)F(\chi^2)F(\chi)^{2h-1}|
+ \le \|F_I\|_m M^{2h}.
+\]
+Squaring permutes the characters since $r$ is odd. Distinct signed labels give $\|F_I\|_2^2=2s$ and $\|F_I\|_\infty\le2s$, whence $\|F_I\|_m\le(2s)^{1-1/m}$. For $B\ge2m$ use $D\ge 2B^h/h!$ to conclude with $C=h!2^{-1/m}K^{2h}$.
+
+\newpage
+\head{05\quad THEOREM}{The exact remaining condition}
+Suppose $B\asymp r^{1/m}$ grows, $m=4$ or $6$, and eventually
+\[
+ \max_i b_i\le 2/3,\qquad \bar\lambda\le 67/100 .
+\]
+Then $O(B\log B)$ fresh queries suffice for rank $B-O(1)$ with probability tending to one, uniformly over valid tie rules. For full rank with probability at least $99\%$ in $O(B\log B)$ queries, the necessary and sufficient additional condition is
+\[
+ \min_i E_i/D=\Omega(1/\log B).
+\]
+In this display $\Omega$ means a positive lower bound after multiplication by $\log B$. For success tending to one, the corresponding product must tend to infinity. These are conditional statements about growing families.
+
+\textbf{Proof.} Choose a fixed $S\ge1$ large enough that $Cs^{-1/m}\le1/300$ for $s\ge S$, with $C$ from page 4. On any such active set, the mean $\phi_i$ is at most $.67$. Put $x=s/B$, $\theta_4=.11$ and $\theta_6=.075$. If $x\le\theta_m$, then
+\[
+ Q_s=\prod_{j=0}^{h-1}\left(1-\frac{s-1}{B-1-j}\right)\ge(1-\theta_m)^h
+\]
+because $x(j+1)\le1$. Thus page 3 gives coefficient at least $((1-\theta_m)^h-.67)/2$. If $x\ge\theta_m$, the binomial ratio in the second term is at most $(1-\theta_m)^h(1-(m+1)\theta_m)$. Indeed when $\binom{B-s}m>0$ the subtracted count divided by it is $ms/(B-s-m+1)\ge mx/(1-x)$, and $\binom{B-s}m/\binom Bm\le(1-x)^m$. If the numerator is nonpositive the upper bound is immediate. With $\bar\lambda$ both regimes give coefficient exceeding $1/512$ at either arity.
+
+While $s\ge S$ progress has probability at least $Nd/(512rB)$. The active set only shrinks. Set deficiency to zero for accounting once $s<S$. Its expected value after $t$ queries is at most $B\exp(-Nt/(512rB))$ by conditioning. This proves the first assertion as $N/r=\Theta(1)$.
+
+For $s<S$ any active $i$ forces at least $E_i-O(D/B)$ targets by page 3. Under the displayed condition this gives probability $\Omega(1/(B\log B))$. At most $S$ gains remain. Divide a further $O(B\log B)$ queries into $S$ equal blocks and bound each block's conditional failure by an exponential. A large constant gives the stated confidence. If the product diverges, each block's failure tends to zero.
+
+Conversely fix a minimizing column and avoid it whenever possible. The chance of never using it in $t$ queries is $(1-E_i/r)^t$, which implies both necessary conditions since $D/r=\Theta(1/B)$. Outside the bounded exceptional set $A_i/D>1/300$, page 3 already gives $E_i/D\ge.165$.
+
+\newpage
+\head{06\quad CHECKPOINT}{Evidence, scope and next test}
+\subh{Stress cases and the obstruction}
+The table lists $L_h=\max_{j\ne i}\sum_b t_{ji,b}/D_h$ with $D_h=2^h\binom{B-1}{h-1}$, the earlier opposite-only ceiling, the largest actual marked mean, the largest exact opposite-only mean and the page 3 progress coefficient. The four inconclusive results concern this sufficient calculation only.
+\begin{center}
+\begin{tabular}{rrr rrrrr}
+\toprule
+$m$ & $k$ & $B$ & $L_h$ & Ceiling & Marked & Exact & Progress\\
+\midrule
+4&18&26&.1050&.4611&.2396&.2163&0\\
+4&20&37&.0724&.3089&.2055&.1929&0\\
+4&22&52&.0543&.2272&.1516&.1440&0\\
+4&23&62&.0500&.2076&.1342&.1291&0\\
+6&18&12&.0223&.2139&.0938&.0509&.3890\\
+6&20&16&.0376&.3108&.2169&.1179&.2178\\
+6&22&20&.0444&.3405&.2667&.1739&.1811\\
+6&23&22&.0430&.3212&.2506&.1722&.2130\\
+\bottomrule
+\end{tabular}
+\end{center}
+At $(k,m,B)=(23,6,14)$ no distinct lower rows share a sum, yet $L_h=.0069493$. Replacing shifted counts by unshifted collisions can therefore fail. All eight primary cells satisfy the two numerical hypotheses on page 5 individually. This is a post hoc observation. The analytic constant $C$ is too large to give a useful exceptional-set estimate on this panel.
+
+\subh{Verification and costs}
+The fixed replay used 2,547,160 lower rows, 70,806,880 translated lookups including the extra sign control, and the archived upper counts. All overlap identities matched across 446 column instances. A second implementation checked the shift incidences on all four $k=18$ cells and the above $k=23$ primary case. Work per cell is $O_m(p+B N_h+\text{pairs inspected})$, storage $O_m(p+N_h)$ excluding archived tables. This is a diagnostic census. It gives no witness-solving complexity. The code uses only public toy curves.
+
+The \href{https://github.com/isogeny-labs/cryptanalysis/tree/b24b53450990a5a468938fdea658b890888212af/research/m31_one_witness_rank_20261215}{pinned PR source} supplies the model. The attached Cycles 04, 03 and 02 supply the panel, the previous rank proofs and their scope. The earlier M31 sufficient 99\% quotas remain 1,852 for $(4,215)$ and 1,352 for $(6,36)$. They rely on the prior evidence. No new M31 census or external review was performed.
+
+\textbf{Cycle 06.} Try to derive the essential-target lower bound at a single exceptional column from the two page 5 hypotheses, or construct a finite obstruction to that implication. First test a sharper bound from the existing mark classes. Preserve the distinction between a failed lower bound and a genuinely avoidable column. Uniformity of the two hypotheses for whole prime-order intervals is also open.
+\end{document}

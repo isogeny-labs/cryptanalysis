@@ -1,0 +1,170 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,xcolor,hyperref}
+\usepackage[letterpaper,margin=0.86in]{geometry}
+\definecolor{navy}{HTML}{163247}
+\definecolor{sea}{HTML}{006961}
+\hypersetup{colorlinks=true,urlcolor=sea,pdftitle={Counting competitors through shared subsets}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt}
+\newcommand{\head}[2]{{\color{sea}\bfseries\sffamily\small M31\quad / \quad CYCLE 08\quad / \quad #1}\par{\LARGE\sffamily\bfseries\color{navy}#2}\par\vspace{1pt}\hrule\vspace{5pt}}
+\newcommand{\subh}[1]{\par{\large\sffamily\bfseries\color{sea}#1}\par}
+\newcommand{\F}{\mathbb F}
+\newcommand{\Prob}{\mathbb P}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\HH}{\mathcal H}
+\begin{document}
+\head{01\quad RESULT}{Counting competitors through shared subsets}
+\textbf{Theorem.} For both $m=4,6$ there is a common explicit growing family of prime-field curves with a marked subgroup of prime order $r$, field size $p=\Theta(r^{18})$, and bases consisting of the first $B=\lfloor r^{1/m}\rfloor$ subgroup abscissae. Under arbitrary valid tie breaking, $O(B(\log B+\log(1/\delta)))$ uniform queries suffice for full rank with failure probability at most $\delta$.
+
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+Case & $B$ before rounding & Cycle 07 power & New power & Failure cap\\
+\midrule
+Four & $r^{1/4}$ & $13.5$ & $12.75$ & $.000003$\\
+Six & $r^{1/6}$ & $21\frac13$ & $18$ & $.027$\\
+Both on one curve & as above & $21\frac13$ & $18$ & $.028$\\
+Four, smaller base & $.8r^{1/4}$ & --- & $12$ & $.764$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\textbf{Reading the table.} At power $a$ take the least prime $p>10^{36}r^a$. The cap bounds the limiting upper fraction of marked tuples failing the sufficient competitor test. The rank failure probability $\delta$ refers separately to sampling queries after choosing a passing tuple. We give a positive-proportion result at power 18. For a fraction tending to one, $p/r^{113/6}\to\infty$ suffices for both arities (page 4).
+
+\subh{Explicit choice and model}
+Let $r$ range over sufficiently large primes. At the common field size choose the lexicographically first $(a_4,a_6,x(P),y(P))$ in canonical residue order giving a nonsingular curve $y^2=x^3+a_4x+a_6$ over $\F_p$ and point of order $r$ passing both tests. The upper bound on $p$ follows by Bertrand's postulate. Sort nonidentity subgroup elements up to sign by their abscissae in $[0,p-1]$ and take the first $B$, with no omissions. Each row has exactly $m$ distinct nonzero entries, each $\pm1$. Each independent target is uniform in the subgroup including zero, and every nonempty fiber returns one valid row. Rank is over $\F_r$.
+
+The test counts other rows of the same sum for each row through a specified column. The average over these incident rows must be at most $3/4$ at every column.
+
+The new proof groups rows by several prescribed positions before squaring the count. This reduces the number of labels whose interval membership must be controlled together. Page 5 examines whether averaging rational zero counts can also improve the result. The proof needs only the previous geometric ceiling. The cofactor still grows as $\Theta(r^{17})$ in the common family.
+
+\newpage
+\head{02\quad REDUCTION}{From one column to several positions}
+Let $k$ denote the current number of selected columns. Set
+\[
+ N(k)=2^m\binom{k}{m},\quad D_q(k)=2^m\binom{k-q}{m-q},
+ \qquad D=D_1(B).
+\]
+For a prescribed $q$-set $S$ of selected positions, $D_q(k)$ rows include $S$. Consider two classes $j$ of ordered distinct row pairs $(v,w)$, disjoint supports and overlapping supports. For a fixed $v$ their respective numbers of possible $w$ are
+\[
+ L_{\rm dis}(k)=2^m\binom{k-m}m,\quad
+ L_{\rm ov}(k)=N(k)-1-L_{\rm dis}(k).
+\]
+Let $C_{S,j}$ count pairs of equal group sum in class $j$ with $S\subseteq\operatorname{supp}(v)$ and $R_{S,j}=D_q(k)L_j(k)$ count all such candidates before the equality test. Take both zero for $k<m$ or missing $S$. Define
+\[
+ e_{S,j}=C_{S,j}-R_{S,j}/r,\quad Z_{q,j}=\sum_{|S|=q} e_{S,j}^2,\qquad
+ W_q(k)=\binom{k-1}{q-1}D_q(k)^2.
+\]
+For each selected $i$, summing $e_{S,j}$ over selected $S$ containing $i$ gives $\binom{m-1}{q-1}e_{\{i\},j}$ since each first row through $i$ has exactly that many subsets. Cauchy--Schwarz and $\binom{k-1}{q-1}D_q(k)=\binom{m-1}{q-1}D_1(k)$ yield
+\[
+ \frac{e_{\{i\},j}^2}{D_1(k)^2}\le\frac{Z_{q,j}}{W_q(k)} .
+\]
+Thus, simultaneously over all $i$, on $B\le k\le1.012B$ and for large $B$,
+\[
+ \max_i |e_{\{i\},j}|^2/D^2\le1.2 Z_{q,j}/W_q(B).
+\]
+Here $W_q$ is increasing and $1.012^{2m-2}<1.2$. No union bound over $i$ is needed.
+
+\subh{What is gained and what is lost}
+When expanding $Z_{q,j}$ in column selection indicators, each term involves two pairs whose first rows share $S$. A disjoint pair uses $2m$ positions and an overlapping pair at most $2m-1$. Thus the respective degree bounds are $4m-q$ and $4m-2-q$. Increasing $q$ saves a degree, but $W_q(B)$ decreases in order as $B^{2m-q-1}$. Page 3 quantifies this cost.
+
+\newpage
+\head{03\quad VARIANCE}{Paying for the last shared position}
+In the independent comparison, include the $n=(r-1)/2$ sign classes independently with probability $\alpha$ such that $n\alpha\sim \rho B$, $\rho=1.01$. Write $K$ for the count, $B=\lfloor c r^{1/m}\rfloor$ and $\lambda=2^mc^m/m!$. Conditional on $K=k$, the labels are uniform without replacement up to sign. Compute first with $k$ independent uniform elements of $\F_r$. Conditioning on nonzero labels distinct up to sign costs a factor $1+O(k^2/r)$ in an upper bound for a nonnegative statistic, uniformly for $k\le2B$. The binomial tail $K>2B$ is exponentially small and all counts are polynomially bounded.
+
+\subh{A bound for either class}
+For a fixed $S$, each candidate equation $(v-w)\cdot X=0$ holds with probability $1/r$. Two equations are independent unless their vectors are proportional. For one fixed first row, there are $O_m(k^{m-s})$ competitors sharing $s$ positions. Their difference has at least $2(m-s)$ nonzero positions. In a proportional pair all such positions are fixed as a support, with boundedly many sign and role choices. At most $s$ further positions can cancel in the difference. Thus there are at most $O_m(k^s)$ proportional pairs per competitor. Summing gives the independent-label bound
+\[
+ \E e_{S,j}^2=O_m(D_q(k) k^m/r).
+\]
+Averaging gives $\E_0 Z_{q,j}=O_m(B^m)$ since $\binom{k}q D_q(k)=\binom mq N(k)$. It follows that
+\[
+ \E_0 Z_{q,j}/W_q(B)=O_m(B^{q+1-m}),
+\]
+which vanishes for $q\le m-2$.
+
+\subh{The exact disjoint multiplicity}
+For disjoint pairs, a difference has $2m$ entries all equal to $\pm1$ up to sign. Its projective line contains only the two orientations among valid differences. For each orientation choose the other $m-q$ first-row positions from $2m-q$ positions outside $S$. Each line therefore occurs $M_q=2\binom{2m-q}{m-q}$ times. In the independent-label model the variance is exactly
+\[
+ M_q D_q(k)L_{\rm dis}(k)(1-1/r)/r.
+\]
+At $q=m-1$, use $D_q(k)=2^m(k-q)$, $K/B\to\rho$ in probability and the same tail and conditioning bounds. The result is
+\[
+ \limsup \frac{\E_0 Z_{q,{\rm dis}}}{W_q(B)}
+ \le V=\frac{2(m+1)\lambda\,\rho^{2m}}{(m-1)2^m}.
+\]
+This is an upper bound after conditioning. Use $V=0$ for $q=m-2$ in either class.
+
+\newpage
+\head{04\quad TRANSFER}{Field size and success probabilities}
+Use the Cycle 07 comparison (pages 2--3). Sample a uniform marked class on $Y_1(r)(\F_p)$ and order its labels by the keys $v x_j$ for uniform nonzero $v$. Conditioning on square $v$ gives uniform actual marked tuples, costing at most two on a failure probability. With $\ell=\lfloor1.01Bp/n\rfloor$ and $w=\lfloor.005Bp/n\rfloor$, independently include each label given the keys with probability equal to the average of $\mathbf1_{[0,\ell)}$ over the key and its next $w-1$ residues. This includes every label on the plateau $[0,\ell-w+1)$. Put $\alpha=\ell/p$.
+
+The linear-form zero bound and Fourier norm from Cycle 07 give relative expectation error at most $\eta=2r^2(16/\alpha)^T/p$ for nonnegative combinations of selection monomials of degree $\le T$. Since $c\ge.8$, $\alpha\ge r^{1/m-1}$ eventually. For $a=2+[1+T(m-1)]/m$, $p\ge10^{36}r^a$ and $T\le20$ we have $B\eta\le2\cdot16^T/10^{36}$. As before, with probability $1-o(1)$ the plateau includes the first $B$ keys and $K\le1.012B$. The sharp plateau test needs only degree two.
+
+Transfer the three unsigned terms of $Z_{q,j}$ separately. Their sum is at most $2Z_{q,j}+8\sum_S R_{S,j}^2/r^2$. By binomial concentration the independent expectation of the latter sum of squares, divided by $BW_q(B)$, has upper limit at most $\lambda^2\rho^{4m-q}/q<1$. Thus
+\[
+ \limsup \E_{\rm all} Z_{q,j}/W_q(B)\le V+\epsilon,\qquad
+ \epsilon=40\cdot16^{20}/10^{36}<5\cdot10^{-11}.
+\]
+Take $q=m-2$ for overlap throughout. For disjoint pairs use the table below. The chance either absolute column error exceeds its indicated fraction of $D$ has limiting upper bound $2.4[(V+\epsilon)/g^2+\epsilon/.01^2]$, by page 2, Markov and conditioning. The overlap allowance is always $.01D$. The mean contribution divided by $D$ is at most $\lambda(1.012)^{2m-1}+o(1)$.
+\begin{center}
+\begin{tabular}{rrrrrrr}
+\toprule
+$m$ & $c$ & $q$ disjoint & $T$ & Mean cap & $g$ & $V$ \\
+\midrule
+4 & 1 & 2 &14 &.724724 &.01 &0\\
+6 & 1 & 5 &19 &.101353 &.63 &.004383\\
+4 & .8 & 3 &13 &.296847 &.44 &.061603\\
+6 & 1 & 4 &20 &.101353 &.01 &0\\
+\bottomrule
+\end{tabular}
+\end{center}
+In every row the mean cap plus $g+.01$ is below $.75$. Truncation cannot increase the counts. Therefore the Cycle 03 rank bound applies, with failure at most $B\exp(-tN(B)/(32rB))$ after $t$ queries. If $p/r^a\to\infty$, take $\epsilon=0$. Only the rows with $V=0$ then certify a fraction tending to one.
+
+\newpage
+\head{05\quad ZERO COUNTS}{Why the uniform average is insufficient}
+Let $Y=\#Y_1(r)(\F_p)$ and fix a support of $t\ge2$ distinct abscissae $x_j$ in the subgroup. Let $z(c)$ count marked classes annihilating the linear form $\sum c_j x_j$, for $c\ne0$. This is invariant under scale. Each class has a nonzero coordinate vector since no two of the abscissae agree. Exactly $p^{t-1}-1$ nonzero coefficient vectors annihilate it. Thus the uniform mean of $z(c)$ is exactly
+\[
+ Y\frac{p^{t-1}-1}{p^t-1}.
+\]
+This tends to one in our asymptotic regime. The available individual geometric ceiling is $(r^2-1)/12$ from Cycle 06.
+
+\textbf{Different frequency weights.} Absolute Fourier summation uses the product law with one-coordinate probabilities $w(a)=|\widehat f(a)|/\|\widehat f\|_1$, conditioned on a nonzero vector, where $f$ is the interval weight on page 4. The product law and the uniform law have total variation distance tending to one for fixed $t$. Indeed $\|\widehat f\|_1\ge1$ since $f(0)=1$. For nonzero centered $a$ the two finite geometric sums give $|\widehat f(a)|\le p/(4wa^2)$, where $w$ in the denominator is the window width. Thus $|a|\le H/\alpha$ except with probability $O(1/H)$, whereas the uniform probability of this range is $O(H/(\alpha p))$. Let $H$ grow slowly, for example as $\sqrt{\alpha p}$. The zero vector has negligible mass under both laws. This explains why the uniform identity alone does not yield the needed saving. It does not rule out a separate weighted estimate.
+
+\subh{A bounded direct comparison}
+For the earlier diagnostic window $\ell=\lceil3p/4\rceil$, $w=\lfloor p/8\rfloor$, we calculated the weighted mean exactly in form and numerically in evaluation. Define $h(x)=\sum_a w(a)e_p(ax)$ using the probability notation. Orthogonality gives the mean as
+\[
+ \frac{p^{-1}\sum_{\rm classes}\sum_{v\in\F_p}\prod_{j=1}^t h(vx_j)-Y w(0)^t}{1-w(0)^t}.
+\]
+The table uses the largest disjoint support sizes in the new proof. Here $n=t$ or $t+1$, so every support of size $t$ is equivalent by changing the marked generator, a permutation of the ensemble.
+\begin{center}
+\begin{tabular}{rrrrrrr}
+\toprule
+$p$ & $r$ & $m$ & $t$ & Uniform & Weighted & Ceiling\\
+\midrule
+431&29&4&14&1.169374&1.169198&70\\
+431&29&4&13&1.169374&1.168988&70\\
+853&41&6&20&1.078546&1.078544&140\\
+853&41&6&19&1.078546&1.078541&140\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\newpage
+\head{06\quad CHECKPOINT}{Limits, controls and next test}
+\subh{Where the argument stops}
+At four summands with $c=1$, taking $q=3$ would give degree 13 and power 12. The normalized variance bound $V$ is about $.15040$, while the mean cap is about $.72472$. Even giving the disjoint error the entire remaining allowance up to $.75$ leaves the Markov bound greater than one. This failure does not show that the rank bound fails. At $c=.8$ the reduced mean and variance instead give a limiting failure bound below $.764$. We kept the original size for the joint theorem.
+
+The field power 18 for both arities is a sufficient bound with a large multiplier. At that power the explicit family selects a passing marked tuple. Neither the scale comparison nor the subset estimate proves that almost every tuple succeeds there. The proof gives no lower bound on the field size necessary for rank.
+
+\subh{Verification and scope}
+\begin{itemize}
+\item The three preceding small marked panels were used to compute new support statistics. The check enumerated all subsets, verified the shared-position identities and the pointwise Cauchy inequality, and recovered the unsigned and signed polynomial coefficients by subset inversion. All degrees were within the stated bounds. Missing supports were retained.
+\item The two additional panels on page 5 contained 504 and 920 marked classes. All omissions for $t=n-1$ agreed to numerical precision. These are diagnostic windows, far wider than the asymptotic ones. The finite Fourier sums do not establish uniformity.
+\item On a fixed union of $2m$ positions, the projective-line counts were 128 and 2,048. At $q=m-2,m-1$ the disjoint multiplicities were respectively $30,10$ for four summands and $56,14$ for six. The exponent, variance and failure calculations use exact rational arithmetic before display rounding.
+\end{itemize}
+The \href{https://github.com/isogeny-labs/cryptanalysis/tree/b24b53450990a5a468938fdea658b890888212af/research/m31_one_witness_rank_20261215}{original PR 2934 archive} defines the query model. Cycles 03, 06 and 07 supply the finite rank recursion, modular-curve facts and scale comparison. The earlier M31 sufficient 99\% quotas remain 1,852 for $(4,215)$ and 1,352 for $(6,36)$. No new M31 census or external review was performed. The existence prescription may inspect $p^4$ tuples, with $O_m(r+N(B)^2)$ field operations per tuple apart from ordering and bit costs. It gives no witness-solving or end-to-end runtime guarantee.
+
+\textbf{Cycle 09.} At $q=m-1$, separate the part of $Z_{q,{\rm dis}}$ that must fluctuate even when every one-column count is near its mean. Test whether one can subtract a lower bound for this part without increasing the polynomial degree or losing the pointwise rank implication. Keep the smaller-base result separate from the full-size case.
+\end{document}

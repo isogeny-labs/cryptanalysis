@@ -1,0 +1,191 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,xcolor,hyperref}
+\usepackage[letterpaper,margin=0.86in]{geometry}
+\definecolor{navy}{HTML}{163247}
+\definecolor{sea}{HTML}{006961}
+\hypersetup{colorlinks=true,urlcolor=sea,pdftitle={Rank from forced sign pairs on interval bases}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt}
+\newcommand{\head}[2]{{\color{sea}\bfseries\sffamily\small M31\quad / \quad CYCLE 02\quad / \quad #1}\par{\LARGE\sffamily\bfseries\color{navy}#2}\par\vspace{1pt}\hrule\vspace{5pt}}
+\newcommand{\subh}[1]{\par{\large\sffamily\bfseries\color{sea}#1}\par}
+\newcommand{\F}{\mathbb F}
+\newcommand{\Prob}{\mathbb P}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\HH}{\mathcal H}
+\begin{document}
+\head{01\quad RESULTS}{Rank from forced sign pairs on interval bases}
+\textbf{Question.} When does a single valid signed row per nonempty target suffice for full factor-base rank, even when an adversary breaks all ties?
+
+\textbf{Answer.} For each of $m=4,6$ we give an explicit growing family with an $O(B\log B)$ query guarantee and a second family on which that guarantee fails. Both use the first $B$ abscissae in a prime-order subgroup of an elliptic curve over a prime field. We also prove a typical-case statement. The field can be very large compared with the subgroup. Extending this asymptotic result to the first lifts on a whole prime-order curve, as in M31, remains open.
+
+\subh{Domain and quantifiers}
+Let $\HH=\langle P\rangle$ have odd prime order $r$. Sort the nonidentity elements up to sign by the least nonnegative representative of $x$ in $\F_p$. Take the first $B$ classes, one representative $P_j$ each. Equivalently, intersect $\HH$ with the initial $x$ interval ending at the $B$th abscissa. There is no thinning of the subgroup inside the interval. Subgroup membership matters when $\HH$ is proper. Reorienting columns is an invertible diagonal transformation.
+\[
+ V=\{v\in\{-1,0,1\}^B:\ |\operatorname{supp}v|=m\},\qquad
+ S(v)=\sum_j v_j P_j,\qquad N=2^m\binom Bm.
+\]
+Sample fresh uniform targets in $\HH$, including the identity. On each nonempty fiber, return one valid row, with arbitrary history-dependent tie breaking. Rank means the $\F_r$ rank of these rows. No repeated indices, hidden target column, or solver abstentions are included.
+
+\subh{Finite M31 guarantees}
+Each entry below is a sufficient query count for probability at least $0.99$ under this model, conditional on the recorded forward census. These are upper bounds on a sufficient quota, not observed running times or necessary sample sizes.
+\begin{center}
+\begin{tabular}{rrrrrr}
+\toprule
+$m$ & $B$ & Worst isolation & Cycle 1 & Direct pairs & Combined \\
+\midrule
+4 &128 &91.882\% &23,870 &23,582 &9,893\\
+4 &215 &52.074\% &108,160 &16,362 &7,255\\
+4 &220 &48.920\% &inconclusive &17,353 &7,809\\
+6 &36 &94.166\% &5,862 &5,796 &2,242\\
+\bottomrule
+\end{tabular}
+\end{center}
+The 220-column case separates direct pair counting from the older sufficient condition. The minimum fraction of incident rows that are unique falls below one half, yet every column has more than three million pairs with both endpoints unique.
+
+\textbf{Accounting.} The analysis counts targets only. The forward census is expensive. No claim follows about search cost, cost of proving emptiness, linear algebra, or overall complexity.
+\newpage
+
+\head{02\quad FINITE PROOF}{How many targets force the next rank?}
+A row is isolated when it is the only row in its fiber. For coordinate $i$, partition its $D=2^m\binom{B-1}{m-1}$ incident rows into pairs differing only at $i$. Let $E_i$ count pairs with both endpoints isolated, and $U_i$ count incident isolated rows. Counting pairs spoiled by at least one nonisolated endpoint gives $E_i\ge\max(0,U_i-D/2)$. The inequality can lose most of the usable pairs.
+
+\subh{Count distinct forced targets}
+Let $W$ be the current span of codimension $d>0$. Choose $d$ coordinate vectors whose images form a basis of $\F_r^B/W$, with index set $I$. For each $i\in I$ and each of its $E_i$ pairs, mark one endpoint outside $W$. Such an endpoint exists since the difference is $\pm2e_i$. Each distinct marked row forces a different target, regardless of tie breaking.
+
+Let $A_d$ be the sum of the $d$ smallest $E_i$, $h=\min(d,m)$ and
+\[
+ n_k=2^m\binom dk\binom{B-d}{m-k},\qquad 0\le k\le h .
+\]
+There are at least $A_d$ marks. A row meeting $I$ in $k$ places receives at most $k$ marks. If $M$ distinct rows were marked, then for any $1\le j\le h$,
+\[
+ A_d\le jM+\sum_{k>j}(k-j)n_k .
+\]
+For $j=h$ this gives the direct-pair bound $\lceil A_d/h\rceil$. Smaller $j$ account for the scarcity of supports having large overlap with $I$.
+
+\subh{Count the targets that could avoid rank growth}
+Let $T=|S(V)|$. For fixed support and signs outside $I$, at most one assignment to the remaining $k$ signs lies in $W$, by independence in the quotient. At most $\sum_k n_k/2^k$ rows lie in $W$. Any nonempty fiber avoiding growth must contain at least one such row. Thus at least
+\[
+ F_d=\max\left\{0,\ T-\sum_k n_k/2^k,\
+ \max_{1\le j\le h}\left\lceil\frac{A_d-\sum_{k>j}(k-j)n_k}{j}\right\rceil\right\}
+\]
+targets force growth. These lower bounds overlap, so take the maximum.
+
+\subh{Convert to a finite probability}
+Set $f_0(t)=1$, $f_d(0)=0$ for $d>0$. With $q_d=F_d/r$, iterate
+\[
+ f_d(t+1)=f_d(t)+q_d\big(f_{d-1}(t)-f_d(t)\big).
+\]
+This lower-bounds success in $t+1$ more queries by induction on time. Adjacent values stay ordered because each update lies between its old neighbors. Replacing the true conditional progress probability by its lower bound is therefore safe. The implementation rounds down to multiples of $10^{-12}$ with integer arithmetic. No independence between rank increments is needed.
+\newpage
+\head{03\quad TWO FAMILIES}{A construction and a counterexample}
+Fix $m\in\{4,6\}$ and let $r$ run through primes with $B=\lfloor r^{1/m}\rfloor\ge128$. We work first with labels in $\Z/r\Z$. Page 4 realizes either set as a genuine initial interval inside a cyclic subgroup over a prime field.
+
+\subh{A set with forced pairs at every column}
+Set $K=\lfloor 2B/3\rfloor$. Split $B$ into $m$ sizes $s_0,\ldots,s_{m-1}$ differing by at most one, giving the earliest blocks the extras. Use the labels
+\[
+ \mathcal A=\bigcup_{j=0}^{m-1}\{tK^j:m+1\le t\le m+s_j\}.
+\]
+Write $U=m+\lceil B/m\rceil$. The stated range gives $2U<K$ and
+$2mUK^{m-1}<mK^m\le m(2/3)^mB^m<r$. The labels are positive, distinct and below $r/2$. Congruence of two signed sums in $V$ implies equality over the integers by the same bound.
+
+\textbf{Every signed row taking one label per block is isolated.} Suppose a second row omits block $j$. In the difference of the two integer sums, terms of smaller index have total absolute value at most $2mUK^{j-1}<mK^j$ for $j>0$, and are absent for $j=0$. If equality holds this lower part is a multiple of $K^j$. After division it gives a carry of absolute value less than $m$. Modulo $K$, this carry cannot cancel the missing signed digit, whose distance to $K\Z$ exceeds $m$. Thus no block can be omitted. Both rows then take one per block. At their lowest differing digit, a nonzero difference of absolute value $\le2U<K$ would be divisible by $K$, a contradiction.
+
+For a column in block $j$, this yields $E_i\ge 2^{m-1}\prod_{\ell\ne j}s_\ell$. Let $L=\min_i E_i$. Page 2 gives $q_d\ge dL/(mr)$. Write $\kappa=BL/(mr)$. Its lower limit is at least $2^{m-1}/m^m>0$. Conditional expectation of the deficiency therefore gives
+\[
+ \Prob(d_t>0)\le \E d_t\le B(1-\kappa/B)^t\le B e^{-\kappa t/B}.
+\]
+This proves a uniform $O(B(\log B+\log(1/\delta)))$ bound for failure probability $\delta$, independently of how ties are broken. The expected time is at most $(B/\kappa)\sum_{d=1}^B1/d$ by summing waiting times.
+
+\subh{Why no uniform statement covers all such intervals}
+For $\mathcal C=\{1,\ldots,B\}$ all signed sums lie in $[-mB,mB]$ modulo $r$. After $t$ queries the expected rank is at most $t(2mB+1)/r$. Markov bounds full-rank probability by this quantity divided by $B$, which tends to zero for any $t=O(B\log B)$. The obstruction holds even for optimal tie breaking.
+\newpage
+\head{04\quad INTERVAL REALIZATION}{Why the two label sets occur as intervals}
+\textbf{Lemma.} For each fixed odd prime $r\ge5$ put $n=(r-1)/2$. There are arbitrarily large primes $p$, nonsingular short Weierstrass curves over $\F_p$, and points $P$ of order $r$ such that scaling
+$(x,y)\mapsto(u^2x,u^3y)$ for uniform $u\in\F_p^\times$ induces each ordering of $x([j]P)$, $1\le j\le n$, with probability within $1/(r\,n!)$ of $1/n!$. The scaled curve has coefficients $(u^4a,u^6b)$.
+
+\subh{Step 1. Avoid any finite list of short relations}
+Fix a positive integer $H$. Over $\mathbb C$ use the lattice $\Z+\tau\Z$ with $\tau$ positive imaginary and take $P$ represented by $\tau/r$. The abscissae are $x_j=\wp(j\tau/r)$, in the short model with ordinate $\wp'/2$. Put $z=\exp(2\pi i\tau/r)$. As $z\downarrow0$,
+\[
+ x_j=-\pi^2/3-4\pi^2 z^j+O_r(z^{j+1}),\qquad 1\le j\le n .
+\]
+Indeed the zero lattice row is $\pi^2\csc^2(\pi j\tau/r)-\pi^2/3$. Each nonzero row indexed by $\ell$ contributes a difference of squared cosecants multiplied by $\pi^2$ at $j\tau/r-\ell\tau$ and $\ell\tau$. Their total is $O_r(z^{r-j})$ by geometric decay. Since $r-j\ge j+1$, the displayed expansion follows. For nonzero integer coefficients, either the constant survives or the first nonzero index gives the leading term. Thus all $0<\|c\|_\infty\le H$ simultaneously satisfy $c\cdot x\ne0$ for sufficiently small $z$.
+
+\subh{Step 2. Transfer to prime fields}
+These finite conditions are polynomial equations and inequations over $\mathbb Q$. Use variables for the curve and multiples up to $[r-1]P$, require nonzero discriminant, use doubling then addition of $P$ with nonzero denominators, and impose $[r-1]P=-P$. The denominators are nonzero for the indicated steps at exact order $r$. Introduce inverse variables for inequations. The complex solution implies an algebraic-number solution by the weak Nullstellensatz over $\overline{\mathbb Q}$. Write all coordinates as rational polynomials in an integral primitive element. Infinitely many primes give its minimal polynomial a root modulo $p$ by Schur's theorem on prime divisors of polynomial values. Exclude every denominator and $2,3,r$. Reduction yields the required $\F_p$ data at each remaining such prime.
+
+\subh{Step 3. Order by scale}
+Choose primes increasing with $H$. At any fixed nonzero integer frequency $c$, the Fourier coefficient of $(\{u^2x_j/p\})_j$ has modulus at most $(\sqrt p+1)/(p-1)$ eventually, by the quadratic Gauss sum since $c\cdot x\ne0$. Here residues are taken modulo $p$ before normalization. Weyl's criterion gives uniform measure on the $n$-torus in the limit. Each ordering region has boundary of measure zero and volume $1/n!$. For fixed $r$ there are finitely many regions, proving the lemma.
+\newpage
+\head{05\quad TYPICAL BASES}{An explicit choice and a typical-case result}
+\textbf{Deterministic specification.} For each $r$ take the least prime $p>r^2$ and then the lexicographically first tuple $(a,b,x(P),y(P))$ satisfying the lemma's finite frequency-of-orderings test, using canonical residues. Count the permutations over all $u\ne0$. This finite search terminates by page 4. Take the least positive scale putting exactly the labels of $\mathcal A$ first, or, separately, the least putting $\mathcal C$ first. Each is possible because every permutation occurs. For strictly increasing $p$ one may additionally require $p$ larger than all previously chosen primes.
+
+These choices define two families without testing their ranks. The price is substantial. There is no competitive parameter construction here. Even counting the permutations in this prescription requires an enormous field. If the intended family has $r=\#E(\F_p)$ or bounded cofactor, these examples settle neither direction in that narrower regime.
+
+\subh{Do most scales in this construction behave well?}
+Yes. We give a separate proof that does not condition the scale on either label set. At uniform scale each permutation law differs from uniform by a relative factor at most $1/r$. It suffices to work with a uniform subset of $B$ nonzero labels modulo sign. That law is obtained, up to ordering and signs, by drawing $X_1,\ldots,X_B$ independently uniformly in $\F_r$ and conditioning away zeros and collisions up to sign. The excluded event has probability $O(B^2/r)=o(1)$. Take $B=\lfloor r^{1/m}\rfloor$ and $\lambda=2^m/m!$.
+
+\textbf{Claim.} Uniformly over the columns in probability,
+\[
+ \max_{1\le i\le B}\bigg|\frac{E_i}{D/2}-e^{-2\lambda}\bigg|\longrightarrow 0 .
+\]
+Consequently the rank estimate on page 3 holds for a fraction $1-o(1)$ of the scales. It suffices to take any fixed positive $\kappa<\lambda e^{-2\lambda}/2$ for all sufficiently large $r$ outside an exceptional fraction tending to zero. Indeed $D=mN/B$, and $N/r\to\lambda$.
+
+\subh{Count competitors to both endpoints}
+Fix $i$. A center is a pair of rows $v_+,v_-$ differing at $i$ only, with indicated $i$th signs. There are $C=D/2$ centers. At each center count the events
+\[
+ (v_s-w)\cdot X=0,\qquad s\in\{+,-\},\quad w\in V,\quad w\ne v_s.
+\]
+Let $Z$ be the number of events occurring there. Define $Y_t$ to be the average of $\binom Zt$ over the $C$ centers. Then $Y_0=1$ and $E_i/C$ is the average of $\mathbf 1_{\{Z=0\}}$. We show for each fixed $t\ge1$,
+\[
+ \E Y_t=(2\lambda)^t/t!+o(1),\qquad \operatorname{Var}(Y_t)=O_{m,t}(B^{-2}).
+\]
+The equations need not be independent. The rank count on the next page controls their dependencies.
+\newpage
+\head{06\quad MOMENT PROOF}{Why the worst column also concentrates}
+Expand $\binom Zt$ using ordered lists of distinct event indices $(s,w)$ divided by $t!$. A list of equations of rank $k$ holds with probability $r^{-k}$ by uniformity. For one center or for two, select $k$ basis equations from the combined list. Count slots for the $m-1$ non-$i$ indices of each center and the $m$ indices of every basis competitor $w$. A loss is a slot occupied by $i$ or a previously used index. Nonbasis competitors use only indices from these slots and $i$, since their equations are linear combinations of the basis. For fixed $m,t$ the remaining choices of indices, signs and list positions within that union are bounded by a constant, independent of $r$. Thus $a$ slots with at least $b$ losses allow $O_{m,t}(B^{a-b})$ lists.
+
+\subh{Mean}
+With one center and zero losses every basis competitor has $m$ private coordinates disjoint from the center and all others. If another equation is dependent, its competitor must include the private coordinates of every participating basis competitor. It therefore uses just one basis equation and all $m$ of that competitor's positions. Comparing the center's non-$i$ coordinates forces the multiplier to be one. Comparing coordinate $i$ forces the same sign, and the competitor is identical. Such duplicate events were excluded.
+
+Hence zero losses require rank $t$. The normalized contribution to the mean is
+\[
+ \frac{1}{t!\,r^t}\prod_{\ell=1}^t 2^{m+1}\binom{B-\ell m}{m}\longrightarrow (2\lambda)^t/t!.
+\]
+All other contributions sum to $O_{m,t}(B^{-1})$, since $a=m-1+mk$, $C=\Theta(B^{m-1})$, and $r=\Theta(B^m)$.
+
+\subh{Variance}
+Two lists with equation spans intersecting trivially have zero covariance. Otherwise select a basis for the first span and extend it by equations from the second list. At least one remaining second-list equation involves a first-list basis vector in its expansion, or the intersection would be trivial.
+
+Suppose there is at most one loss among the $a=2(m-1)+mk$ slots. Each basis competitor has at least $m-1$ private coordinates outside both centers. If the expansion uses two or more basis vectors, the dependent competitor must contain at least $2(m-1)>m$ private coordinates. If it uses just one, from the first list, it must also contain at least $m-2$ private coordinates of the second center. This requires at least $2m-3>m$ positions. Both arguments use $m\ge4$. Thus at least two losses are necessary. Since the covariance is at most $r^{-k}$, division by $C^2$ gives the claimed $O_{m,t}(B^{-2})$.
+
+Chebyshev's inequality and a union bound over the $B$ columns give simultaneous convergence for any fixed finite set of orders. Bonferroni bounds the zero-event fraction by the odd and even alternating sums of these moments. Take the truncation orders large for a prescribed error, then let $r$ grow. The two limits squeeze the fraction to $e^{-2\lambda}$.
+\newpage
+
+\head{07\quad REPLAY}{What the computation checks}
+The curve is $y^2=x^3+2x+14$ over $\F_{2147483647}$ with $r=2147505293$. The archived program checks primality of $r$, the nonzero point $(1,814455902)$, and its annihilation by $r$. Hasse's bound then forces the whole group to have order $r$. The input convention is increasing liftable abscissa, starting at zero.
+
+\begin{center}
+\begin{tabular}{rrrrr}
+\toprule
+$m$ & $B$ & Signed rows & Distinct targets & $\min_i E_i$ \\
+\midrule
+4&128&170,688,000&164,066,556&2,253,558\\
+4&215&1,385,085,040&1,020,704,746&3,514,454\\
+4&220&1,519,468,720&1,089,003,596&3,328,214\\
+6&36&124,658,688&121,335,246&9,243,052\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Two forward enumerations.} The first program splits the sorted support into halves and computes abscissae for all signs up to global negation. A histogram saturated at two distinguishes isolated pairs of opposite sums. Within each support a bit mask records all isolated signed rows. Bit intersections count edges of the sign cube. Global negation gives equal multiplicities at opposite points, and no identity row is isolated. No identity rows occurred in these four cells.
+
+A second program extends the original serial traversal. It assigns each support an index by summing binomial coefficients, then tests sign changes one bit at a time. Both programs use the same curve and mathematical sign convention. The output files matched byte for byte across all four cases. The probability calculation matched the original isolated counts in all three archived cases. A second computation filled the highest overlap capacities first and rounded failure probabilities up to multiples of $10^{-10}$. It confirmed all eight new quotas.
+
+\textbf{Resource boundary.} For fixed $m$, both censuses cost order $B^m+p$ word operations at the fixed field width, with order $B^m+p$ storage including transient support data. The checks contain no target-query interface. They are diagnostics outside the collection budget. The attached files contain only source, aggregates and reproduction instructions. No secret data, performance benchmark, or claim of independent certification is involved.
+
+\subh{Sources and open boundary}
+\href{https://github.com/isogeny-labs/cryptanalysis/pull/2934}{Isogeny Labs PR 2934} supplies the original one-witness model, original census and M31 inputs. The earlier marginal bound and its finite recursion are included in the Cycle 1 directory. The pair, overlap and moment arguments and the interval construction here are mathematical derivations for review.
+
+Standard background for page 4 includes the \href{https://dlmf.nist.gov/23.2}{DLMF definitions of Weierstrass functions}, the complex uniformization theorem (Silverman, \emph{The Arithmetic of Elliptic Curves}, chapter VI), the weak Nullstellensatz, the primitive element theorem, Schur's theorem, quadratic Gauss sums and the multidimensional Weyl criterion. These do not imply a comparable-size field construction. The next question is whether the simultaneous isolation conclusion can be proved or refuted on whole prime-order curves at the M31 density.
+\end{document}

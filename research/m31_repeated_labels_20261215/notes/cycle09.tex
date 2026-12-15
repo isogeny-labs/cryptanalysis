@@ -1,0 +1,154 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,xcolor,hyperref}
+\usepackage[letterpaper,margin=0.86in]{geometry}
+\definecolor{navy}{HTML}{163247}
+\definecolor{sea}{HTML}{006961}
+\hypersetup{colorlinks=true,urlcolor=sea,pdftitle={Variance outside the column space and translated intervals}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt}
+\newcommand{\head}[2]{{\color{sea}\bfseries\sffamily\small M31\quad / \quad CYCLE 09\quad / \quad #1}\par{\LARGE\sffamily\bfseries\color{navy}#2}\par\vspace{1pt}\hrule\vspace{5pt}}
+\newcommand{\subh}[1]{\par{\large\sffamily\bfseries\color{sea}#1}\par}
+\newcommand{\F}{\mathbb F}
+\newcommand{\Prob}{\mathbb P}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\HH}{\mathcal H}
+\begin{document}
+\head{01\quad RESULTS}{Which variance matters for rank?}
+\textbf{Two results.} In the independent-label comparison, almost all the variance at $q=m-1$ lies outside the singleton incidence space. We give the exact expected split and a concentration proof. A deterministic subtraction of a positive baseline fails in general, and transferring the concentration proof to the interval ensemble requires higher moments than the existing budget covers.
+
+A different argument improves the sufficient field size when the interval start may be chosen. On a short Weierstrass curve take the first $B$ subgroup abscissae at or after a chosen start, without wrapping around the residue range. Equivalently, use an initial interval in a translated Weierstrass coordinate. This distinction matters for interpreting the table.
+
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+Case & Short prefix, Cycle 08 & Chosen start & Failure cap\\
+\midrule
+Four summands & $51/4$ & $12$ & $.000001$\\
+Six summands & $18$ & $103/6$ & $.027$\\
+Both on one curve & $18$ & $103/6$ & $.028$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Entries in the middle columns are powers $a$ for the least prime $p>10^{36} r^a$. The last column bounds the limiting upper fraction of marked tuples with starts that fail the new sufficient test. It is separate from the rank failure probability $\delta$ on a passing instance. With $p/r^{18}\to\infty$, the fraction of passing marked tuples with starts tends to one at both arities.
+
+\subh{Explicit family and query model}
+Let $r$ run through sufficiently large primes. At the common field size take the lexicographically first $(A,C,x(P),y(P),s)$ in canonical residues with $y^2=x^3+Ax+C$ nonsingular over $\F_p$, $P$ of order $r$, and start $s$ passing the tests on page 5. For each $m=4,6$ use $B=\lfloor r^{1/m}\rfloor$ distinct abscissae in $\langle P\rangle$ at or above $s$, in increasing order with no omissions. Choose one representative per sign pair. Both sizes use the same start.
+
+Each row has $m$ distinct nonzero entries, each $\pm1$. Targets are fresh and uniform in the subgroup including zero. A nonempty fiber always supplies one valid row. Full rank over $\F_r$ follows in $O_m(B(\log B+\log(1/\delta)))$ queries with failure at most $\delta$, even with history-dependent ties. The cofactor grows as $\Theta(r^{97/6})$ at the common field size. The unshifted short-model prefix and the M31 quotas are unchanged.
+
+\newpage
+\head{02\quad PROJECTION}{An exact incidence calculation}
+Take $k\ge2m$ labels and $q=m-1$. For each $q$-set $S$, let $C_S$ count ordered pairs of rows of equal sum with disjoint supports whose first row contains $S$. Let $R_S$ count these candidates before checking equality, and put $e_S=C_S-R_S/r$. Let $H_{Si}=\mathbf1_{i\in S}$, $Z=\|e\|_2^2$ and $\Pi$ be orthogonal projection onto the real column space of $H$. Write $e^{(1)}$ for the analogous singleton errors. The only part relevant to the disjoint singleton errors is $\Pi e$, since
+\[
+ H^\top e=\binom{m-1}{q-1}e^{(1)},\qquad
+ H^\top H=aI+bJ,\qquad
+ a=\binom{k-2}{q-1},\quad b=\binom{k-2}{q-2}.
+\]
+Here $J$ is the all-ones matrix. Count the $q$-subsets of a first support that contain $i$ for the first identity. The inverse Gram matrix is $a^{-1}(I-bJ/(a+kb))$. Thus the energy available to subtract is exactly $Z-\|\Pi e\|_2^2$.
+
+\subh{Expected split for independent uniform labels}
+Let $X\in\F_r^k$ have independent uniform entries. Each signed difference of disjoint rows determines a projective line $L$ represented by $2m$ entries $\pm1$, up to global sign. Write $U_L$ for its support, $h_L(S)=\mathbf1_{S\subseteq U_L}$, and $Y_L=\mathbf1_{L\cdot X=0}-1/r$, using any representative. Then
+\[
+ e=M\sum_L h_LY_L,\qquad M=2(m+1).
+\]
+For each orientation choose the last first-row position among $m+1$ possibilities. Different lines give uncorrelated variables with variance $(1-1/r)/r$. Put $d=\binom{2m-1}{q-1}$. Since $H^\top h_L=d\,\mathbf1_{U_L}$, the expected fraction in the singleton space, defined as a ratio of expectations, is
+\[
+ \frac{\E\|\Pi e\|_2^2}{\E Z}
+ =\frac{d^2}{a\binom{2m}q}
+ \left(2m-\frac{b(2m)^2}{a+kb}\right)=O_m(k^{1-q}).
+\]
+\begin{center}
+\begin{tabular}{rrrrr}
+\toprule
+$m$ & $k=2m+1$ & $k=32$ & $k=64$ & $k=128$\\
+\midrule
+4 & 1 & .119911 & .030495 & .007664\\
+6 & 1 & .041563 & .002507 & .000152\\
+\bottomrule
+\end{tabular}
+\end{center}
+This ratio is exact in the independent model. It does not describe a deterministic interval or a ratio within a particular sample.
+
+\newpage
+\head{03\quad CONCENTRATION}{A baseline in the comparison model}
+Suppose $k\asymp r^{1/m}$, with $m$ fixed at four or six. In the independent model,
+\[
+ \E Z=M^2 2^{2m-1}\binom{k}{2m}\binom{2m}{q}\frac{1-1/r}{r}
+ =\Theta_m(k^m),\qquad \operatorname{Var}(Z)=O_m(k^{m+1}).
+\]
+Consequently $(Z-\|\Pi e\|^2)/\E Z\to1$ in probability by Chebyshev and page 2. The denominator here is the independent mean. The probability statement survives conditioning away zeros and coincidences up to sign, whose total probability is $O(k^2/r)=o(1)$. Thus it also holds for uniform subsets of the nonzero sign classes.
+
+\subh{Fourth-moment proof}
+Expand $Z/M^2$ as $\sum_{L,L'}\binom{|U_L\cap U_{L'}|}qY_LY_{L'}$. The diagonal has variance $O_m(k^{2m}/r)$ by pairwise independence. The off-diagonal part has mean zero. In its second moment each term comes from two ordered pairs of distinct lines, each pair sharing at least $q$ positions. All weights are bounded in terms of $m$.
+
+If a line occurs once and is independent of the other lines, its centered factor makes the term vanish. For rank $j$ the absolute expectation is $O(r^{-j})$. Indeed expand the four centered factors. Omitting $u$ indicators costs $r^{-u}$ and can lower the rank by at most $u$. The following cases exhaust the nonzero terms.
+
+\begin{itemize}
+\item Two distinct lines each occur twice. Their union has size at most $4m-q$. Rank two gives $O_m(k^{4m-q}/r^2)=O_m(k^{m+1})$.
+\item Three distinct lines occur with multiplicities $2,1,1$. Rank three gives zero. In rank two the three lines satisfy a relation with all coefficients nonzero, so each coordinate in their union occurs at least twice among the three supports. The cost is $O_m(k^{3m}/r^2)$.
+\item Four distinct lines of rank four give zero. In rank three the sole dependence must involve every line, so at most $4m$ positions occur. This gives $O_m(k^{4m}/r^3)$. In rank two every triple is dependent with all coefficients nonzero. Each position must appear in at least three supports, giving $O_m(k^{\lfloor8m/3\rfloor}/r^2)$.
+\end{itemize}
+The number of patterns on any fixed union is bounded for fixed $m$. Combining the two variances via $\operatorname{Var}(A+B)\le2\operatorname{Var}(A)+2\operatorname{Var}(B)$ proves the claim. A direct transfer of the fourth-moment expansion can involve $8m-2q=6m+2$ selected labels, exceeding the Cycle 08 degree budget $3m+1$.
+
+\newpage
+\head{04\quad OBSTRUCTIONS}{Why the subtraction does not transfer directly}
+\textbf{Empty and uneven cases.} With no disjoint competitor, the vector $e$ is constant and belongs to the singleton space. At $k=2m+1$ every support of size $2m$ omits just one position $i$, so $h_L=\mathbf1-H_{\cdot i}$ lies in that space too. The orthogonal remainder is then zero even for unequal column counts. For example take $2^j$ for $0\le j\le 2m-2$, append their sum and $2^{2m}$, and work modulo $65537$. The last label exceeds the sum of the others, the total is below the modulus and the only signed zero sum on $2m$ positions uses the other labels. One coordinate sees no disjoint relation.
+
+Empty examples persist at comparable growing sizes for unrestricted label sets. Let $k>m$ be prime, $b=mk+1$, $U=b^m$, and
+\[
+ z_t=mU+\sum_{j=1}^m (t^j\bmod k)b^{j-1},\qquad 0\le t<k .
+\]
+Take the least prime $r>2m(m+1)U$. Then $k\asymp r^{1/m}$ by Bertrand. A signed zero sum on $2m$ distinct labels would hold over the integers. Unequal sign counts cannot cancel the offsets, since the difference in counts is at least two and the remaining absolute contribution is below $2mU$. With $m$ signs of each kind, digit sums have no carries. The first $m$ power sums match modulo $k$, so Newton's identities force identical multisets, a contradiction. This rules out an unconditional positive pointwise baseline for arbitrary comparable-size label sets. It does not rule out a theorem for the specific marked interval ensemble.
+
+\subh{A failed low-degree certificate}
+A natural attempt is to bound $\|(I-\Pi)e\|^2$ below by $2\langle e,v\rangle-\|v\|^2$, using $v=\sum_L g_L Y_L$. Suppose each deterministic $g_L$ is supported on $q$-subsets of $U_L$, and $H^\top v=0$ almost surely in the independent model. Pairwise orthogonality of the centered line variables implies $H^\top g_L=0$ for each $L$ by taking covariance with $Y_L$. Thus
+\[
+ \langle h_L,g_L\rangle=\sum_S g_L(S)=0,\qquad \E\langle e,v\rangle=0 .
+\]
+The proposed certificate has nonpositive expectation. This argument covers this particular class of linear tests only. Local support keeps products at degree at most $3m+1$, but also removes the desired diagonal covariance. We therefore use a different method below. Changing the interval start does not prove the proposed variance subtraction for marked curves.
+
+\newpage
+\head{05\quad INTERVAL THEOREM}{A free start removes one frequency}
+Use the Cycle 07 auxiliary ensemble. For a uniform marked class on $Y_1(r)(\F_p)$ and short-model abscissae $x_j=x([j]P)$, take keys $u x_j+b$ with $u$ uniform nonzero and $b$ uniform in $\F_p$, independently. Conditioning on a square $u$ costs at most two on any failure probability and gives genuine short-model abscissae translated by $b$. Equivalently write $X=x+b$ on a genuine model and use
+\[
+ y^2=X^3-3bX^2+(A+3b^2)X+C-Ab-b^3 .
+\]
+The corresponding start on the original model is $s=-b\bmod p$.
+
+\subh{Fourier estimate}
+As in Cycle 07 let $n=(r-1)/2$, $\ell=\lfloor1.01Bp/n\rfloor$, $w=\lfloor.005Bp/n\rfloor$, and $f$ be the average of $\mathbf1_{[0,\ell)}$ over a key and the next $w-1$ residues. Independently include labels given the keys with probability $f$. With normalized Fourier coefficients, $\|\widehat f\|_1<16$ eventually and $\|\widehat f\|_\infty=\alpha=\ell/p$. Averaging the product over $b$ restricts the frequencies to $\sum c_j=0$. The last frequency is determined by all the others, so the absolute coefficient mass for $t$ distinct labels is at most $\alpha16^{t-1}$. Every nonzero frequency has average over the marked class and $u$ bounded by $2r^2/p$ by Cycle 07 pages 2--3. The relative inclusion error through degree $T$ is therefore at most
+\[
+ \eta=\frac{2r^2}{p}(16/\alpha)^{T-1},\qquad
+ a=2+\frac{1+(T-1)(m-1)}m.
+\]
+For $p\ge10^{36}r^a$ we have $B\eta\le2\cdot16^{T-1}/10^{36}$. There are $B$ or more keys on the plateau and at most $1.012B$ selected labels with probability $1-o(1)$ by the first two moments, as before. The plateau wraps past $p-1$ on the original model with probability at most $\ell/p=o(1)$. Exclude such starts for both arities.
+
+\subh{Applying the previous rank theorem}
+Use Cycle 08 pages 2--4 unchanged with this $\eta$. The test is that the mean number of other rows of the same sum through each column is at most $3/4$. For four summands use $q=2,T=14$, and for six use $q=5,T=19$ with overlap grouped at $q=4$. In the notation of that proof set $\epsilon=40\cdot16^{19}/10^{36}$. The limiting bound $2.4[(V+\epsilon)/g^2+\epsilon/.01^2]$ uses $(V,g)=(0,.01)$ and $(V,g)=(14(4/45)(1.01)^{12}/320,.63)$ respectively. It is below $.000001$ and $.027$ in these cases. A union bound proves simultaneous existence. For $q=4,T=20$ at six summands the variance bound vanishes, giving the proportion statement on page 1. The query failure bound is $B\exp(-tN/(32rB))$ with $N=2^m\binom Bm$, independently of the start.
+
+\newpage
+\head{06\quad CHECKPOINT}{Checks and limits of the shift}
+\textbf{Short shifts.} Suppose the translation lies within $C\alpha p$ of zero for fixed $C$. For $t$ fixed restrict each centered frequency to $|c_j|\le c_0/\alpha$ with $c_0$ sufficiently small in terms of $C,t$. All phases on the support of $f$ then lie near zero since that support is within $2\alpha p$ of zero. Hence $|\widehat f(c_j)|\ge\alpha/2$. The translation characteristic function at $\sum c_j$ also has modulus at least $1/2$ by the same argument. There are $\gg_{C,t}\alpha^{-t}$ such nonzero vectors. The absolute coefficient mass is bounded below by a positive constant. This prevents the factor $\alpha$ saving by the same absolute-value estimate for short shifts. It leaves possible cancellation in the signed sum open.
+
+\subh{Exact and numerical controls}
+The first control used two counts of disjoint relations and checked the projection identities in rational arithmetic on eight fixed label sets. Both empty and uneven examples have zero orthogonal energy. The second averaged over all independent labels in $\F_5$ by grouping zeros and the two nonzero sign classes. For $k=10$ at four summands and $k=14$ at six, the projected fractions were $11/12$ and $34/39$. These controls test the independent formula before conditioning. They are much too small for asymptotic inference.
+
+The last control counted all starts using a window of length $\lceil3p/4\rceil$ on the three prior toy fields. It checked the exact pair count, the all-dilation triple count against a numerical Fourier sum with frequencies adding to zero, and the square-conditioning identity. These are joint counts for the first two or three indexed labels in the window.
+\begin{center}
+\begin{tabular}{rrrrr}
+\toprule
+$p$ & $r$ & Samples & All triples & Actual model triples\\
+\midrule
+101&11&959,500&404,484&402,644\\
+103&13&1,176,672&506,560&506,560\\
+211&17&9,925,440&4,228,904&4,228,904\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The \href{https://github.com/isogeny-labs/cryptanalysis/tree/b24b53450990a5a468938fdea658b890888212af/research/m31_one_witness_rank_20261215}{PR 2934 model} and appended Cycles 03, 06--08 supply the earlier proofs and sources. The sufficient M31 quotas at 99\% remain 1,852 for $(4,215)$ and 1,352 for $(6,36)$. No new M31 census was needed. A naive search may inspect $p^5$ tuples with $O_m(r+N^2)$ field operations per tuple apart from sorting and bit costs. No runtime guarantee for locating witnesses or proving emptiness follows.
+
+\textbf{Cycle 10.} For an unshifted prefix, test whether the signed contribution from nonzero total frequencies can be bounded in aggregate for the centered moment. Compare with the translated estimate. Preserve the short-shift lower bound for absolute values and keep the two families separate.
+\end{document}

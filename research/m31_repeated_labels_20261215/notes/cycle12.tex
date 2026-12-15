@@ -1,0 +1,166 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,xcolor,hyperref}
+\usepackage[letterpaper,margin=0.86in]{geometry}
+\definecolor{navy}{HTML}{163247}
+\definecolor{sea}{HTML}{006961}
+\hypersetup{colorlinks=true,urlcolor=sea,pdftitle={Repeated labels and the interval rank statistic}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt}
+\newcommand{\head}[2]{{\color{sea}\bfseries\sffamily\small M31\quad / \quad CYCLE 12\quad / \quad #1}\par{\LARGE\sffamily\bfseries\color{navy}#2}\par\vspace{1pt}\hrule\vspace{5pt}}
+\newcommand{\subh}[1]{\par{\large\sffamily\bfseries\color{sea}#1}\par}
+\newcommand{\F}{\mathbb F}
+\newcommand{\Prob}{\mathbb P}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\HH}{\mathcal H}
+\begin{document}
+\newcommand{\ind}{\mathbf1}
+\newcommand{\cE}{\mathcal E}
+\newcommand{\cP}{\mathcal P}
+\newcommand{\cN}{\mathcal N}
+\newcommand{\cD}{\mathcal D}
+\head{01\quad RESULTS}{Which distinctness constraints matter?}
+\textbf{Result.} Removing every distinctness constraint from the remaining frequency sum introduces a growing term. Keeping the labels distinct within each of the two private lists removes that term. We prove a comparison of the underlying vectors in mean square. This gives a new sufficient test involving a single sum of squares with unrestricted shared labels.
+
+\begin{center}
+\begin{tabular}{rrrrrr}
+\toprule
+$m$ & Shared $q$ & Private per list $h$ & $T$ & Field exponent $a$ & Extra term\\
+\midrule
+4&2&6&14&$47/4$&$\Theta(B^2)$\\
+6&5&7&19&$17$&$\Theta(B^3)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The last column gives the normalized expected correction when all labels may repeat. It concerns the nonparallel sum of Cycle 11. These exponents assume prime subgroup orders $r\to\infty$, $B=\lfloor r^{1/m}\rfloor$, and prime fields of size $p$ with $p/r^a\to\infty$. They suffice for the comparison, without establishing the corresponding rank theorem.
+
+\subh{Consequence for the next rank bound}
+Take the least prime $p>r^{17}\log r$. Four summands are already covered by Cycle 08. For six it now suffices that the normalized expected energy on page 2, restricted to typical sizes, have upper limit at most $.154$. Its two parallel ratios together contribute exactly $V_6\simeq.00438210$ in the limit. An upper limit of $.15$ for the other ratios would also suffice, using the slightly larger total $.15+V_6$. Both tests remain open.
+
+\subh{Scope}
+The curve is $y^2=x^3+Ax+C$ over $\F_p$ with a marked point $P$ of order $r$. The columns are the first $B$ distinct nonidentity subgroup abscissae in least-residue order, one point per sign pair. A query samples a fresh uniform subgroup target including zero. A nonempty fiber returns any signed row on exactly $m$ distinct columns, even with history-dependent ties. Rank is over $\F_r$.
+
+The unconditional common field powers remain $18$ at start zero and $103/6$ with a chosen start, with the multipliers and growing cofactors of Cycles 08 and 09. The proof below gives no cost bound for locating a witness or certifying an empty fiber.
+
+\newpage
+\head{02\quad DEFINITIONS}{The replacement statistic}
+Use Cycle 11's auxiliary experiment. For a uniform marked class and independent uniform nonzero dilation of its abscissae, select labels independently given the keys. A key is selected with the average of $\ind_{[0,\ell)}$ on it and its next $w-1$ residues modulo $p$, with $n=(r-1)/2$, $\ell=\lfloor1.01Bp/n\rfloor$ and $w=\lfloor.005Bp/n\rfloor$. Write $Y$ for the selected labels in $\F_r^\times/\{\pm1\}$, $K=|Y|$, $\alpha=\ell/p$, $\mu=n\alpha$, $\rho=1.01$, and $G=\{|K-\mu|\le.001B\}$.
+
+Put $h=2m-q$, $T=2h+q$, $b=\binom h{m-q}$ and
+\[
+ W=\binom{B-1}{q-1}\left(2^m\binom{B-q}{m-q}\right)^2,\quad
+ L=\frac{b^2 2^{4m}}{r^2 q!(h!)^2W}=\Theta_m(B^{1-T}).
+\]
+For $u\in\F_r$ write $c_u(x)=\cos(2\pi ux/r)$, $S_u=\sum_{x\in Y}c_u(x)$,
+\[
+ D_u=\sum_{x_1,\ldots,x_h\in Y}^{\rm distinct}\prod_i c_u(x_i),\qquad
+ C_{uv}=\sum_{x\in Y}c_u(x)c_v(x)=(S_{u+v}+S_{u-v})/2 .
+\]
+Lists are ordered. For $z\in Y^q$ define
+\[
+ F(z)=\sum_{u\ne0} D_u\prod_i c_u(z_i),\qquad
+ \cE=L\sum_{z\in Y^q} F(z)^2=L\sum_{u,v\ne0}D_uD_v C_{uv}^{q}.
+\]
+Write $F_*(z)$ for the same sum with all $h+q$ entries distinct, setting it to zero for a repeated $z$. Then $Z/W=L\sum_z F_*(z)^2$ for the disjoint centered square $Z$ of Cycle 11. Indeed, orthogonality gives the signed zero-sum count times $r/2^{2m}$ minus one on each $2m$-set. Ordering the private positions counts each set $h!$ times and ordering the shared positions costs $q!$ in the square. The factor $b$ allocates the remaining first-row positions.
+
+\textbf{Comparison theorem.} We have $L\E\sum_z(F-F_*)^2=o(1)$. In particular, for \emph{any} event $H$, the square roots of $\E[\ind_H\cE]$ and $\E[\ind_H Z/W]$ differ by $o(1)$ by the triangle inequality in $L^2$. The expectations themselves then differ by $o(1)$ if either is bounded.
+
+\newpage
+\head{03\quad COUNTING}{Sum the frequencies before taking magnitudes}
+Use positions of three types, $h$ left private, $h$ right private and $q$ shared. Expand cosines using independent uniform signs. Each position contributes a column $(\pm1,0),(0,\pm1)$ or $(\pm1,\pm1)$ respectively. Partition the positions according to equal labels. In each block add the columns. For $j$ blocks write $d=T-j$, and assign distinct labels to the blocks. Let $A,B'$ be the two resulting linear forms evaluated on these labels. All signs are averaged. Thus using random signed representatives of the classes leaves the expectation unchanged.
+
+The sum over $u,v\ne0$ of the phases is
+\[
+ H_{\rm all}=r^2\ind_{A=B'=0}-r(\ind_{A=0}+\ind_{B'=0})+1.
+\]
+Removing $v=\pm u$ gives
+\[
+ H_{\rm other}=H_{\rm all}-r(\ind_{A+B'=0}+\ind_{A-B'=0})+2 .
+\]
+A zero column cancels identically. A nonzero column $(a,b')$ with both entries nonzero cancels only at $v/u=-a/b'$, which can itself be excluded. Matrix rank below refers to the entire two-row matrix of block columns.
+
+\subh{Transfer and rank two}
+Let $\E_0$ mean independent inclusion of rate $\alpha$. A polynomial of degree $j\le T-1$ in selection indicators has transfer error bounded by its independent absolute-coefficient mean times
+\[
+ \eta_j=2r^2(16/\alpha)^j/p=o(B^{-(T-1-j)(m-1)})
+\]
+by Cycle 11. We can also take absolute coefficients before collecting monomials. The independent total mass of ordered distinct assignments is $(n)_j\alpha^j=O(B^j)$, where $(k)_j$ is a falling factorial.
+
+In rank two each joint constraint has probability $O(1/r^2)$ and each single one $O(1/r)$ on uniform admissible labels. This follows by conditioning independent residues away from zero and coincidences up to sign. The absolute kernel therefore costs $O(1)$ on average, giving $O(B^{1-d})$ after normalization. At $d=1$ each private side still has at least $h-2$ singleton positions. Every nonzero combination of rows then uses more than two positions. Even given the joint constraint, admissibility costs only a factor $1+O(1/r)$ by a union bound. This also holds for each single constraint. Hence the signed independent mean of either kernel is $O(1/r)$ and the transferred normalized expectation is $o(1)$ at $d=1$. This last signed argument uses the full ensemble.
+
+\newpage
+\head{04\quad CORRECTION}{The cost of allowing every repetition}
+Let $U$ denote $L\sum_{u,v\ne0,\ v\ne\pm u} S_u^h S_v^h C_{uv}^q$, and $R_*$ the same ordered sum with all $T$ labels distinct, equal to $R/W$ in Cycle 11. Let $P_j$ be the expected number of partitions into $j$ blocks for which every block column vanishes. Then
+\[
+ \E(U-R_*)=L(r-1)(r-3)\sum_j P_j\E(K)_j+o(1).
+\]
+The rank-zero term here is exact. Rank two follows from page 3. For rank one the independent mean absolute kernel is $O(r)$, including when a form vanishes identically. Thus $d>m+1$ costs $o(1)$. Otherwise there are at least $T-2d\ge h-2\ge4$ singleton positions. They force the column line to be an axis or a diagonal. Its annihilating direction is excluded. The kernel reduces to $(r-3)(r\ind_{A'=0}-1)$ with $A'$ a nonzero component along the line. At least $2m$ positions lie outside that line and must be grouped at least two at a time outside it, so $d\ge m$. Admissibility given $A'=0$ costs $1+O(1/r)$ since at least four singleton coefficients survive. The signed mean is $O(1)$ and the normalized error is $O(B^{1-d}r\eta_j)=o(1)$. This proves the formula.
+
+\subh{The polynomial and its leading term}
+For $e(t)=\binom{t}{t/2}$ at even $t$ and zero otherwise, put
+\[
+ J=\sum_{a+b'+c>0}\frac{e(a+c)e(b'+c)}{a!b'!c!}X^a Y_0^{b'}Z_0^c,\qquad
+ P_j=\frac{(h!)^2q!}{2^{4m}j!}[X^hY_0^hZ_0^q]J^j .
+\]
+Each block must balance independently in both rows. The leading term at four has seven pairs, all within types, giving $P_7=225/256$. At six there are nine blocks, one triple using all three types and eight pairs, giving $P_9=7^2\cdot5\cdot15^2\cdot3/4096$. Consequently for $j_*=\lfloor T/2\rfloor$ the leading equivalent is
+\[
+ \frac{2^{2m}P_{j_*}\rho^{j_*}}{q(m!)^2}B^{j_*-h+1}.
+\]
+It also holds on $G$ with expectations weighted by $\ind_G$. For this leading claim the absolute rank-two bound $O(1)$ and rank-one bound $O(B)$ suffice. Indeed $\E(K)_j\sim(\rho B)^j$ by transfer, and the same holds on $G$ by concentration and boundedness there.
+
+\newpage
+\head{05\quad COMPARISON}{Keep distinctness inside each private list}
+\textbf{Proof of the comparison theorem.} Expand $L\sum_z(F-F_*)^2$ with all nonzero frequencies, using $H_{\rm all}$ on page 3. Both private lists have distinct entries internally. A term occurs precisely when the shared list repeats, or when each private list touches the shared list. Thus $d\ge1$ and only moments through degree $T-1$ are used.
+
+Neither row can vanish identically. Each has $h$ distinct private labels and at most $q<h$ of them can meet shared positions. Rank two is $o(1)$ by page 3. For rank one with $d>m+1$ the absolute bound $O(B^{1-d}r)$ suffices. Otherwise a singleton forces proportionality by $+1$ or $-1$ since both rows are nonzero. Reducing the integer block coefficients modulo two, the shared occurrences have the same parity in both rows. Hence the private labels in the two lists coincide as sets. Here $r$ is eventually larger than all bounded integer sums involved, so equality up to sign holds over the integers. These coincidences cost $h$ merges, and a shared repetition or a shared contact costs at least one more. Thus $d\ge h+1>m+1$, a contradiction. This exhausts the expansion.
+
+\subh{What the comparison avoids}
+With the internally distinct private lists, even the nonparallel sum by itself has no identically vanishing two-row matrix. The same partition argument as on page 4 gives an $o(1)$ signed correction to $R_*$ in the \emph{unrestricted expectation}. It would be unjustified to insert $\ind_G$ directly into the signed transfer step at $d=1$. The indicator can depend on every label. The comparison theorem uses a nonnegative squared difference before restriction and therefore survives restriction.
+
+\subh{Why the remaining statistic is simpler}
+The old expression forces both private lists to avoid every shared position and each other at the top degree. In $\cE$ each frequency now has a single coefficient $D_u$, independent of the shared list. For fixed $Y$, it is $h!$ times the coefficient of $t^h$ in $\prod_{x\in Y}(1+t c_u(x))$. The kernel is the $q$th entrywise power of a Gram matrix. Its quadratic form is nonnegative even at odd $q$ by the explicit square on page 2. This does not bound its off-diagonal part by its diagonal.
+
+\newpage
+\head{06\quad DIAGONAL}{What the two parallel ratios contribute}
+The part of $\cE$ with $v=\pm u$ is $\cP=2L\sum_{u\ne0}D_u^2((K+S_{2u})/2)^q$. At six we claim
+\[
+ \E[\ind_G\cP]=\frac{2b^2((m-q)!)^2}{q h!}\rho^{2m}B^{q+1-m}(1+o(1)).
+\]
+We also prove a zero limit at four. The limit at six is $V_6=14(4/45)\rho^{12}/320$.
+
+\subh{Private second moment}
+Let $A_0=\sum_{u\ne0}D_u^2$. In its expansion each pair of identical private supports has $h!$ reorders and vanishes as a linear form with probability $2^{-h}$ over signs. This gives
+\[
+ \E A_0\sim r h! (\rho B)^h/2^h .
+\]
+Indeed each other sign pattern with a nonzero form has independent signed mean $O(1)$ after summing frequencies, improved to $O(1/r)$ if its support exceeds two, by the admissibility argument on page 3. With more than $h+1$ labels in the union at least four are singleton positions. Hence the other terms cost $O(B^{h+1}+B^{2h}/r)=o(rB^h)$. The transfer error is $O(\eta_{2h}(B^{2h}+rB^h))=o(rB^h)$ and the zero-form count uses $(n)_h\alpha^h\sim(\rho B)^h$.
+
+\subh{Replacing the diagonal weight}
+Singleton blocks in the distinct-index sieve give $D_u^2\le C_h(|S_u|^{2h}+K^h)$ as on Cycle 11 page 4. At six, Cycle 11's weighted moment gives $\E[(K-\mu)^2 A_0]=O(rB^{h+1})$. At four a weighted transfer through degree 14 is unavailable at this field size. Only a zero limit is needed there, and $0\le\E[\ind_G\cP]\le O(LB^q rB^h)=o(1)$.
+
+At six the weighted estimate discards $G^c$ and replaces $K/B$ by $\rho$ on $G$ with relative error $o(1)$ by Cauchy--Schwarz. Also $\E\sum_{u\ne0}D_u^2|S_{2u}|=O(rB^{h+1/2})$ by the displayed sieve bound, weighted arithmetic-geometric mean and interpolation of the 14th and 16th moments of Cycle 11 (for $K^h|S_{2u}|$ use Cauchy--Schwarz and the second moment). Thus $S_{2u}/B$ is negligible in this weighted average. Substitute in $\cP$ to obtain the claimed equivalent at six.
+
+\newpage
+\head{07\quad EVIDENCE}{Checks on two public sign-class orbits}
+Use $Y=\{1,\ldots,T\}$ on the first archived orbit for each proof grouping. The table divides the ordered signed sums by $T!$ after averaging signs and omits $L$. It is on the coefficient scale of Cycle 11. The zero-block column is only one component of the unrestricted sum.
+\begin{center}
+\small
+\begin{tabular}{rrrrrr}
+\toprule
+$r$ & $m$ & All distinct & Unrestricted & Zero blocks only & Private distinct\\
+\midrule
+31&4&$1.32867\,10^{-4}$&$4.18740\,10^{-8}$&$2.34592$&$.00904971$\\
+43&6&$-5.91774\,10^{-8}$&$-1.99715\,10^{-10}$&$.314591$&$-1.43902\,10^{-5}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The all-distinct nonparallel coefficients were exactly $30507/229605376$ and $-412721/6974305468416$. A direct count over nonparallel ratios matched the archived residual obtained previously by subtraction. For the other two sums, a joint two-residue calculation agreed with the ratio count. A block recurrence and the exponential generating function agreed on every polynomial coefficient. Large finite cancellations occur. These two fixed unions are unrelated to the typical-size restriction and establish no asymptotic estimate.
+
+\subh{Rank implication and limits}
+Let $p$ be the least prime above $r^{17}\log r$. Assume $\limsup\E[\ind_G(\cE-\cP)]\le.15$ at six. Applying the comparison theorem and the diagonal estimate yields $\limsup\E[\ind_G Z/W]\le.15+V_6$. Cycle 11 page 6 then bounds the fraction failing the sufficient test by $2.4(.15+V_6)/.63^2<.94$ in the limit. Four already has vanishing failure there. Select the first passing marked tuple in canonical lexicographic order. The test requires at most $3/4$ other rows of the same sum on average through each column. Cycle 03 gives query failure at most $B\exp(-tN/(32rB))$ for $N=2^m\binom Bm$. This gives $O_m(B\log(B/\delta))$ queries at failure probability $\delta$ under the open premise.
+
+The \href{https://github.com/isogeny-labs/cryptanalysis/tree/b24b53450990a5a468938fdea658b890888212af/research/m31_one_witness_rank_20261215}{pinned PR} supplies the model. The appended Cycles 03 and 06--11 give prior estimates and sources. The M31 sufficient 99\% counts remain 1,852 and 1,352. The existence search can cost $p^4$ tuple tests, each using $O_m(r+N^2)$ field operations apart from sorting and bit costs. No M31 census or external review was performed this cycle.
+
+\textbf{Cycle 13.} At six, test a signed bound on $D^\top(C^{\circ 5}-\text{parallel part})D$ using the convolution formula for $C$. First quantify the loss from a uniform operator bound by comparing trace, rank and the actual quadratic form on the fixed supports. Separate the special vector $D$ from worst-case vectors.
+\end{document}

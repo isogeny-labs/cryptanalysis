@@ -1,0 +1,158 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,xcolor,hyperref}
+\usepackage[letterpaper,margin=0.86in]{geometry}
+\definecolor{navy}{HTML}{163247}
+\definecolor{sea}{HTML}{006961}
+\hypersetup{colorlinks=true,urlcolor=sea,pdftitle={Signed coefficients for the unshifted interval}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt}
+\newcommand{\head}[2]{{\color{sea}\bfseries\sffamily\small M31\quad / \quad CYCLE 10\quad / \quad #1}\par{\LARGE\sffamily\bfseries\color{navy}#2}\par\vspace{1pt}\hrule\vspace{5pt}}
+\newcommand{\subh}[1]{\par{\large\sffamily\bfseries\color{sea}#1}\par}
+\newcommand{\F}{\mathbb F}
+\newcommand{\Prob}{\mathbb P}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\HH}{\mathcal H}
+\begin{document}
+\head{01\quad RESULTS}{Signed coefficients for the unshifted interval}
+\textbf{Main result.} In the highest-degree term of the disjoint collision variance, the mean signed coefficient cancels by a power of the subgroup order $r$. More generally, any bounded weight that ignores at least $q+1$ of the $T$ labels gives an $O_m(1/r)$ average. This cutoff is sharp for arbitrary bounded weights. A weight ignoring just $q$ labels can have a strictly positive limiting correlation.
+
+\begin{center}
+\begin{tabular}{rrrrrr}
+\toprule
+$m$ & $q$ & $T$ & Guaranteed through & Obstruction at & Mean coefficient\\
+\midrule
+4&2&14&11 labels&12 labels&$5085\,r^{-5}+O(r^{-6})$\\
+6&5&19&13 labels&14 labels&$-135135\,r^{-6}/16+O(r^{-7})$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The table uses the two groupings from Cycle 08 for the full sizes $B=\lfloor r^{1/m}\rfloor$. The coefficient is normalized on page 2. The actual interval weight can use every label. We isolate its remaining covariance and prove a sufficient bound for it. We do not know that bound for the marked-curve ensemble. The small panels rule out discarding the term on the grounds that it always has a favorable sign.
+
+\subh{What this means for rank}
+As in the \href{https://github.com/isogeny-labs/cryptanalysis/pull/2934}{PR 2934 study}, the group has odd prime order $r$. Rows have exactly $m$ distinct nonzero entries, each $\pm1$. A query samples a fresh uniform group target including zero. Every nonempty fiber returns one valid row with arbitrary, possibly adaptive tie breaking. The desired conclusion is full rank over $\F_r$ within $O_m(B(\log B+\log(1/\delta)))$ queries, with failure probability at most $\delta$.
+
+In the growing families, $P$ marks a subgroup of order $r$ on a short Weierstrass curve over $\F_p$. The prefix uses the first $B$ abscissae in that subgroup sorted by least nonnegative residue, one per sign pair. The known common sufficient field power is still $18$ for this rule, and $103/6$ if the start can be chosen, with the multiplier and selection procedure of Cycles 08 and 09. The new result identifies what is left to prove for the smaller power at start zero. Neither family has bounded cofactor.
+
+\newpage
+\head{02\quad EXACT EXPANSION}{The coefficient that needs cancellation}
+Put $n=(r-1)/2$. Regard the $n$ nonzero labels modulo sign as the possible columns. For any chosen subset write $I_i$ for its inclusion indicators and $I_A=\prod_{i\in A} I_i$. Let $C_S$ count ordered pairs of disjoint signed rows of equal sum with the first row using a prescribed $q$-set $S$. Let $R_S$ count such candidates before requiring equal sums. Entries vanish if $S$ is absent. Put
+\[
+ h=2m-q,\quad T=2h+q=4m-q,\quad b=\binom h{m-q},
+ \qquad Z=\sum_{|S|=q}(C_S-R_S/r)^2.
+\]
+Use $q=m-2$ or $m-1$. For a $2m$-set $A$ let $F(A)$ count assignments of signs to its labels with signed sum zero. Each sign assignment gives $b$ pairs through $S\subseteq A$, by choosing the other first positions and reversing the second row's signs. With $f_A=rF(A)/2^{2m}-1$,
+\[
+ C_S-R_S/r=\frac{b2^{2m}}r\sum_{A\supset S,\ |A|=2m} f_A I_A.
+\]
+Replacing $I_i^2$ by $I_i$ in the square, degree $T$ occurs precisely when the two unions $A,D$ meet in exactly $S$. On a fixed $T$-set $U$ define
+\[
+ s_U=\operatorname{avg}_{A,D} f_A f_D,\qquad
+ M=\left(\frac{b2^{2m}}r\right)^2\binom T{2m}\binom{2m}q.
+\]
+The average is over ordered $2m$-sets with $A\cup D=U$. The top term is $M\sum_{|U|=T}s_UI_U$. Replacing each $f_A$ by one gives the top term of $H=\sum_S R_S^2/r^2$.
+
+\subh{A useful probability representation}
+Choose $U$ uniformly, order its labels randomly and orient them independently. Equivalently sample $T$ independent uniform labels $X_i\in\F_r$ conditional on being nonzero and pairwise distinct up to sign. Take two fixed supports with $h$ private positions each and $q$ shared positions, and independent uniform signs. Let $L_1,L_2$ be the two signed sums. For any weight $g(U)$ independent of the signs,
+\[
+ \E_U s_U g(U)=\E g(U)(r\mathbf1_{L_1=0}-1)(r\mathbf1_{L_2=0}-1).
+\]
+The two equations stay independent before conditioning for any signs, so $\E_U|s_U|\le4+O_m(1/r)$ by discarding the conditioning in the absolute upper bound. On all but $O_m(1/r)$ of supports, neither set admits a signed relation for any split, and $s_U=1$. Uniform cancellation therefore does require signs.
+
+\newpage
+\head{03\quad MEAN}{How much cancels under uniform weighting?}
+\textbf{Claim.} For the four choices of $m,q$ in this note,
+\[
+ \E_U s_U=c_{m,q}\,r^{1-h}+O_m(r^{-h}),\qquad
+ c_{m,q}=2^{1-q}(-1)^h(2h-1)!!-
+ \mathbf1_{q=2}\frac{((h-1)!!)^2}{2}.
+\]
+Here $(2k-1)!!$ counts pairings of $2k$ elements. In the correction term $q=2$ occurs only at $m=4,h=6$.
+
+\subh{Sampling without replacement}
+For $d$ nonzero coefficients $a_j\in\F_r$ the mean of $e_r(\sum_j a_j X_j)$ over the conditioned labels is $O_d(r^{-\lceil d/2\rceil})$, where $e_r(t)=\exp(2\pi\mathrm{i}t/r)$. For even $d$ the leading term is
+\[
+ (-1)^{d/2}r^{-d/2}\cdot
+ \#\{\text{perfect pairings with equal coefficients up to sign}\}
+ + O_d(r^{-d/2-1}).
+\]
+To see this, sample independent sign classes and signs, excluding zero. Impose distinct classes by inclusion-exclusion on set partitions. A block of size $j$ contributes the equality probability $n^{1-j}$ and the partition factor $(-1)^{j-1}(j-1)!$. The latter follows by grouping permutations into cycles, or by summing signs of permutations within each equality class. The mean phase on a block is bounded by one. On a singleton it is $-1/(r-1)$. Thus a block costs at least $\lceil j/2\rceil$ powers of $r^{-1}$, with equality at $j/2$ only for pairs. For a pair the signed coefficient sum vanishes for half the orientations when the coefficients match up to sign and never otherwise. Its leading contribution is $-1/r$ in the matching case. Divide by the distinct-class probability $1-O_d(1/r)$. Zero coefficients may be dropped by marginalization.
+
+\subh{Applying the claim to the two sums}
+Expanding both centered factors by character orthogonality gives frequencies $u,v\ne0$. Scale all labels to set $u=1$, with multiplicity $r-1$, and write $\gamma=v/u$. The $2h$ private coefficients have magnitudes up to sign $1,\gamma$ in groups of $h$. Shared coefficients are $1\pm\gamma$ up to sign. At $\gamma=\pm1$ all shared coefficients vanish with probability $2^{-q}$ for each ratio, giving the first term. Partial cancellation costs $O_m(r^{-h})$ after scaling. Other ratios have $d=2h+q$. For $q\ge3$ the bound suffices. For $q=2$, apart from boundedly many ratios, only the two private groups and the two matching shared entries can pair internally. The latter match with probability $1/2$, giving the negative correction. Exceptional ratios contribute only to the error.
+
+\newpage
+\head{04\quad SHARP CUTOFF}{Weights using a proper subset of the labels}
+\textbf{Theorem.} Order a uniform $T$-set randomly. Let $g$ be any function of at most $2h-1$ specified sign classes of that ordering, with $|g|\le1$. Then
+\[
+ \left|\E[s_U g]\right|=O_m(1/r).
+\]
+This also holds for symmetrized weights and sums of such functions with bounded total absolute coefficients. For functions of $2h$ labels the conclusion fails, even after symmetrization.
+
+\subh{Proof of the upper bound}
+Choose the split into shared and private positions independently of the random ordering, and fix the split and signs. This gives the identity on page 2 for ordered weights as well. Since at least $q+1$ positions are ignored, one ignored position is private, say $i$ belongs only to $L_1$. Conditional on all other labels, $X_i$ is uniform on $r-d$ residues with $d=2(T-1)+1$ exclusions. Let $E$ be the event that the unique solution of $L_1=0$ for $X_i$ is excluded. The conditional first centered factor is bounded in absolute value by $d/(r-d)+\mathbf1_E$. The weight and the second factor are already fixed.
+
+Each exclusion is a linear equation on the other labels obtained by setting $X_i$ to zero or to $\pm X_j$. This equation is nontrivial and independent of $L_2$ because at least $h-2$ of the other private positions in $L_1$ retain nonzero coefficients. Before conditioning, the probabilities of an exclusion and of its intersection with $L_2=0$ are $1/r$ and $1/r^2$. Conditioning on the remaining labels being admissible costs a bounded factor. Therefore
+\[
+ \E[\mathbf1_E(1+r\mathbf1_{L_2=0})]=O_m(1/r).
+\]
+The second factor has bounded absolute mean. This proves the estimate.
+
+\subh{A weight at the first excluded degree}
+Take $g$ to indicate that the first $2h$ labels admit a signed zero sum. This has probability $O_m(1/r)$. With probability $1/\binom Tq$ the last $q$ positions are the shared ones. With additional probability $2^{1-q}$ the two shared sign patterns agree up to global sign. When both equations vanish, subtraction or addition then forces $g=1$. Conditional on both equations, admissibility has probability $1-O_m(1/r)$, since no nonzero combination of the equations has support of size at most two. The negative single-equation terms in the expansion on page 2 cost $O_m(1/r)$ in total. Each equation of the event $g=1$ uses $2h>2m$ labels and is independent of either single $L_j$. Hence
+\[
+ \E[s_U g]\ge 2^{1-q}/\binom Tq-O_m(1/r).
+\]
+Averaging $g$ over choices of the $2h$ labels preserves this lower bound. The actual Fourier weights may obey additional constraints.
+
+\newpage
+\head{05\quad REDUCTION}{One covariance remains for the short prefix}
+Use Cycle 07's auxiliary ensemble of a uniform marked class and uniform nonzero dilation. For each label use the smoothed interval indicator of mean $\alpha$ and Fourier norm below $16$ from that cycle. Let $\Delta_U$ be the all-label inclusion probability on $U$ at start zero minus the same probability with a uniform translation of the keys. The shift retains exactly those frequency tuples whose sum vanishes. By Fourier expansion and the Cycle 07 bound on linear-form zeros, set
+\[
+ \rho=\frac{2r^2\,16^T}{p},\qquad d_U=\Delta_U/\rho,\qquad |d_U|\le1\quad(|U|=T).
+\]
+This normalization is for the proof window. Page 6 reports raw contrasts for different diagnostic windows.
+
+\textbf{Sufficient condition.} At the proposed sizes, suppose eventually
+\[
+ \operatorname{Cov}_U(s_U,d_U)\le\alpha
+\]
+under uniform $T$-sets, for $(m,q)=(4,2),(6,5)$. Then the unshifted prefix has the Cycle 09 chosen-start guarantee at those sizes. In particular, for a common family one may take the least prime $p>10^{36} r^{103/6}$, with $r$ prime and sufficiently large. Four alone would need only power 12 under the corresponding condition. We have not proved this covariance inequality.
+
+\subh{Checking the error budget}
+Write $W=\binom{B-1}{q-1}(2^m\binom{B-q}{m-q})^2$ as in Cycle 08 and $\eta'=2r^2(16/\alpha)^{T-1}/p$. Translation gives relative inclusion error at most $\eta'$ through degree $T$. At start zero the same holds without translation for every degree up to $T-1$. For the disjoint square, use start zero below degree $T$ and the translated law at degree $T$. Transfer these terms by the unsigned bound from Cycle 08. The normalized error is at most $20 B\eta'$ eventually. All overlap terms have degree at most $3m\le T-1$ with grouping $m-2$.
+
+The omitted signed difference divided by $W$ is exactly
+\[
+ \frac{M\binom nT\rho}{W}
+ \left[(\E s_U)(\E d_U)+\operatorname{Cov}(s_U,d_U)\right].
+\]
+The bracket is at most $2\alpha$ under the hypothesis by page 3. The independent expectation of $H$ from page 2 is at most $2BW$ eventually by Cycle 08, so $M\binom nT\alpha^T\le 2BW$. The correction is thus at most $64B\eta'$. The combined error $84 B\eta'\le168\cdot16^{T-1}/10^{36}$ is below the allowance $5\cdot10^{-11}$ in Cycle 08. Its rank proof would apply by selecting the first passing marked tuple as there. In particular, a bounded sum of the lower-order weights on page 4 would suffice in place of $d_U$, since $r^{-1}=o(\alpha)$. Controlling the remaining interactions is essential.
+
+\newpage
+\head{06\quad EVIDENCE}{The nonzero-total term can change sign}
+\textbf{Exact diagnostic.} For hard windows of lengths $\lceil p/2\rceil$, $\lceil3p/4\rceil$ and $\lceil7p/8\rceil$, we counted the unshifted and uniformly translated inclusions on all marked classes and nonzero dilations. The table reports $\E_U[s_U\Delta_U]$ and its covariance part, scaled by $10^{12}$. The displayed values are rounded from rational counts. The panels are $(p,r)=(487,31)$ with 690 classes and $(929,43)$ with 798. The windows are much wider than those of the growing family.
+\begin{center}
+\begin{tabular}{rrrrrr}
+\toprule
+$m$ & $q$ & $T$ & Length & Total $\times10^{12}$ & Covariance $\times10^{12}$\\
+\midrule
+4&3&13&244&$-3877.34$&$148.37$\\
+4&3&13&366&$18165.96$&$-1077.94$\\
+4&3&13&427&$-257409.31$&$1546.79$\\
+6&5&19&465&$.684$&$.00120$\\
+6&5&19&697&$-49.192$&$.12945$\\
+6&5&19&813&$228.560$&$-1.37301$\\
+\bottomrule
+\end{tabular}
+\end{center}
+For the $q=m-2$ tests here, $T=n-1$. Generator changes act transitively on omitted positions, so the covariance vanishes exactly. This degeneracy disappears when two positions are omitted. In the latter cases the coefficients had both signs at four summands and were all negative at six. On the previous smaller panels, the complete four-summand singleton statistic at window length $\lceil3p/4\rceil$ had unshifted minus translated mean $-10.409$, $77.659$ and $2127.218$ in order of increasing field size. Zero cases were retained.
+
+\subh{Checks and scope}
+Subset inversion and a separate residue recurrence agreed exactly on all four mean coefficients. The replay checks window counts against bitsets on the smaller panels, and verifies multiplicative symmetry on the larger ones. These are internal controls. No large field or M31 census was repeated. The prior sufficient 99\% M31 quotas remain 1,852 for $(4,215)$ and 1,352 for $(6,36)$. Query complexity excludes selection, witness location and certification of absence.
+
+The \href{https://github.com/isogeny-labs/cryptanalysis/tree/b24b53450990a5a468938fdea658b890888212af/research/m31_one_witness_rank_20261215}{pinned PR} supplies the row model. Cycles 06--09 give the underlying modular-curve estimates, subset transfer and translation comparison. This note has not received external review.
+
+\textbf{Cycle 11.} Isolate the first possible interaction on $2h$ labels by averaging over the $q$ omitted classes. Test whether the actual weight correlates with a private signed zero sum. Keep interactions involving more than $2h$ labels separate. The degree cutoff alone cannot control those terms.
+\end{document}
