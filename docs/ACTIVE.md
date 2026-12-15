@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [x] Build a read-only rho distinguished-point monitoring dashboard (Codex, started 2026-12-11, branch codex/rho-dashboard, PR #2623).
 - [x] Add offline APS timing report (Codex, started 2026-12-14, branch codex/aps-timing-report-20261214, PR #2833)
 - [ ] Add a safe eccbias harness install without python-ecdsa while preserving existing research plans (Codex, started 2026-12-13, branch codex/eccbias-python-ecdsa-opt-in-20261213, PR #2739)
 - [ ] Cross-run collision scan for the local ECC2K-130 DP endpoint corpus: compare every archived run (local walker + RunPod contributor pods) against one incremental index, scheduled every 30 min (OpenCode, started 2026-12-11, branch ops/ecc2k130-collision-scan-20261211, PR #2639)
