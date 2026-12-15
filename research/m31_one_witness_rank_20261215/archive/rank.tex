@@ -1,0 +1,99 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,xcolor,hyperref}
+\usepackage[letterpaper,margin=0.88in]{geometry}
+\definecolor{ink}{HTML}{112D45}
+\definecolor{teal}{HTML}{006C69}
+\hypersetup{colorlinks=true,urlcolor=teal,pdftitle={Rank from one signed decomposition}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\newcommand{\head}[2]{{\sffamily\bfseries\color{teal}\small PRIME FIELDS\quad /\quad #1}\par
+{\sffamily\bfseries\color{ink}\LARGE #2}\par\vspace{2pt}\hrule\vspace{6pt}}
+\newcommand{\subh}[1]{\par{\color{teal}\sffamily\large\bfseries #1}\par}
+\newcommand{\F}{\mathbb F}
+\begin{document}
+\head{01\quad RANK ARGUMENT}{Rank from one signed decomposition}
+\textbf{Finding.} A per-column uniqueness condition gives a sufficient rank guarantee for a solver returning just one witness per target. Under this condition, $O(B\log B)$ uniform queries suffice for full factor-base rank with high probability. Finding a witness within the requested time remains open in the prime-field setting considered here.
+
+\subh{The precise model}
+Fix an odd prime-order group of order $r$, points $P_1,\ldots,P_B$, and $m\in\{4,6\}$. Use
+\[
+ V=\{v\in\{-1,0,1\}^{B}:|\operatorname{supp}v|=m\},\quad
+ S(v)=\sum_i v_iP_i,\quad N=|V|=2^m\binom Bm .
+\]
+A witness is a signed row with distinct columns. Orderings count once. A row is \emph{isolated} if it is the only row in $V$ with that group sum. Each column occurs in $D=2^m\binom{B-1}{m-1}=mN/B$ rows. Let $u$ be the minimum, over all columns, of the fraction of these $D$ rows that are isolated.
+
+\subh{A sufficient condition for arbitrary tie breaking}
+Suppose $u>1/2$. Sample fresh uniform targets, including the identity. For each nonempty fiber return any one valid row. For the current span $W\subseteq\F_r^B$ of codimension $d$, put
+\[
+ \kappa=(u-1/2)N/r. \qquad
+ \Pr(\text{rank increases}\mid W)\ \ge\ \kappa\,d/B .
+\]
+\textbf{Proof.} At least $d$ standard basis vectors $e_i$ lie outside $W$. For each such $i$, pair the rows containing $i$ by flipping sign $i$. Their difference is $\pm2e_i$, so at least one member of every pair lies outside $W$. At least $D/2-(1-u)D$ rows at $i$ are both isolated and outside $W$. Counting over $d$ indices counts each row at most $m$ times. The resulting distinct isolated rows have distinct targets. Each forces the returned row, regardless of how other fibers are handled. Divide by $r$ and substitute $D=mN/B$. \hfill$\square$
+
+Writing $d_t$ for the remaining deficiency gives $\mathbb E[d_t]\le B e^{-\kappa t/B}$. Hence
+\[
+ \Pr(d_t>0)\le B e^{-\kappa t/B},\qquad
+ \mathbb E[T_{\rm rank}]\le (B/\kappa)\sum_{j=1}^B 1/j .
+\]
+The first bound follows by conditional expectation and Markov's inequality. The second sums the waiting times at each deficiency. The stated order requires $\kappa$ bounded below uniformly. These results concern factor-base rank. They do not assume a cost for solving the linear system.
+\subh{A weaker solver contract for rank collection}
+The proof only uses the isolated rows. A randomized procedure may abstain on every other target if, conditional on the history, it returns each isolated row with probability at least $\eta$ when given its sum. Replace $\kappa$ by $\eta\kappa$. All attempts still count. An abstention conveys no certificate of absence. This weaker contract is sufficient for the alternative rank argument only.
+
+The row domain matters. If the solver can also return rows with repeated indices, uniqueness must be tested in that enlarged domain, or the solver must prioritize distinct-column solutions.
+\newpage
+\head{02\quad SCOPE}{When does the condition hold?}
+\subh{Uniform random factor bases}
+Here is one asymptotic case where the condition can be proved. Draw the $P_i$ independently and uniformly from the group. Fix $m\ge 3$ and $B\sim c r^{1/m}$ with $0<\lambda=2^mc^m/m!<1/2$. Then $N/r\to\lambda$. With probability tending to one, $u$ exceeds $1/2$ by a fixed positive margin. Conditioning on no identity point or duplicate up to sign preserves this conclusion, since their total probability is $O(B^2/r)$.
+
+\textbf{Proof.} For column $i$, let $X_i$ count ordered pairs $(v,w)\in V^2$ with $v_i\ne0$, $v\ne w$, and $S(v)=S(w)$. The number of nonisolated rows at $i$ is at most $X_i$. Each equality has probability $1/r$ by uniformity, so $\mathbb E X_i=D(N-1)/r$.
+
+To bound the variance, write the group elements as scalars relative to a generator for the proof. Two equality indicators are independent unless their nonzero difference vectors $v-w$ are proportional over $\F_r$. Each exceptional covariance is at most $1/r$. We count ordered pairs of such pairs with the same distinguished column $i$ in both first rows.
+
+Let $h$ be the common support size of the two differences. Each pair of rows can cancel in at most $k=\lfloor(2m-h)/2\rfloor$ additional positions, because every canceled position uses two nonzero entries. There are only $O_m(1)$ choices of coefficients and assignment to rows on a fixed difference support.
+\begin{itemize}
+\setlength{\itemsep}{3pt}
+\item If the support contains $i$, choosing it and both sets of canceled positions takes $O_m(B^{h-1+2k})=O_m(B^{2m-1})$ choices.
+\item Otherwise $i$ must cancel in each pair. This takes $O_m(B^{h+2k-2})$ choices when $k\ge1$ and is impossible when $k=0$.
+\end{itemize}
+Consequently $\operatorname{Var}X_i=O_m(B^{2m-1}/r)=O_{m,c}(B^{m-1})$. For fixed $\epsilon>0$ with $\lambda+\epsilon<1/2$, Chebyshev and a union bound give
+\[
+ \Pr\bigl(\exists i:\ X_i>(\lambda+\epsilon)D\bigr)=O_{m,c,\epsilon}(B^{2-m})=o(1).
+\]
+Thus $u\ge 1-\lambda-\epsilon$ with high probability. \hfill$\square$
+
+\subh{What this changes}
+For example $c=0.8$ at $m=4$ and $c=1$ at $m=6$ meet this sufficient condition. A fixed batch of $O(B\log B)$ queries now permits average query work $B^{1+o(1)}$ within $B^{2+o(1)}$ collection work. This changes the query policy. The original $B^{3/2}$-query policy still calls for $B^{1/2+o(1)}$ per query. Neither policy supplies the solver. A structured interval base needs its own analysis.
+\newpage
+\head{03\quad M31}{Exact counts and the remaining search cost}
+On $y^2=x^3+2x+14$ over $\F_{2^{31}-1}$, take the first $B$ liftable abscissae in increasing order. The group order is $r=2{,}147{,}505{,}293$. The full forward counts below include both signs, with no identity rows observed. The two nearest-integer sizes are $215$ and $36$.
+\begin{center}
+\begin{tabular}{rrrrrr}
+\toprule
+$m$ & $B$ & Signed rows & Isolated rows & Minimum $u$ & $\kappa$ \\
+\midrule
+4 & 128 & 170,688,000 & 157,618,488 & 91.882\% & 0.03329 \\
+4 & 215 & 1,385,085,040 & 726,653,172 & 52.074\% & 0.01338 \\
+6 & 36 & 124,658,688 & 118,067,724 & 94.166\% & 0.02564 \\
+\bottomrule
+\end{tabular}
+\end{center}
+The two-pass census costs $\Theta(B^m+p)$ work and $\Theta(p)$ bytes. This is a finite diagnostic. It cannot be charged as $B^{2+o(1)}$ preprocessing. The same rank condition at larger interval sizes is unproved. The bound on $\kappa$ is conservative, so these counts do not certify a fixed finite quota of $\lceil B^{3/2}\rceil$ queries.
+\subh{A barrier for generic group methods}
+Consider a fresh uniform target given by a random group label. Preprocessing is independent of the target. Suppose $P$ labels have been seen before the query, and there are $t$ further generic operations. In the standard opaque-label model, the probability of returning one correct signed witness is at most
+\[
+ \frac{(t+1)P+\binom{t+1}{2}+1}{r}.
+\]
+Indeed, simulate the target exponent as an indeterminate $X$. All new group expressions are affine in $X$. Assign random distinct labels to distinct formal expressions, reusing a label for an identical expression. Until an accidental equality, the transcript is independent of $X$. Each pair of distinct expressions involving a new label can coincide for at most one $X$. The final proposed row also fixes at most one $X$. A union bound gives the claim.
+
+With $P\le B^{2+o(1)}$ and constant nonempty probability, a complete solver therefore requires at least $B^{2-o(1)}$ expected generic work for $m=4$ and $B^{3-o(1)}$ for $m=6$. Truncating at a sufficiently large constant times the mean retains constant success by Markov's inequality. This bound concerns single-target opaque-label queries. Coordinate algorithms, shared batches and queries exposing scalar metadata require separate analysis.
+
+\subh{What remains to be found}
+The ordinary $2+2$ split scans $\Theta(B^2)$ pairs per miss. A materialized $3+3$ split already has $\Theta(B^3)$ triple entries. The open step is an exact coordinate method for $S_5$ or $S_7$ on the restricted domain, with all work for empty targets, signs, exceptional cases and witness recovery charged. The full budget must include preparation, linear algebra and final verification.
+
+{\small\href{https://github.com/isogeny-labs/cryptanalysis/blob/6837f39cd07f7db2e7549894b67bc3bb2fbdfd60/crates/prime-field-auxiliary-ic/src/bin/m31-fast.rs}{Isogeny Labs M31 curve and interval convention}
+\quad $\cdot$ \quad
+\href{https://github.com/isogeny-labs/cryptanalysis/blob/5445da26067a85011e59fa04c968c2e58a6fc621/research/prime_field_relation_next_20261211/six_term/REPORT.md}{Six-term study}
+\quad $\cdot$ \quad
+\href{https://eprint.iacr.org/2004/031}{Semaev (2004)}}
+\end{document}

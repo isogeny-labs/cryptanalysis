@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [x] Publish the [M31 one-witness rank argument and forward census](../research/m31_one_witness_rank_20261215/) (Codex, started 2026-12-15, branch codex/m31-one-witness-rank-20261215, PR #2934)
 - [x] Implement Arithmetic Tensor-Jet & Catalecticant Smoothness (ATJCS) Pure Algebraic Index Calculus in Rust (`suite/src/cryptanalysis/atjcs_tensor_jet_ic.rs` + `suite/tests/atjcs_tensor_jet_pure_ic.rs`): Jordan-Nilradical `0/1/2/3-LP` Catalecticant contraction under arbitrary Stepanov-Hasse multiplicities, division-polynomial & Hasse-jet synthesis, Z3 Golomb-8 & Cross-Polytope `S_32`/`S_64` bi-jet spectra, multi-threaded zero-buffer register-fused 64-bit Montgomery bipartite contraction, Kaltofen-Saunders Sparse Wiedemann over `Z/rZ`, and strict ordinary non-special curve gates (`j != 0, 1728`, `D_0 not in {-3, -4}`); `3/3` unit + `5/5` integration tests across `12..34`-bit cold solves & `48..52`-bit Quadrillion curve certificates pass (Antigravity, completed 2026-12-13, branch agy/atjcs-tensor-jet-pure-ic-20261212) [pcc:unverified]
 - [x] Package the toy Riemann–Roch norm and Macaulay degree comparison (Codex, started 2026-12-12, branch codex/rr-norm-macaulay-20261212, PR #2621).
 - [x] Reconcile archived IC timing and field-operation summaries (Codex, started 2026-12-14, branch codex/ic-evidence-20261214, PR #2790)
