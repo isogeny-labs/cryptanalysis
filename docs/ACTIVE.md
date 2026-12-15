@@ -1,6 +1,28 @@
 # Active research tasks
 
 ## Active items
+- [x] Identify harmonic measure support and strict boundary extrema in Lean (Codex, started 2026-12-12, branch codex/chebyshev-harmonic-support, PR #2717, follows #2716).
+- [x] Prove graph separation equivalent to determinant equality in Lean (Codex, started 2026-12-12, branch codex/chebyshev-graph-separation, PR #2716, follows #2715).
+- [x] Characterize equality in the deletion determinant inequality in Lean (Codex, started 2026-12-12, branch codex/chebyshev-deletion-equality, PR #2715, follows #2714).
+- [x] Prove log-submodularity of positive deletion determinants in Lean (Codex, started 2026-12-12, branch codex/chebyshev-deletion-inequality, PR #2714, follows #2713).
+- [x] Identify response pivots and prove path product invariance in Lean (Codex, started 2026-12-12, branch codex/chebyshev-pivot-products, PR #2713, follows #2712).
+- [x] Prove single-vertex harmonic measure and response updates in Lean (Codex, started 2026-12-12, branch codex/chebyshev-single-flux, PR #2712, follows #2711).
+- [x] Compare boundary response energies under nested enlargement in Lean (Codex, started 2026-12-12, branch codex/chebyshev-nested-flux, PR #2711, follows #2710).
+- [x] Determine the rational boundary response matrix in Lean (Codex, started 2026-12-12, branch codex/chebyshev-boundary-flux, PR #2710, follows #2709).
+- [x] Determine harmonic measure matrices and their nested projection laws in Lean (Codex, started 2026-12-12, branch codex/chebyshev-harmonic-measure, PR #2709, follows #2708).
+- [x] Prove the rational Dirichlet principle and maximum principle in Lean (Codex, started 2026-12-12, branch codex/chebyshev-harmonic-extension, PR #2708, follows #2707).
+- [x] Prove positive definiteness for arbitrary grounded quotient Laplacians in Lean (Codex, started 2026-12-12, branch codex/chebyshev-dirichlet-energy, PR #2707, follows #2706).
+- [x] Prove the grounded determinant formula for arbitrary principal deletions in Lean (Codex, started 2026-12-12, branch codex/chebyshev-principal-complements, PR #2706, follows #2705).
+- [x] Determine the three-vertex principal minors from effective resistances in Lean (Codex, started 2026-12-12, branch codex/chebyshev-triple-deletion, PR #2705, follows #2704).
+- [x] Relate two-row determinant updates to voltage transfer in Lean (Codex, started 2026-12-12, branch codex/chebyshev-voltage-transfer, PR #2704, follows #2703).
+- [x] Determine the rational Green matrix and effective resistances in Lean (Codex, started 2026-12-12, branch codex/chebyshev-green-matrix, PR #2703, follows #2702).
+- [x] Determine every signed cofactor of the rational quotient Laplacian in Lean (Codex, started 2026-12-12, branch codex/chebyshev-laplacian-cofactors, PR #2702, follows #2701).
+- [x] Determine the characteristic polynomial and determinant of the rational quotient operator in Lean (Codex, started 2026-12-12, branch codex/chebyshev-characteristic-polynomial, PR #2701, follows #2700).
+- [x] Prove the exact minimal polynomial of the rational quotient operator in Lean (Codex, started 2026-12-12, branch codex/chebyshev-minimal-polynomial, PR #2700, follows #2699).
+- [x] Classify diagonal signs and count inverse entries of each sign in Lean (Codex, started 2026-12-12, branch codex/chebyshev-inverse-rows, PR #2699, follows #2698).
+- [x] Determine inverse entries and signs for weighted quotient matrices in Lean (Codex, started 2026-12-12, branch codex/chebyshev-inverse-signs, PR #2698, follows #2697).
+- [x] Determine the rational eigenspace dimensions of quotient graphs in Lean (Codex, started 2026-12-12, branch codex/chebyshev-eigenspace-dimensions, PR #2697, follows #2696).
+- [x] Prove the spectral decomposition of weighted quotient graphs in Lean (Codex, started 2026-12-12, branch codex/chebyshev-spectral-projectors, PR #2696, follows #2695).
 - [ ] Add a safe eccbias harness install without python-ecdsa while preserving existing research plans (Codex, started 2026-12-13, branch codex/eccbias-python-ecdsa-opt-in-20261213, PR #2739)
 - [ ] Cross-run collision scan for the local ECC2K-130 DP endpoint corpus: compare every archived run (local walker + RunPod contributor pods) against one incremental index, scheduled every 30 min (OpenCode, started 2026-12-11, branch ops/ecc2k130-collision-scan-20261211, PR #2639)
 - [x] Fix the wolfSSL generator's unused ciphertext-length field reported by cppcheck (Codex, started 2026-12-12, branch codex/cryptanalysis-wolfssl-cppcheck-20261212, PR #2724)

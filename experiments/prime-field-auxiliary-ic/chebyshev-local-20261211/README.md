@@ -76,6 +76,28 @@ The [degree distribution](BlockHistograms.md) counts the target blocks at each e
 The [weighted quotient graph](WeightedQuotient.md) identifies the matrix and the simple support graph using triples of unit cosets.
 The [walk recurrence](QuotientWalks.md) counts walks into each block and gives a quadratic identity for the weighted quotient.
 The [closed walk formulas](WalkFormulas.md) determine every weighted power and its trace at arbitrary length.
+The [spectral decomposition](QuotientSpectrum.md) gives the rational projectors and a unique decomposition of each vector into eigenspace components.
+The [eigenspace dimensions](QuotientDimensions.md) identify projector traces with rational ranks and classify the vanishing cases.
+The [inverse formula](InverseEntries.md) gives both multiplication identities and the sign of every off-diagonal entry.
+The [complete inverse sign law](InverseRowCounts.md) classifies the diagonal and counts positive and negative entries in each row.
+The [minimal polynomial](MinimalPolynomial.md) identifies which factors occur and classifies all three possible degrees.
+The [characteristic polynomial](CharacteristicPolynomial.md) gives the exact multiplicities and explains why the determinant is always positive.
+The [Laplacian adjugate](LaplacianCofactors.md) gives the kernel and the common positive value of every signed cofactor.
+The [Green matrix](GreenMatrix.md) is the unique centered inverse and gives the effective resistance between any two distinct blocks.
+The [voltage transfer identity](VoltageTransfer.md) relates two-row determinants to potential differences and two-vertex principal minors.
+The [three-vertex deletion formula](TripleDeletion.md) expresses principal minors in terms of three pairwise resistances and gives a positive lower bound.
+The [complementary determinant identity](PrincipalComplements.md) covers arbitrary nonempty deletions and proves independence of the ground. [pcc:unverified]
+The [Dirichlet energy identity](DirichletEnergy.md) gives positive definiteness after any nonempty deletion and positivity of all grounded response determinants.
+The [Dirichlet principle](HarmonicExtension.md) gives uniqueness, strict energy minimality and boundary bounds for the harmonic extension.
+The [harmonic measure matrix](HarmonicMeasure.md) averages boundary values and obeys both projection laws for nested sets.
+The [Dirichlet-to-Neumann matrix](BoundaryFlux.md) maps boundary values to flux and gives the energy of the harmonic extension.
+The [nested boundary comparison](NestedFlux.md) identifies the energy increase and gives two conditions for equality.
+The [single-vertex update](SinglePivot.md) gives both rank-one differences and the exact energy increase from the new flux.
+The [pivot product formula](PivotDeterminant.md) identifies each inverse column and gives the determinant ratio for any insertion order.
+The [deletion determinant inequality](PivotSquare.md) gives log-submodularity on overlapping boundaries and an exact square for two new vertices.
+The [equality criterion](DeletionEquality.md) distinguishes zero and strict determinant differences by the response between the two nonshared parts.
+The [graph separation criterion](GraphSeparation.md) characterizes equality by connectivity after deleting the common boundary.
+The [harmonic support theorem](HarmonicSupport.md) identifies reachable boundary values and gives exact conditions for attaining their extrema.
 
 Let $K$ be any field with $2\ne0$. Write $P_0(T)=T$ and $P_{s+1}=2P_s^2-1$.
 Fix $s\ge0$ and four elements $x_i$ with $P_s(x_i)=1$ and $x_i^2\ne1$.
