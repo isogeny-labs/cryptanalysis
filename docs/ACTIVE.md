@@ -531,6 +531,8 @@
 
 - [x] Bound false acceptance for the P-256 quartic rank test (Codex, started 2026-12-13, branch codex/quartic-rank-screen-20261213) PR #2759. Frozen P-256 trial passed, deterministic rank remains open [pcc:unverified].
 
+- [x] Rule out the P-224 contact symmetry route and certify a conditional rank criterion (Codex, started 2026-12-13, branch codex/p224-actual-polynomial-20261213) PR #2768
+
 ## Blocked / questions
 
 - **Resolved 2026-12-12** (PR #2721 research gate): the owner approved withdrawing the two branch-local, unmerged claims; replacement claim PCC-20261212-bfea54 pins the evaluator and the exhaustive control record; `research-gate` passes locally.

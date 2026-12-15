@@ -1,4 +1,4 @@
-//! Rational contact stabilizers of the fixed P-256 plane quartic.
+//! Rational contact stabilizers of the fixed P-256 and P-224 plane quartics.
 use num_bigint::BigUint as N;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -368,9 +368,116 @@ fn assert_smooth(p: &N, h: &Form) {
     }
     assert_eq!(f.len(), 1, "repeated discriminant root");
 }
+fn p224_form(p: &N) -> (Form, [N; 2]) {
+    let q = read(
+        "p224_jacobian_prerequisites",
+        "23eb32da9768c8b34ca936f4b9e7544762a1056824d8cc4b0b6214c3de3616f6",
+    );
+    let data = read(
+        "p224_descended_quartic",
+        "9443194d25b7090998946b1486276ba245b88c254668e1a04cb701d7dcad1365",
+    );
+    let dec = |x: &Value| x.as_str().unwrap().parse::<N>().unwrap();
+    assert_eq!(dec(&q["field_prime"]), *p);
+    assert_eq!(dec(&data["field"]["p"]), *p);
+    let pts = [0usize, 1].map(|i| {
+        let v = &q["points"][i]["projective_xyz"];
+        assert_eq!(dec(&v[0]), zero());
+        assert_eq!(dec(&v[2]), one());
+        dec(&v[1])
+    });
+    let mut f = Form::new();
+    for row in data["terms"].as_array().unwrap() {
+        let [i, j, k]: [usize; 3] = serde_json::from_value(row["exponents_xyz"].clone()).unwrap();
+        assert_eq!(i + j + k, 4);
+        assert!(f.insert((j, k), dec(&row["coefficient"])).is_none());
+    }
+    (f, pts)
+}
+// Pocklington with a single known prime factor larger than sqrt(n).
+fn certify_step(n: &N, q: &N) -> N {
+    let k = n - one();
+    assert_eq!(&k % q, zero());
+    assert!(q * q > *n);
+    (2u32..1000)
+        .map(N::from)
+        .find(|a| {
+            a.modpow(&k, n) == one() && (a.modpow(&(&k / q), n) + n - one()).modinv(n).is_some()
+        })
+        .unwrap()
+}
+fn prime_factor(out: &mut String) -> N {
+    let mut q = N::from(97911833u32);
+    assert!((2..=10000u32).all(|d| &q % d != zero()));
+    for s in [
+        "3644673204770657",
+        "203790284848123205080543111",
+        "177594041488131583478651368420021457",
+    ] {
+        let n = s.parse::<N>().unwrap();
+        let a = certify_step(&n, &q);
+        writeln!(out, "prime={n} q={q} witness={a}").unwrap();
+        q = n;
+    }
+    q
+}
+/// Check the rational contact stabilizer and the conditional trace candidate.
+///
+/// # Panics
+/// On input, prime certificate, or stabilizer mismatch.
+pub fn p224_report() -> String {
+    use num_bigint::BigInt as I;
+    let p = num("0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF000000000000000000000001");
+    let n = num("0xFFFFFFFFFFFFFFFFFFFFFFFFFFFF16A2E0B8F03E13DD29455C5C2A3D");
+    let (f, pts) = p224_form(&p);
+    let h = normalize(&f, pts, &p);
+    let mut out = String::new();
+    for ((i, j), v) in &h {
+        writeln!(out, "u^{i} v^{j} = {v}").unwrap();
+    }
+    let maps = candidates(&h, &p);
+    assert_eq!(maps.len(), 6);
+    for (s, a) in maps {
+        let ok = transform(&h, s, &a, &p) == h;
+        writeln!(out, "swap={s} a={a} preserves={ok}").unwrap();
+        assert_eq!(ok, !s && a == one());
+    }
+    let q = prime_factor(&mut out);
+    let m = (&p + one()) * 2u8 - &n;
+    assert_eq!(&m % &q, zero());
+    assert_ne!(&m % q.pow(2), zero());
+    assert_ne!(&p % &q, one());
+    assert!(q.pow(2) > 144u8 * &p);
+    writeln!(out, "m={m} cofactor={}", &m / &q).unwrap();
+    let t = I::from(&p + one()) - I::from(m);
+    let mut l = vec![I::from(1)];
+    for _ in 0..3 {
+        let mut next = vec![I::default(); l.len() + 2];
+        for (i, v) in l.iter().enumerate() {
+            next[i] += v;
+            next[i + 1] -= v * &t;
+            next[i + 2] += v * I::from(p.clone());
+        }
+        l = next;
+    }
+    writeln!(out, "conditional cube only: trace={t} L={l:?}").unwrap();
+    out
+}
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn p224_contact_mutation() {
+        let p = num("0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF000000000000000000000001");
+        let (f, mut pts) = p224_form(&p);
+        pts[0] += one();
+        assert!(std::panic::catch_unwind(|| normalize(&f, pts, &p)).is_err());
+    }
+    #[test]
+    #[should_panic]
+    fn changed_factor() {
+        certify_step(&N::from(31u8), &N::from(7u8));
+    }
     #[test]
     #[should_panic(expected = "singular cubic")]
     fn singular() {
