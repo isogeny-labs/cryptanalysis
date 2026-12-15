@@ -177,6 +177,54 @@ class GatewayCase(TempCase):
             {"Authorization": "Bearer " + token})
         self.assertEqual(status, 400)
 
+    def test_retry_after_lost_ack_accepts_a_grown_batch(self):
+        """The 2026-12-13 stall: the gateway accepted a batch, its
+        acknowledgement timed out, and the client's retry at the same offset
+        carried the acknowledged bytes plus everything written since. That
+        longer body was a permanent 409, so no later batch could land."""
+        status, body = self.request("POST", "/v1/register", b"",
+                                    {"X-Join-Token": JOIN_TOKEN})
+        self.assertEqual(status, 201)
+        run, token = body["run_id"], body["token"]
+        auth = {"Authorization": "Bearer " + token}
+
+        first = b"".join(dp_record(run, i) for i in range(3))
+        status, body = self.request("POST", f"/v1/runs/{run}/dps?offset=0",
+                                    first, auth)
+        self.assertEqual(status, 201)
+        self.assertEqual(body["cursor"], len(first))
+
+        grown = first + dp_record(run, 3)
+        status, body = self.request("POST", f"/v1/runs/{run}/dps?offset=0",
+                                    grown, auth)
+        self.assertEqual(status, 201)
+        self.assertEqual(body["records"], 1)
+        self.assertEqual(body["cursor"], len(grown))
+        suffix = dp_record(run, 3)
+        digest = hashlib.sha256(suffix).hexdigest()
+        archived = (self.nas / "archive" / "runs" / f"{run:05d}" / "batches"
+                    / f"{len(first):016d}-{digest}.bin")
+        self.assertEqual(archived.read_bytes(), suffix)
+
+        # Repeating the grown body is now an exact duplicate.
+        status, body = self.request("POST", f"/v1/runs/{run}/dps?offset=0",
+                                    grown, auth)
+        self.assertEqual(status, 200)
+        self.assertTrue(body["duplicate"])
+        self.assertEqual(body["cursor"], len(grown))
+
+        # The next record lands at the server cursor.
+        status, body = self.request("POST", f"/v1/runs/{run}/dps?offset={len(grown)}",
+                                    dp_record(run, 4), auth)
+        self.assertEqual(status, 201)
+        self.assertEqual(body["cursor"], len(grown) + 32)
+
+        # A body that does not extend the acknowledged bytes is still refused.
+        conflict = dp_record(run, 9) + dp_record(run, 10)
+        status, body = self.request("POST", f"/v1/runs/{run}/dps?offset=0",
+                                    conflict, auth)
+        self.assertEqual(status, 409)
+
     def test_checkpoint_round_trip(self):
         status, body = self.request("POST", "/v1/register", b"",
                                     {"X-Join-Token": JOIN_TOKEN})

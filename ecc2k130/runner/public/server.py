@@ -263,12 +263,35 @@ class Handler(BaseHTTPRequestHandler):
                 return self.fail(507, "gateway staging disk is nearly full")
             digest = hashlib.sha256(data).hexdigest()
             if suffix == "dps":
-                prior = db.execute("SELECT sha256,size FROM batches WHERE run_id=? AND offset=?",
-                                   (run_id, offset)).fetchone()
-                if prior:
+                while True:
+                    prior = db.execute(
+                        "SELECT sha256,size,path FROM batches WHERE run_id=? AND offset=?",
+                        (run_id, offset)).fetchone()
+                    if not prior:
+                        break
                     if prior["sha256"] == digest and prior["size"] == len(data):
                         return self.respond(200, {"ok": True, "duplicate": True,
                                                   "cursor": row["cursor"]})
+                    # A retry after a lost acknowledgement resends the same
+                    # offset, but the DP file kept growing in the meantime,
+                    # so the retried body is the acknowledged batch plus a
+                    # new suffix. Accepting only an exact repeat left the
+                    # client retrying a longer body forever (HTTP 409 on
+                    # every attempt). If the stored batch is an exact
+                    # prefix of this body, store just the suffix.
+                    stored = self.server.state / prior["path"]
+                    try:
+                        acknowledged = stored.read_bytes()
+                    except OSError:
+                        return self.fail(503, "acknowledged DP batch is unreadable")
+                    if (len(acknowledged) < len(data)
+                            and hashlib.sha256(acknowledged).hexdigest() == prior["sha256"]
+                            and data.startswith(acknowledged)):
+                        data = data[len(acknowledged):]
+                        offset += len(acknowledged)
+                        count = len(data) // 32
+                        digest = hashlib.sha256(data).hexdigest()
+                        continue
                     return self.fail(409, "offset already holds different bytes")
                 if offset != row["cursor"]:
                     return self.fail(409, "offset does not equal server cursor")
