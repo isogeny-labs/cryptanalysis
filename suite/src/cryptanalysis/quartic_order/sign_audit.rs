@@ -2,12 +2,12 @@
 use super::{geometry, num, one, params, read, z, Curve, Value, N};
 use num_bigint::BigInt as I;
 use std::collections::BTreeMap;
-type F = [N; 3];
+pub(super) type F = [N; 3];
 type Poly = BTreeMap<[usize; 3], F>;
-fn base(a: N) -> F {
+pub(super) fn base(a: N) -> F {
     [a, z(), z()]
 }
-fn decode(v: &Value, p: &N) -> F {
+pub(super) fn decode(v: &Value, p: &N) -> F {
     assert_eq!(v.as_array().unwrap().len(), 3);
     std::array::from_fn(|i| {
         let part = |key: &str| {
@@ -21,12 +21,12 @@ fn decode(v: &Value, p: &N) -> F {
         part("a")
     })
 }
-struct Field {
-    p: N,
-    b: N,
+pub(super) struct Field {
+    pub(super) p: N,
+    pub(super) b: N,
 }
 impl Field {
-    fn mul(&self, a: &F, b: &F) -> F {
+    pub(super) fn mul(&self, a: &F, b: &F) -> F {
         let mut c: [N; 5] = std::array::from_fn(|_| z());
         for (i, x) in a.iter().enumerate() {
             for (j, y) in b.iter().enumerate() {
@@ -40,10 +40,10 @@ impl Field {
         }
         std::array::from_fn(|i| &c[i] % &self.p)
     }
-    fn sum(&self, a: &F, b: &F) -> F {
+    pub(super) fn sum(&self, a: &F, b: &F) -> F {
         std::array::from_fn(|i| (&a[i] + &b[i]) % &self.p)
     }
-    fn frob(&self, a: &F) -> F {
+    pub(super) fn frob(&self, a: &F) -> F {
         let mut x = base(one());
         for j in (0..self.p.bits()).rev() {
             x = self.mul(&x, &x);
@@ -53,13 +53,13 @@ impl Field {
         }
         x
     }
-    fn check(&self) {
+    pub(super) fn check(&self) {
         let w = [z(), one(), z()];
         let t = self.frob(&w);
         assert_ne!(t, w);
         assert_eq!(self.frob(&self.frob(&t)), w);
     }
-    fn nonsingular(&self, m: &[Vec<F>]) -> bool {
+    pub(super) fn nonsingular(&self, m: &[Vec<F>]) -> bool {
         let mut d = base(z());
         for i in 0..3 {
             for (j, k, sign) in [
