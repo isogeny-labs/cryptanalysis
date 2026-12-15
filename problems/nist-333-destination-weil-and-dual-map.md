@@ -115,3 +115,13 @@ no NIST backend until the global correspondence and transpose exist.
 coordinate matrices and marked lines when present, plus an exact
 Khuri–Makdisi arithmetic handoff. The frozen marking and executable Sage
 receipt remain missing, so the problem is unresolved.
+
+2026-12-15: the marked polarized quotient was identified geometrically in
+draft PR #2929, with the negative central Frobenius cocycle. A new explicit
+point-map attempt is tracked by draft PR #2932. Its proposed differential
+sign selector compares the derivative of the coordinate-input source Kummer
+map with the Abel differential at each Tian lift. The existing rank-six
+Tian jets do not perform this comparison. The sign selector, generic root
+extraction, exceptional charts, and dual remain unimplemented. See
+`research/p224_gradient/REPORT.md` for the exact conditional identity and
+the 23-pair acceptance gate. [pcc:unverified]

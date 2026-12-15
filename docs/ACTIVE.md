@@ -2,6 +2,7 @@
 
 ## Active items
 - [x] Compare intrinsic P-224 quotient gradients with the marked quartic (Codex, branch codex/p224-gradient-marking) PR #2929
+- [ ] Construct a coordinate-input P-224 signed correspondence using the gradient differential and Tian fibers, including exceptional charts (Codex, started 2026-12-15, branch codex/p224-differential-sign; tracking draft PR #2932) [pcc:unverified]
 - [x] Locate the P-224 trace discrepancy across cubic descent (Codex, branch codex/p224-sign-audit) PR #2927
 - [x] Test the P-224 quotient for a triple point at the rational bitangent (Codex, started 2026-12-13, branch codex/p224-triple-point-20261213) PR #2784
 - [x] Recover ternary translation matrices from P-224 residual fibers (Codex, started 2026-12-13, branch codex/p224-translation-20261213) PR #2783

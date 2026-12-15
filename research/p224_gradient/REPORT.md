@@ -46,7 +46,7 @@ Use columns (P₁,Q₁,P₂,Q₂,P₃,Q₃) and the three rows
     0 1 0 1 1 0
     0 0 1 1 0 1
 
-from rowsP224ZeroIncidence. The code works on rY²=X³−3X+b
+[pcc:unverified] From rowsP224ZeroIncidence. The code works on rY²=X³−3X+b
 with r the pinned nonsquare and Y=y/u, u²=r. This is the rational
 twist model. Over F_(p²) the substitution identifies it with E.
 The nine flexes are verified on the curve with the entire addition
@@ -63,7 +63,7 @@ either elliptic model gives the same marked quotient.
 
 ## 2. The trilinear form
 
-The plane embedding realizes |3O|. Each translation by a flex
+[pcc:unverified] The plane embedding realizes |3O|. Each translation by a flex
 preserves this system and therefore extends projectively. For each
 of the nine translations the nine required flex images give a
 one-dimensional linear solution space for its matrix. This proves
@@ -153,7 +153,7 @@ coordinates and Q is the column of three basis conics, then
 
     Qᵀ adj(B) Q = 0
 
-on D. Indeed evaluation gives a tangent hyperplane of the
+[pcc:unverified] On D, evaluation gives a tangent hyperplane of the
 Veronese conic, or zero, as is immediate in the basis of squares
 and mixed product. The verifier expands this dual equation for
 each difference. In every case the X⁴ coefficient is nonzero
@@ -176,7 +176,7 @@ projectivity. The verifier uses determinant brackets and retains
 
     (λ²−λ+1)³ / (λ²(λ−1)²).
 
-This is invariant under the six reorderings of a cross ratio.
+[pcc:unverified] This is invariant under the six reorderings of a cross ratio.
 All denominators are checked nonzero. The sorted 15 values
 form an invariant of the unordered six points. The 63 multisets
 are pairwise different in the cubic field, hence also over its
@@ -215,7 +215,7 @@ while the original rational polarized identification fails.
 
 ## Limitations and controls
 
-The result proves existence and the field of definition of the
+[pcc:unverified] The result proves existence and the field of definition of the
 marked polarized identification. It does not implement an explicit
 pointwise map. It is a mathematical argument with exact finite
 checks and standard theorems, pending independent review. It
@@ -227,3 +227,50 @@ replay passed 25 tests and reproduced the five transcripts
 contact, triples, jets, sign and gradient. Strict Clippy passed
 in the isolated module harness. The original artifacts and
 workspace-root pins were left unchanged.
+
+## Point-map continuation, 2026-12-15
+
+[pcc:unverified] The geometric certificate suggests a differential
+test to orient Tian's two divisor lifts at a general source point.
+This criterion is not yet implemented. Work over F_(p²) or an
+even-degree extension, as section 6 rules out a polarized
+identification over F_p.
+
+Let q:E³→A be the selected quotient and φ:A→J(C) a geometric
+polarized identification. Let κ:J(C)→K(J(C)) be the level-two Kummer
+map. The current source evaluator computes F=κ∘φ∘q, so a generic
+Tian fiber gives D and −D. In invariant tangent frames let
+L=d(φ∘q)_0. Since a homomorphism has translation-invariant
+differential, for every source point x and invariant tangent v,
+
+    dF_x(v) = dκ_D(Lv).
+
+At −D the right side has the opposite sign after translation
+identifies tangent spaces. A nonzero derivative therefore selects
+one lift when L is fixed. The gradient matrix in `expected.txt`
+determines L projectively. Fix its remaining scalar and transpose
+convention with one independently oriented fixture and the displayed
+identity. Reuse that calibration only after checking that gradient
+and Tian coordinates describe the same quotient and Kummer frame.
+
+For a divisor with three distinct affine points `(x_i,y_i)` on
+`F(X,Y,1)=0`, take canonical differentials `(1,X,Y)dX/F_Y`.
+The Abel differential has column i equal to
+`(1,x_i,y_i)/F_Y(x_i,y_i)`. It converts derivatives of symmetric
+divisor coordinates to invariant Jacobian tangents. Differentiate
+the existing polynomial source good-coordinate formulas for `dF_x`
+and the eight destination good functions for `dκ_D`, comparing them
+on one nonzero projective pivot chart.
+
+[pcc:unverified] The exact jet code currently differentiates the Tian equations in
+divisor coordinates. Its rank-six check proves the retained
+candidates are isolated and reduced, but supplies neither the Abel
+conversion nor the source-to-Kummer differential comparison. The
+next executable gate is to calculate both residuals on every one
+of the 23 oriented pairs, accept exactly one sign per pair, then
+test held-out coordinate-input points without their construction
+scalars or orientation labels. Mutate the calibration sign, gradient
+matrix, and one source good coordinate. Finite success would still
+leave generic graph elimination, Kummer ramification at two-torsion,
+the Tian localization boundary, and exceptional divisor charts
+open. No global map or dual composition is claimed.
