@@ -438,6 +438,7 @@ pub mod factor;
 pub mod jets;
 pub mod rank;
 pub mod residual;
+pub mod sign_audit;
 pub mod restriction;
 pub mod translation;
 pub mod triples;

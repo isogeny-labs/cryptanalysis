@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [x] Locate the P-224 trace discrepancy across cubic descent (Codex, branch codex/p224-sign-audit) PR #2927
 - [x] Test the P-224 quotient for a triple point at the rational bitangent (Codex, started 2026-12-13, branch codex/p224-triple-point-20261213) PR #2784
 - [x] Recover ternary translation matrices from P-224 residual fibers (Codex, started 2026-12-13, branch codex/p224-translation-20261213) PR #2783
 - [x] Construct intrinsic quotient polarization evaluations on P-224 (Codex, started 2026-12-13, branch codex/p224-quotient-values-20261213) PR #2782
