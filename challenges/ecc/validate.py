@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 import generate as g  # noqa: E402  (stdlib-only helper module)
+from extfield import Curve as ExtCurve, Field as ExtField  # noqa: E402
 
 CURVE_DIR = ROOT / "curves"
 
@@ -110,13 +111,116 @@ def full_factor(n):
     return facs if m == 1 else None
 
 
+# Extension records reduce to y^2 = x^3 + a2 x^2 + a4 x + a6 with a1 = a3 = 0.
+EXT_MODELS = {
+    "short-weierstrass": lambda F, a, b: (F.zero, F.from_int(a), F.from_int(b)),
+    "char3-ordinary": lambda F, a, b: (F.from_int(a), F.zero, F.from_int(b)),
+    "char3-supersingular": lambda F, a, b: (F.zero, F.one, F.from_int(b)),
+}
+
+# ord(G) needs #E factored; above this the records are left partially checked
+# rather than silently claimed (see the note in main()).
+EXT_ORDER_BITS = 64
+
+
+def check_extension_record(rec):
+    """Invariants for an F_p^n record.
+
+    `subgroup_order` must be the *actual* order of the stored G, as for the
+    prime-field records (validate.py's finding-10 guard). Note that
+    `[subgroup_order]G == O` is necessary and NOT sufficient: when ord(G)
+    divides a too-large recorded value, annihilation holds anyway. 17 of the 18
+    records this check first caught passed annihilation while their recorded
+    order was wrong, so the order itself is recomputed.
+    """
+    errs = []
+    cid = rec.get("id", "?")
+    field = rec["field"]
+
+    def err(msg):
+        errs.append(f"{cid}: {msg}")
+
+    model = rec.get("model")
+    if model not in EXT_MODELS:
+        err(f"unhandled extension model {model!r}")
+        return errs
+
+    p = I(field["characteristic"])
+    try:
+        F = ExtField(p, [I(c) for c in field["modulus"]])
+    except ValueError as exc:
+        err(f"defining modulus rejected: {exc}")
+        return errs
+    if F.n != int(field["degree"]):
+        err(f"modulus degree {F.n} does not match field.degree {field['degree']}")
+        return errs
+    if I(field["cardinality"]) != p ** F.n:
+        err("field.cardinality is not p^degree")
+
+    a2, a4, a6 = EXT_MODELS[model](F, I(rec.get("a", "0x0")), I(rec.get("b", "0x0")))
+    E = ExtCurve(F, a2, a4, a6)
+    order = I(rec["group_order"])
+    sub = I(rec["subgroup_order"])
+    cof = I(rec["cofactor"])
+
+    try:
+        G = (F.elt([I(c) for c in rec["generator"]["x"]]),
+             F.elt([I(c) for c in rec["generator"]["y"]]))
+    except ValueError as exc:
+        err(f"generator coordinates rejected: {exc}")
+        return errs
+    if not E.on_curve(G):
+        err("generator is not on the curve")
+        return errs
+
+    if sub * cof != order:
+        err(f"subgroup_order * cofactor != group_order ({sub} * {cof} != {order})")
+
+    # Hasse, with q = p^n.
+    q = p ** F.n
+    t = q + 1 - order
+    if t * t > 4 * q:
+        err(f"trace {t} violates the Hasse bound for q = {q}")
+
+    if E.mul(order, G) is not None:
+        err("[group_order]G != O: the recorded group order or the generator is wrong")
+        return errs
+
+    if field.get("cardinality_bits", 10**9) < EXT_ORDER_BITS:
+        factors = full_factor(order)
+        if factors is None:
+            err("could not factor group_order, so ord(G) was not verified")
+            return errs
+        actual = E.point_order(G, order, factors)
+        if actual != sub:
+            err(f"subgroup_order {sub} is not ord(G) = {actual}")
+        if cof != order // actual:
+            err(f"cofactor {cof} is not #E/ord(G) = {order // actual}")
+        target = rec.get("target")
+        if target and not errs:
+            try:
+                T = (F.elt([I(c) for c in target["x"]]),
+                     F.elt([I(c) for c in target["y"]]))
+            except ValueError as exc:
+                err(f"target coordinates rejected: {exc}")
+                return errs
+            if not E.on_curve(T):
+                err("target is not on the curve")
+            elif E.mul(actual, T) is not None:
+                err("target is not annihilated by ord(G), so it is outside <G>")
+
+    return errs
+
+
 def check_record(rec):
     """Return a list of violation strings for one record (empty == pass)."""
     errs = []
     cid = rec.get("id", "?")
     field = rec.get("field", {})
+    if field.get("type") == "extension":
+        return check_extension_record(rec)
     if field.get("type") != "prime" or rec.get("model") != "short-weierstrass":
-        return errs  # only prime-field short Weierstrass is in scope here
+        return errs  # binary fields are still out of scope here
 
     p = I(field["characteristic"])
     a = I(rec["a"])
@@ -209,6 +313,8 @@ def main():
     files = sorted(CURVE_DIR.glob("*.json"))
     total = 0
     prime_sw = 0
+    ext_full = 0      # extension records whose ord(G) was recomputed
+    ext_partial = 0   # extension records too large to factor #E for ord(G)
     checked_dlp = 0
     all_errs = []
     for f in files:
@@ -222,18 +328,27 @@ def main():
                 ff = full_factor(sub)
                 if ff is not None and max(ff) <= BSGS_PRIME_LIMIT:
                     checked_dlp += 1
+        if field.get("type") == "extension":
+            if field.get("cardinality_bits", 10**9) < EXT_ORDER_BITS:
+                ext_full += 1
+            else:
+                ext_partial += 1
         errs = check_record(rec)
         all_errs.extend(errs)
 
     print(f"records scanned:            {total}")
     print(f"prime-field short-Weierstrass: {prime_sw}")
+    print(f"extension, ord(G) recomputed:  {ext_full}")
+    print(f"extension, ord(G) NOT checked: {ext_partial}  "
+          f"(#E >= 2^{EXT_ORDER_BITS}; on-curve, Hasse, [#E]G = O and "
+          f"subgroup_order * cofactor == #E still checked)")
     print(f"open targets proven in <G> by full DLP: {checked_dlp}")
     if all_errs:
         print(f"\nVIOLATIONS: {len(all_errs)}", file=sys.stderr)
         for e in all_errs:
             print(f"  {e}", file=sys.stderr)
         return 1
-    print(f"all {prime_sw} prime-field records pass the invariants")
+    print(f"all {prime_sw} prime-field and {ext_full} extension records pass the invariants")
     return 0
 
 
