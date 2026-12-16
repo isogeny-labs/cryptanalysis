@@ -1118,7 +1118,8 @@ fn solve_ic_cfg(curve: Curve, g: Pt, q: Pt, d: usize, seed: u64, cfg: Cfg) -> (u
         }
         if cfg.stop_d_isolated { if let Some(k) = d_isolated(&basis) { early = true; break 'solve k; } }
         if basis.len() >= ncols { break 'solve u64::MAX; }
-        if trials > 400 * ncols as u64 + 20000 { panic!("trial cap exceeded"); }
+        if trials.is_multiple_of(1_000_000) { eprintln!("progress trials={trials} rank={}/{} rows={rows_total}", basis.len(), ncols); }
+        if trials > 2_000_000_000 { panic!("trial cap exceeded"); }
     };
     let k = if early { k_hat } else {
         // Gauss-Jordan: reduce the forward-eliminated basis to reduced echelon form, then read the solution.
@@ -1225,6 +1226,121 @@ fn summarise(input: &str) -> String {
     } }
     out
 }
+
+// ---------------------------------------------------------------------------
+// Lab-curve cells (experiments/ic-candidate-catalog/curves.yaml): M31 lab curve
+// y^2 = x^3 + 2x + 14 over p = 2^31 - 1, prime order; M61 lab curve y^2 = x^3 + 3
+// over p = 2^61 - 1 with a prime-order subgroup of order 157632877033 inside a
+// group of cofactor 14627932 (so its base points cannot be placed inside the
+// target group by the split-graph construction: `bench` only).
+// ---------------------------------------------------------------------------
+struct Cell { tag: &'static str, curve: Curve, g: Pt, d: usize }
+
+fn canonical(tag: &str) -> (Curve, Pt) {
+    match tag {
+        "m31" => {
+            let c = Curve { p: 2147483647, a: 2, b: 14, r: 2147505293 };
+            let g = Pt::Aff(1, 0x308b9c5e);
+            (c, g)
+        }
+        "m61" => {
+            let c = Curve { p: 2305843009213693951, a: 0, b: 3, r: 157632877033 };
+            let g = Pt::Aff(0x1182ce380ea2df6, 0x1a5b9650fcaf275d);
+            (c, g)
+        }
+        _ => panic!("unknown cell tag {tag}"),
+    }
+}
+
+fn cell(tag: &str, d: usize) -> Cell {
+    let (curve, g) = canonical(tag);
+    // registry checks: generator on the curve, of the recorded order
+    let mut ops = Ops::default();
+    match g {
+        Pt::Aff(x, y) => {
+            let f = curve.fp();
+            assert_eq!(f.mul(y, y, &mut ops), f.add(f.add(f.mul(f.mul(x, x, &mut ops), x, &mut ops), f.mul(curve.a, x, &mut ops), &mut ops), curve.b, &mut ops), "generator not on curve");
+        }
+        Pt::Inf => panic!("generator at infinity"),
+    }
+    assert_eq!(curve.mul(curve.r, g, &mut ops), Pt::Inf, "generator order mismatch");
+    Cell { tag: tag.to_string().leak(), curve, g, d }
+}
+
+fn rel_key(idxs: &[usize], signs: &[i8]) -> Vec<u8> {
+    let mut k: Vec<u8> = idxs.iter().map(|&v| v as u8).collect();
+    k.extend(signs.iter().map(|&v| v as u8));
+    k
+}
+
+/// `bench`: run `n_trials` trials of a walk `R_t = R_{t-1} + m_t G`, `m_t in {1,3,9,27}` (keyed on trial and seed),
+/// on one fixture; report rows, distinct rows, counted field operations and nanoseconds per trial.
+fn bench(c: &Cell, n_trials: u64, seed: u64, _cfg: Cfg) -> String {
+    let mut ops = Ops::default();
+    let (sg, setup) = build_split_graph(c.curve, c.d, seed);
+    ops.merge(setup);
+    let mults = [1u64, 3, 9, 27];
+    let mut steps = [Pt::Inf; 4];
+    for i in 0..4 { steps[i] = c.curve.mul(mults[i], c.g, &mut ops); }
+    let mut cur = steps[0];
+    let mut rows = 0u64;
+    let mut distinct: std::collections::BTreeSet<Vec<u8>> = std::collections::BTreeSet::new();
+    let t0 = std::time::Instant::now();
+    for trial in 1..=n_trials {
+        if trial > 1 {
+            let mut z = trial.wrapping_add(seed).wrapping_mul(0x9e3779b97f4a7c15);
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+            cur = c.curve.add(cur, steps[((z >> 32) as usize) % 4], &mut ops);
+            if cur == Pt::Inf { cur = steps[0]; }
+        }
+        let rels2 = solve_m2_all4_qq(&sg, cur, &mut ops);
+        let mut any = false;
+        for (idxs, signs) in &rels2 { any = true; rows += 1; distinct.insert(rel_key(idxs, signs)); }
+        if !any {
+            let rels3 = solve_m3_all8_shifted_m2(&sg, cur, &mut ops);
+            for (idxs, signs) in &rels3 { rows += 1; distinct.insert(rel_key(idxs, signs)); }
+        }
+    }
+    let dt = t0.elapsed().as_nanos();
+    format!("{{\"cell\":\"{}\",\"p\":{},\"d\":{},\"seed\":{},\"trials\":{},\"rows\":{},\"distinct\":{},\"adds\":{},\"muls\":{},\"invs\":{},\"ns\":{},\"ns_per_trial\":{}}}",
+        c.tag, c.curve.p, c.d, seed, n_trials, rows, distinct.len(), ops.adds, ops.muls, ops.invs, dt, dt / n_trials.max(1) as u128)
+}
+
+/// `drift-one`: the drift panel on one lab-curve cell (same output schema as `drift`).
+fn drift_one(c: &Cell, n_fixtures: usize, n_targets: usize, cfgs: &[(String, Cfg)]) -> Vec<String> {
+    let mut out = Vec::new();
+    for fi in 0..n_fixtures {
+        let seed = 20261215u64 * 1000 + c.curve.p.wrapping_mul(31).wrapping_add(fi as u64 * 7919 + c.d as u64);
+        for ti in 0..n_targets {
+            let k_true = 1 + ((fi as u64 * 1000003 + ti as u64 * 997 + 137) % (c.curve.r - 1));
+            let mut dummy = Ops::default();
+            let q = c.curve.mul(k_true, c.g, &mut dummy);
+            for (name, cfg) in cfgs {
+                let t0 = std::time::Instant::now();
+                let (k, trials, rows, early) = solve_ic_cfg(c.curve, c.g, q, c.d, seed, *cfg);
+                assert_eq!(k, k_true, "wrong log: cell={} fi={} ti={} cfg={}", c.tag, fi, ti, name);
+                out.push(format!("{{\"p\":{},\"d\":{},\"fixture\":{},\"target\":{},\"cfg\":\"{}\",\"trials\":{},\"rows\":{},\"early\":{},\"distinct\":{},\"ns\":{}}}", c.curve.p, c.d, fi, ti, name, trials, rows, early, SEEN.with(|s| s.get()), t0.elapsed().as_nanos()));
+            }
+        }
+    }
+    out
+}
+
+fn cfg_by_name(name: &str) -> Option<Cfg> {
+    Some(match name {
+        "w4|full|m3new" => Cfg { walk: 0, arity1: false, stop_d_isolated: false, m3_on_no_new_row: true },
+        "w4|full|m3none" => Cfg { walk: 0, arity1: false, stop_d_isolated: false, m3_on_no_new_row: false },
+        "w4|a1|full|m3new" => Cfg { walk: 0, arity1: true, stop_d_isolated: false, m3_on_no_new_row: true },
+        "w4|a1|diso|m3new" => Cfg { walk: 0, arity1: true, stop_d_isolated: true, m3_on_no_new_row: true },
+        "w4x3|full|m3new" => Cfg { walk: 2, arity1: false, stop_d_isolated: false, m3_on_no_new_row: true },
+        "t8|full|m3new" => Cfg { walk: 1, arity1: false, stop_d_isolated: false, m3_on_no_new_row: true },
+        "t8|full|m3none" => Cfg { walk: 1, arity1: false, stop_d_isolated: false, m3_on_no_new_row: false },
+        "t8|a1|full|m3new" => Cfg { walk: 1, arity1: true, stop_d_isolated: false, m3_on_no_new_row: true },
+        "t8k|full|m3new" => Cfg { walk: 3, arity1: false, stop_d_isolated: false, m3_on_no_new_row: true },
+        "t8|a1|diso|m3none" => Cfg { walk: 1, arity1: true, stop_d_isolated: true, m3_on_no_new_row: false },
+        _ => return None,
+    })
+}
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     match args.get(1).map(String::as_str) {
@@ -1237,6 +1353,26 @@ fn main() {
                 println!("{line}");
             }
         }
+        Some("bench") => {
+            // bench <tag> <d> <n_trials> [seed]
+            let tag = args.get(2).map(String::as_str).unwrap_or("m31");
+            let d: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(8);
+            let n: u64 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(1000);
+            let seed: u64 = args.get(5).and_then(|s| s.parse().ok()).unwrap_or(20261215000);
+            let c = cell(tag, d);
+            println!("{}", bench(&c, n, seed, Cfg { walk: 0, arity1: false, stop_d_isolated: false, m3_on_no_new_row: true }));
+        }
+        Some("drift-one") => {
+            // drift-one <tag> <d> <n_fixtures> <n_targets> [cfg ...]
+            let tag = args.get(2).map(String::as_str).unwrap_or("m31");
+            let d: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(8);
+            let nf: usize = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(2);
+            let nt: usize = args.get(5).and_then(|s| s.parse().ok()).unwrap_or(2);
+            let names: Vec<String> = if args.len() > 6 { args[6..].to_vec() } else { vec!["w4|full|m3new".into(), "t8|a1|diso|m3none".into()] };
+            let cfgs: Vec<(String, Cfg)> = names.iter().map(|n| (n.clone(), cfg_by_name(n).expect("known cfg"))).collect();
+            let c = cell(tag, d);
+            for line in drift_one(&c, nf, nt, &cfgs) { println!("{line}"); }
+        }
         Some("summarise") => {
             use std::io::Read;
             let mut input = String::new();
@@ -1244,7 +1380,7 @@ fn main() {
             print!("{}", summarise(&input));
         }
         _ => {
-            eprintln!("usage: trial-drift drift [n_fixtures=24] [n_targets=24]   |   trial-drift summarise < drift.jsonl");
+            eprintln!("usage: trial-drift drift [nf=24] [nt=24]  |  trial-drift drift-one <m31|m61> <d> <nf> <nt> [cfg ...]  |  trial-drift bench <m31|m61> <d> <n_trials> [seed]  |  trial-drift summarise < drift.jsonl");
             std::process::exit(2);
         }
     }
@@ -1291,4 +1427,13 @@ mod tests {
         let s = summarise(input);
         assert!(s.contains("131,3,w4|full|m3new,1,7.000")); assert!(s.contains("131,w4|full|m3new,t8|full|m3new,1,2.000"));
     }
+    #[test]
+    fn lab_curve_cells_pass_the_registry_check_and_count_no_rows_in_a_short_bench() {
+        for (tag, d) in [("m31", 6u8), ("m61", 8u8)] {
+            let c = cell(tag, d as usize);
+            let line = bench(&c, 200, 20261215000, Cfg { walk: 0, arity1: false, stop_d_isolated: false, m3_on_no_new_row: true });
+            assert!(line.contains("\"rows\":0"), "{line}");
+        }
+    }
 }
+
