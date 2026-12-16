@@ -452,6 +452,37 @@ mod tests {
         let r = 53u64;
         assert_eq!(curve.point_order_bruteforce(point, 200), Some(r));
 
+        // The example is over the *prime* field, so q = p = 47 and the
+        // q-power Frobenius is the identity: W^q = W by Fermat.  The
+        // supplement's Frobenius scaling W^q = zeta^{D_v - 1} W therefore
+        // degenerates to zeta^{D_v - 1} = 1 at every index, and the root
+        // of unity it would determine is 1 everywhere: the example cannot
+        // settle the identity, and the residual below is not evidence
+        // against it.
+        let mm = (p - 1) as u128;
+        let mut derived: Vec<u64> = Vec::new();
+        {
+            let mut net = Net1::new(&curve, point);
+            for v in [2i64, 4, 6, 8] {
+                let e = ((v * v - 1i64).rem_euclid(mm as i64)) as u128;
+                let Some(inv) = crate::cryptanalysis::ecdlp_gate_search::mod_inverse_pub(e, mm)
+                else {
+                    continue;
+                };
+                let ratio = net.w(v).pow((p - 1) as u128);
+                derived.push(ratio.pow(inv).v);
+            }
+        }
+        assert!(
+            !derived.is_empty() && derived.iter().all(|z| *z == 1),
+            "the prime-field example must leave zeta undetermined (got {:?})",
+            derived
+        );
+        println!(
+            "zeta derived from the Frobenius scaling: {:?} -- all 1, the example is degenerate",
+            derived
+        );
+
         let inst = GateInstance {
             curve: &curve,
             point,
