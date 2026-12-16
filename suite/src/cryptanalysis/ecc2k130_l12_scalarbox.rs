@@ -10,6 +10,8 @@ use crate::cryptanalysis::ecc2k130_l12_pack::PackedTerm;
 use crate::cryptanalysis::ecc2k130_l12_packphase::packed_term_to_phase;
 use crate::cryptanalysis::ecc2k130_l12_evaluator::{evaluate_damped_phase, EvaluationConfig};
 use crate::cryptanalysis::ecc2k130_l12_scalar::crt_centered;
+use crate::cryptanalysis::ecc2k130_l12_phase::QuadraticPhase;
+use crate::cryptanalysis::ecc2k130_l12_section7_bridge::{evaluate_phase_box_section7, Section7BoxConfig};
 
 fn discrete_log_table(ell: u64, gen: u64) -> Vec<u64> {
     let mut out = vec![0u64; ell as usize];
@@ -120,21 +122,44 @@ fn scalar_box_sum_mod_ell_inner(
     max_volume: u128,
     use_analytic: bool,
 ) -> Result<u64, String> {
+    scalar_box_sum_mod_ell_with(term, ell, generator, bases, max_volume, |phase| {
+        if use_analytic {
+            let ev = evaluate_damped_phase(
+                phase,
+                &EvaluationConfig { precision_bits: 8, smoothing_level: Some(8) },
+            );
+            Ok((ev.re, ev.im))
+        } else {
+            Ok(phase.naive_sum())
+        }
+    })
+}
+
+/// Scalar box reconstruction with a caller-supplied complex phase-sum
+/// evaluator for each Fourier frequency.
+pub fn scalar_box_sum_mod_ell_with<F>(
+    term: &PackedTerm,
+    ell: u64,
+    generator: u64,
+    bases: &[u64],
+    max_volume: u128,
+    mut phase_eval: F,
+) -> Result<u64, String>
+where
+    F: FnMut(&QuadraticPhase) -> Result<(f64, f64), String>,
+{
     if ell < 3 || ell % 2 == 0 { return Err("ell must be odd prime".into()); }
     let forms = unit_forms(term);
     if forms.len() != bases.len() { return Err("base count mismatch".into()); }
     let mprime = ell - 1;
     let volume: u128 = term.axes.iter().map(|a| a.len as u128).product();
     if volume > max_volume { return Err(format!("box volume {volume} exceeds reference limit {max_volume}")); }
-    // Ensure all bases are nonzero and in generator's subgroup.
     let dlog = discrete_log_table(ell, generator);
     for &b in bases {
         if b == 0 || dlog[b as usize] == 0 && b != 1 % ell {
-            // Note: dlog[1]=0 is valid; only zero is outside.
             if b == 0 { return Err("zero base".into()); }
         }
     }
-    // Least nonnegative representatives w_j = gamma^j mod ell.
     let mut w = Vec::with_capacity(mprime as usize);
     let mut cur = 1u64;
     for _ in 0..mprime {
@@ -145,7 +170,6 @@ fn scalar_box_sum_mod_ell_inner(
     let mut acc_im = 0.0f64;
     let pi = std::f64::consts::PI;
     for u in 0..mprime {
-        // W_u = sum_j w_j exp(-2 pi i u j / m').
         let mut wu_re = 0.0f64;
         let mut wu_im = 0.0f64;
         for (j, &wj) in w.iter().enumerate() {
@@ -154,15 +178,7 @@ fn scalar_box_sum_mod_ell_inner(
             wu_im += wj as f64 * ang.sin();
         }
         let phase = packed_term_to_phase(term, ell, generator, bases, u)?;
-        let (su_re, su_im) = if use_analytic {
-            let ev = evaluate_damped_phase(
-                &phase,
-                &EvaluationConfig { precision_bits: 8, smoothing_level: Some(8) },
-            );
-            (ev.re, ev.im)
-        } else {
-            phase.naive_sum()
-        };
+        let (su_re, su_im) = phase_eval(&phase)?;
         acc_re += wu_re * su_re - wu_im * su_im;
         acc_im += wu_re * su_im + wu_im * su_re;
     }
@@ -179,6 +195,20 @@ fn scalar_box_sum_mod_ell_inner(
     Ok(((z_mod as u128 * inv_prod as u128) % ell as u128) as u64)
 }
 
+/// Scalar box reconstruction wired to the Section 7 all-plan evaluator.
+pub fn scalar_box_sum_mod_ell_section7(
+    term: &PackedTerm,
+    ell: u64,
+    generator: u64,
+    bases: &[u64],
+    max_volume: u128,
+    cfg: &Section7BoxConfig,
+) -> Result<u64, String> {
+    scalar_box_sum_mod_ell_with(term, ell, generator, bases, max_volume, |phase| {
+        let (v, _cells) = evaluate_phase_box_section7(phase, cfg)?;
+        Ok((v.re, v.im))
+    })
+}
 
 /// Reconstruct a scalar box sum across several auxiliary primes via centered
 /// CRT.  Each tuple supplies `(ell, generator, bases)` for that prime.
@@ -264,6 +294,34 @@ mod tests {
         let got = scalar_box_sum_mod_ell_analytic(&packed, ell, gen, &bases, 100_000).unwrap();
         let expected = direct_box_sum_mod_ell(&packed, &bases, ell).unwrap();
         assert_eq!(got, expected, "analytic scalar reconstruction");
+    }
+
+    #[test]
+    fn scalar_box_generic_evaluator_callback_matches_direct() {
+        let map = AffineVectorMap::new(
+            vec![BigInt::from(0u8), BigInt::from(0u8)],
+            vec![
+                vec![BigInt::from(1u8), BigInt::from(0u8)],
+                vec![BigInt::from(0u8), BigInt::from(1u8)],
+            ],
+        ).unwrap();
+        let edge = AffineEdgeTerm { ordinary: vec![map], quotients: vec![] };
+        let packed = pack_edge_term(2, &[2, 2], 1, 3, &edge, &[]).unwrap();
+        let ell = 17u64;
+        let gen = 3u64;
+        let nforms = unit_forms(&packed).len();
+        let bases: Vec<u64> = (0..nforms).map(|i| {
+            let mut v = 1u64;
+            let mut e = (i as u64 * 3 + 1) % (ell - 1);
+            while e > 0 { v = ((v as u128 * gen as u128) % ell as u128) as u64; e -= 1; }
+            v
+        }).collect();
+        let got = scalar_box_sum_mod_ell_with(&packed, ell, gen, &bases, 100_000, |phase| {
+            Ok(phase.naive_sum())
+        }).unwrap();
+        let expected = direct_box_sum_mod_ell(&packed, &bases, ell).unwrap();
+        assert_eq!(got, expected);
+        let _ = std::marker::PhantomData::<fn(&Section7BoxConfig)>;
     }
 
 }
