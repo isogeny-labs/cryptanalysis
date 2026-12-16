@@ -1,0 +1,507 @@
+   Build Quotient Controls Before Analytic
+                Acceleration
+ Executive answer. PR #2963/T-906 at commit 546655165b9dd622da46c96eff94d7ba37ec2b84 only normalizes
+ caller-supplied net samples; it does not evaluate a net from public curve coordinates. The first real
+ implementation gap is therefore coordinate-to-net evaluation, followed immediately by regularized
+ X_v, C_{b,v}, and Omega through zeros. The cheapest independent search control is an indicator-only
+ exact-sphere oracle, while direct regularized weighted sums are the second search lead, the complete small-field
+ Section-4 driver third, and bounded exact-curve parity fourth. Analytic work should begin only with Weil/shell
+ weights and a denominator census, then combine lifted truncated series with interpolation/CRT as one milestone;
+ nodal Tate degeneration and lattice Gaussian sums come later. This review proposes no performance result, no
+ full-challenge recovery, and no new theorem: every Zhang identity discussed below is an unverified reading of an
+ unreviewed preprint/summary, and the implementation observations are source-audit findings rather than newly
+ executed experiments. (PR #2963; primary assessment)
+
+
+
+                                          ECC2K-130: falsify semantics before accelerating analytics
+                                                        Proposal-only dependency diagram • PR #2963 / T-906 baseline • no performance or recovery claim
+
+
+
+         Observed / present: normalization only                                           First real gap: public coordinates → regularized net
+         PR #2963 at 546655165 rescales supplied samples.                                 A. CPU eval_wx(E,P,Q,v): signed big indices → W_v, X_v through zeros.
+         Reusable field arithmetic + Rust/CUDA plumbing.                                  Then C_b,v and solution-supported Omega; X_v alone is NOT an indicator.
+         No points, neighbors, net recurrence, X/C/Omega, or search.                      Independent R_v controls • off-relation x(R_v)=0 • no target scalar access.
+
+
+
+
+         1. Independent indicator oracle                                                  2. Direct regularized weighted sphere sums
+         No net dependency: exact integer spheres,                        frozen          Reuse priority 1 vectors and support; enumerate every Omega term.
+                                                                          corpus
+         point-relation indicator, isolation, digits,                                     Product = telescoped gate; support = independent relation indicator;
+         least residue + independent [i]P=Q replay.                                       same recovered digits + replay. GF(16) exhaustive + odd-prime control.
+         Frozen shell counts; empty/failed branches retained.                             Finite brute-force correctness only—not an L[1/2] implementation.
+
+
+
+
+         3. Complete small-field Section-4 driver                                                                                 4. Exact-curve bounded parity
+         Order + logarithm schedules, all centers/J/dimensions,                                                                   ECC2K-130 and ECC2-131: shared challenge pentanomial,
+         least witness, absence semantics, scoped primary blocks.                                                                 not SECG sect131. Full-width zeros (r,0),(0,r),(r,r).
+         Coordinate-input targets; no planted-center substitution.                                                                Strict caps; ±e neighbors; no full 131-bit recovery expectation.
+
+
+
+
+                                      Analytic admission gate: frozen brute-force queries pass; target scalars stay outside evaluator custody
+                                                              Match exact sum + support + digits, not merely a final scalar. Preserve nonunits, wrong branches, and failures.
+
+
+
+
+       Analytic 1: Weil/shell weights                            2: Series + reconstruction                                3: Nodal Tate degeneration                                  4: Lattice Gaussian sums
+       Exact tables + denominator census:                        One milestone: lifted truncation,                         Five implicit series, 2^s branches,                         Real node packets first; then forms,
+       H_h, D_w, e=v2(D_w), M0.                                  interpolation, late division, signed CRT.                 full G(S) assembly + normalization.                         frequencies, windows, certified error.
+       Measures one D* factor only.                              Shared lifts; separate U′; held-out nodes.                Match direct tiny sphere sums.                              Measure s, P, frequencies, node work.
+       Do before nodal geometry.                                 Measure K, N, nodes, CRT/packet bits.                     Census branches/slopes and costs.                           LLL alone is not an evaluator.
+
+
+
+
+                                                     GPU only after correctness + measured D*/profile + host baseline + kernel parity
+                                                        Predeclared full accounting; paired records. No speedup, rho crossover, or challenge-recovery claim here.
+
+
+
+
+                             Figure 1. Proposed dependency and lead ordering; no canonical graph data changed.
+
+
+
+
+Proposal-only review • PR #2963 baseline • no experiments                                                                                                                                                                      Page 1
+ Normalization is present, but the semantic evaluator is missing
+ PR #2963 supplies useful deterministic field arithmetic and host/device plumbing, not Zhang's search primitive.
+ Rust's Normalizer::new accepts three nonzero anchors and normalize(m,n,value) applies a quadratic
+ rescaling to a supplied field element; CUDA performs the same transformation on independent sample records.
+ Zero anchors are rejected and a zero sample remains zero. Neither interface receives a curve equation, points,
+ adjacent net entries, or a scalar relation, and neither forms X_v=x_1 W_v^2-W_{v+e}W_{v-e}. The older
+ eds_net.rs is a nonnegative rank-two, prime-field, short-Weierstrass construction that stores zeros and failed
+ continuations as None; it does not fill the binary, signed-index, regularized gap. (Rust normalizer; CUDA
+ normalizer; old net)
+
+ The appropriate next interface is consequently a CPU coordinate-input evaluator conceptually of the form
+ eval_wx(E,P,Q,v) -> (W_v,X_v), with signed arbitrary-width index pairs and no access to a target logarithm. It
+ must validate the exact curve and declared subgroup, derive neighboring entries itself, and use independent
+ point arithmetic for expected values. The existing normalizer can remain a gauge/arithmetic helper. Passing more
+ synthetic Rust/CUDA normalization rows would establish arithmetic parity only; it cannot detect a wrong point
+ association, wrong gauge, missing neighbors, or invalid continuation at R_v=O. (assessment Stage A)
+
+ The assessment's P1 wording needs an explicit correction. X_v is not an exact solution indicator: off a net
+ zero, the cited formula gives X_v=W_v^2 x(R_v), so X_v can vanish off relation when x(R_v)=0. At a relation it
+ instead regularizes to -W_{v+e}W_{v-e}, nonzero under the cited hypotheses. Omega is the solution-supported
+ gate weight under those gate hypotheses, and it—not X_v—is the object summed over spheres. Tests must
+ include an off-relation x(R_v)=0 case and require the gate predicate to follow Omega. (assessment P1; Zhang
+ summary, regularization and gate)
+
+ Current state by requested stage
+ Here observed means directly reported by the source audit, present means reusable implementation exists but
+ is not necessarily connected to Zhang's pipeline, missing means no implementation was found in the reviewed
+ baseline, and proposed identifies a future control or subsystem rather than completed work. All mathematical
+ formula statuses remain [pcc:unverified] preprint readings.
+
+  Requested stage and            Status              Baseline and precise gap
+  subcomponent
+
+  1. General net
+  evaluation and
+  regularized weights
+  through zeros
+
+  Binary field arithmetic and    Present; observed   PR #2963 supplies polynomial-basis arithmetic, signed quadratic scaling,
+  supplied-sample                                    zero-anchor rejection, and Rust/CUDA parity fixtures. It is not net construction.
+  normalization
+
+  Reusable binary point          Present; observed   BinaryCurve implements the challenge-compatible model y^2+xy=x^3+a x^2+b,
+  arithmetic and scalar replay                       including infinity, negation, doubling, addition, and scalar multiplication. No search
+                                                     driver uses it.
+
+  Coordinate-to-net W_v on       Missing             No evaluator accepts public (E,P,Q,v) and returns a net entry; the normalizer index
+  signed rank-two indices                            is only i8, and the old net is prime-field/short-form/nonnegative.
+
+  Arbitrary-width indices,       Missing             Required for full-width fixtures and general scope; neither PR nor old net supplies
+  column changes, general                            them. The two binary challenge models are a narrower first milestone.
+  long Weierstrass
+
+  Regularized X_v through        Missing             No neighboring-entry computation or -W_{v+e}W_{v-e} branch exists.
+  W_v=0
+
+  C_{b,v} off and on zeros       Missing; proposed   No division-polynomial quotient or zero branch b X_v^{l_b} is implemented.
+                                 controls            Proposed checks include W_{bv}=W_v C_{b,v} and multiplicativity.
+
+  Solution-supported Omega       Missing; proposed   No product/telescoped gate or support test exists. This, not X_v, is the sphere
+                                 controls            summand.
+
+  Zero, sign,                    Proposed            GF(16) exhaustive and full-width public-curve fixtures are specified below; present
+  degenerate-anchor, and                             tests are mostly synthetic normalization.
+  representation controls
+
+  2. Exact sphere sums
+  and scalar recovery
+
+
+
+
+Proposal-only review • PR #2963 baseline • no experiments                                                                           Page 2
+  Requested stage and             Status                   Baseline and precise gap
+  subcomponent
+
+  Exact integer-shell             Missing; proposed        No balanced-sphere or exact-sphere enumerator was found. A sphere is not a
+  enumeration and shell           first independent        balanced-digit box and includes unbalanced representations.
+  counts                          control
+
+  Balanced expansion,             Missing; proposed        No isolation implementation or boundary tests exist.
+  centers, and isolation
+
+  Indicator-only weighted         Missing; proposed        Independent point arithmetic can implement 1 exactly on [C+val(x)]P-Q=O; no
+  sums                            priority 1               driver connects the pieces.
+
+  Direct Omega sphere sums        Missing; proposed        Blocked on coordinate-to-net and regularized C/Omega; must reuse the indicator
+                                  priority 2               oracle's exact vectors and support.
+
+  Top-down digit recovery         Missing; proposed        No restricted-sphere sums or digit loop exists. Recovery must use query outputs
+  and least-witness selection                              only and retain signed wide integers.
+
+  Independent [i]P=Q              Present primitive;       Existing point multiplication is sufficient for replay, but there is no Zhang-specific
+  verification                    missing integration      recovery pipeline to invoke it.
+
+  Complete Section-4              Missing; proposed        No center schedule, order finding, complete absence logic, or primary-block
+  order/log schedules and         priority 3               handling was found.
+  absence behavior
+
+  Exact-curve                     Proposed priority 4      Exact public parameters exist, but no coordinate-to-net or sphere parity test runs on
+  bounded-window parity                                    them. Full 131-bit recovery is not a brute-force acceptance target.
+
+  3. Fast analytic
+  evaluator
+
+  Weil/shell-weight               Missing; proposed        Big integer/rational scaffolding is reusable, but the span/retained-independent-list
+  construction                    first analytic lead      constructor and exact common denominator are absent.
+
+  Denominator/modulus             Missing; proposed        No measured v2(D_w) distribution or component-wise D* census exists.
+  census for D_w, e, M0           first measurement
+
+  Lifted truncated series over    Missing                  PSeries is only scalar Z/p^e arithmetic; general unit inversion, signed powers,
+  R[[t]]/t^(K+1)                                           composition, and implicit-series solving are absent.
+
+  Interpolation, late division,   Missing; proposed        No lifted interpolation or signed reconstruction pipeline exists. Shared lifts and
+  signed CRT/reconstruction       with series as one       separate U,U' representatives are unimplemented.
+                                  milestone
+
+  Nodal Tate degeneration         Missing; later           No substantive nodal/Tate evaluator, five implicit series, branch assembly, or final
+  and full G(S) assembly          proposal                 normalization exists. mazur_tate_sigma.rs is explicitly an unrelated simplified
+                                                           stub.
+
+  Lattice Gaussian sums and       Missing; last analytic   LLL/fplll is reusable only for reduction; arbitrary-precision complex arithmetic,
+  affine windows                  proposal                 Voronoi reduction, doubling, damped filters, and windows are absent.
+
+  Analytic agreement with         Missing; proposed        No end-to-end analytic evaluator or query-level conformance corpus exists.
+  frozen brute-force sums         acceptance bridge
+
+  GPU analytic kernels and        Proposed only after      Existing GPU code handles fixed-width fields, rho, or matrix operations, not
+  performance comparison          gates                    variable-precision series/CRT/complex workloads. No performance evidence exists.
+
+
+
+
+ Dependency-ordered controls make each failure local
+ The critical path has a prerequisite and four deliberately separated search milestones. Prerequisite A is the
+ coordinate-to-net/X/C/Omega implementation because the first real code gap is semantic, but search priority 1
+ is an indicator-only oracle that can proceed independently using existing point arithmetic. This ordering avoids
+ confusing a sphere-enumeration defect with a net defect, then uses the same frozen corpus to test the real gate.
+ All size limits below are proposed engineering caps, not measured limits or asymptotic statements.
+
+  Order     Lead and dependency                     Exact acceptance controls                           Falsification and interpretation
+
+  A — pr    CPU coordinate-input (W_v,X_v), then    Independently compute R_v; require R_v=O =>         Any mismatch falsifies the claimed
+  erequi    C/Omega; no scalar input. Start with    W_v=0, X_v!=0, and R_v!=O => W_v!=0,                quotient semantics. Forced zero X at a
+  site      the two binary curve forms and          X_v=W_v^2x(R_v). Require X_0=1,                     relation, forced zero W off relation,
+            GF(16), using signed big-integer        zero-containing Ward identities, quotient           altered one neighbor, dropped neighbors,
+            indices.                                multiplication/multiplicativity, and product        off-curve/wrong-subgroup points, and
+                                                    versus telescoped Omega.                            basis-confused encodings must be
+                                                                                                        rejected or exposed. Passing finite
+                                                                                                        controls does not prove Zhang's
+                                                                                                        theorem.
+
+
+
+
+Proposal-only review • PR #2963 baseline • no experiments                                                                                   Page 3
+  Order      Lead and dependency                      Exact acceptance controls                           Falsification and interpretation
+
+  1 — ch     Indicator-only exact-sphere oracle; no   Enumerate every integer vector with `                                                              x
+  eapest     net or analytic dependency. Freeze
+  indep      public synthetic targets, (B,C,k0,J),
+  enden      exact shell counts, centers, and total
+  t          evaluation caps.
+  search
+  contro
+  l
+
+
+
+
+  2—         Reuse priority 1's vectors and           Compare every Omega with the independent            Any support mismatch—especially
+  direct     expected support after A passes.         relation indicator, compare product and             off-relation x(R)=0 or a zero
+  regula     Evaluate finite-field W,X,C,Omega        telescoped forms, compare each weighted sum         branch—falsifies the gate
+  rized      directly and enumerate every term.       with a straightforward term-by-term reference,      implementation. Deliberately wrong
+  weigh                                               then require identical recovered digits and final   weights must fail. Success establishes
+  ted                                                 replay. Include characteristic 2 and an             only brute-force finite query/search
+  sums                                                odd-prime control plus the published F_13           correctness, never an L[1/2] evaluator
+                                                      Example 3.3 as an independent fixture.              or speedup.
+
+  3—         Add order-finding and logarithm          Run exhaustive tiny binary and prime-field          A driver that reads the planted scalar,
+  full sm    center/J/dimension schedules to          controls, not one planted favorable center.         skips scheduled centers, or reports
+  all-fiel   priority 2, with least-witness           Keep target scalars outside evaluator custody,      absence from a cancelled local sum fails.
+  d Sect     selection, modulo-r reduction, and       accept target coordinates, test absence/order       A brute-force Section-4 pass still does not
+  ion-4      no-solution behavior.                    as well as planted logarithms, and explicitly       implement the non-enumerative
+  driver                                              scope any odd coprime primary block. Publish        asymptotic algorithm.
+                                                      exact shell and gate counts for all branches
+                                                      and failures.
+
+  4 — ex     Run small coordinate-to-net and          Check off-zero indices (0,0), unit vectors,         Any mismatch localizes exact-field
+  act-cu     sphere windows on the published          (1,+/-1), (2,0), (0,2), (2,1), (1,2) and            wiring, gauge, sign, or index-width
+  rve bo     ECC2K-130 and ECC2-131 points with       full-width zeros (r,0),(0,r),(r,r) with both        defects. These are public-input
+  unded      strict term caps, after 1–3 pass.        +/-e neighbors. Repeat under -P, -Q, and            correctness checks, require no challenge
+  parity                                              swapped bases. Independently check                  logarithm, and cannot demonstrate full
+                                                      on-curve/subgroup semantics and final point         131-bit recovery or performance.
+                                                      arithmetic for any synthetic known-answer
+                                                      window.
+
+  5 — an     Only after frozen brute-force queries    For every frozen (curve,P,Q,B,C,J,k0),              Matching only a final scalar is insufficient
+  alytic     exist, implement the analytic ranking    match exact sum/support/recovered digits,           because cancellation or hidden point
+  evalua     below and match exact sums without       retain wrong-branch and nonunit cases, and          search can agree accidentally. Any
+  tor        per-term sphere enumeration.             record all precision, node, branch, CRT, and        analytic discrepancy against direct
+                                                      operation costs. Eventually test order and          enumeration blocks promotion and all
+                                                      absence as well as logarithms.                      timing claims.
+
+
+
+
+ Sphere edge cases are part of acceptance, not cleanup
+ The enumerator must cover J=0, nonrepresentable J, k0=1, terminal dimension zero, and zero digits in leading,
+ trailing, and interior positions. Balanced-radix tests must include both endpoints, zero, carry boundaries at and
+ immediately outside the unique-shortest interval, mixed signs, and a zero top digit. Signed arbitrary-width B^j,
+ center, value, residual norm, and recovery updates are mandatory; reducing to characteristic 2 does not make
+ integer signs irrelevant. A shared query corpus (curve,P,Q,B,C,J,k0) -> exact sum/support/recovered
+ digits is the decisive bridge from brute force to the analytic evaluator. (Zhang summary, sphere and recovery)
+
+ For the initial toy controls, the notes propose GF(16), paper-faithful odd B=5, k0<=3 before considering 4, and
+ small frozen J; B=3 is only an additional combinatorial radix case. Exact shell-count dynamic programming, rather
+ than bit-size labels, should set budgets. The assessment's 16–24-bit language and runtime suggestions are
+ unverified proposals, not measurements. Exhaustive enumeration intentionally sacrifices asymptotic advantage
+ and is useful solely as a correctness reference. (assessment Stage A and costs)
+
+
+ Exact field and zero fixtures prevent false curve support
+ Both public binary challenges use the shared challenge reduction polynomial z^131+z^13+z^2+z+1, but
+ they are different curves with different subgroup/cofactor semantics. ECC2K-130 is the Koblitz a=0,b=1
+ model with cofactor 4 and prime subgroup order r=680564733841876926932320129493409985129; ECC2-131 is a
+ random binary challenge with cofactor 2 and a prime generator order. The built-in IrreduciblePoly::deg_131()
+ is instead the different SECG sect131 preset z^131+z^8+z^3+z^2+1 and must not be substituted. Inputs to the
+ normalizer are ascending polynomial-coefficient bitsets; normal-basis encodings require conversion. (ECC2K-130
+ parameters; ECC2-131 parameters; normalizer field binding)
+
+
+
+Proposal-only review • PR #2963 baseline • no experiments                                                                                    Page 4
+ For each curve, using its own declared prime subgroup order r and basis points in that subgroup, (r,0), (0,r),
+ and (r,r) are full-width zero fixtures because each represents O. At each, require W_v=0 and exactly
+ X_v=-W_{v+e}W_{v-e}!=0; at nonzero neighbors require the squared-coordinate identity. These tests force
+ support for indices far beyond i8 and directly distinguish regularization from preserving a supplied zero. They are
+ proposed, unexecuted public-input checks—not challenge solves. The GF(16) control, over X^4+X+1 and the
+ curve-shaped fixture y^2+xy=x^3+1, should instead exhaustively enumerate declared valid basis pairs and a fixed
+ signed index box, check independent R_v, X_0, and zero-containing Ward identities, then extend to C/Omega and
+ the F_13 example. (GF(16) fixture; regularized formulas)
+
+ Special targets and columns need equal care. Q=O and Q=-P zero required anchors, while Q=P creates coincident
+ column abscissae; the general construction must validate or shift columns rather than treating normalizer
+ rejection as a search result. On the binary model, Z=2y+L(x)=x, so the unique affine 2-torsion point has x=0 and
+ must be excluded from admissible net columns. Nonidentity points in the odd challenge subgroup avoid that case,
+ but an implementation must enforce this rather than infer general long-Weierstrass coverage from two
+ convenient models. (column construction)
+
+
+ Analytic leads should measure D* before pursuing speed
+ The analytic ranking is driven by dependency and information value, not by expected elegance. The preprint folds
+ several factors into D*=2^O(sqrt n); the notes' formula substitutions around Y^10 approximately 2^120 and
+ Y^6 n^(d/2) approximately 2^100, and the assessment's D*=1 crossover tables, are documentation
+ calculations, not measured runtimes or lower bounds. A meaningful census must separately record weight
+ denominators, 2^s branches, slope/sign choices, K/Y^2, N/Y^2, log2 M0, CRT register bits, node-packet bits,
+ frequency tuples per node, Gaussian dimension s, and requested precision P. (assessment costs; Zhang summary
+ costs)
+
+  Analytic rank             Lead and what it            Acceptance/falsification and how it informs D*
+                            measures
+
+  1                         Weil/shell weights          Check direct exact span/independent-list arithmetic and retained tables against the
+                            and denominator             formula-level construction. Inconsistent or non-reproducible denominators falsify the
+                            census. Enumerate           milestone. It measures the weight-denominator and lifted-modulus factors of D*, not
+                            exact weight tables for     total D*.
+                            a frozen small (A,h)
+                            panel; record H_h,
+                            nonzero coefficients,
+                            D_w, e=v2(D_w), and
+                            M0=2^(e+1). This
+                            isolates generic weight
+                            construction before
+                            Tate geometry.
+
+  2                         Lifted truncated            On tiny binary fields compare every result with direct enumeration in R and
+                            series plus interpolat      reduction to k, using held-out nodes. Negative controls must include inconsistent
+                            ion/reconstruction as       lifts, division before interpolation, zero divisors/nonunits, and replacing separate U'
+                            one conformance             by U^{-1}. Record K/Y^2, N/Y^2, M0, CRT bits, and packet sizes; any mismatch
+                            milestone. Series           blocks Tate work.
+                            internally precede
+                            interpolation; together
+                            they expose actual
+                            truncation K, node
+                            count N,
+                            coefficient/register
+                            sizes, shared-lift
+                            correctness, late
+                            division, auxiliary-prime
+                            needs, and signed CRT
+                            behavior.
+
+  3                         Nodal Tate                  Match direct tiny-curve sphere sums and independently checked local Tate/cone
+                            degeneration.               formulas, retaining wrong branches and assembly failures. Record branch/slope
+                            Implement the five          partitions and per-branch operation costs, exposing multiplicative schedule factors
+                            implicit series, branch     omitted by a denominator-only estimate.
+                            factors, 2^s branches,
+                            and final G(1)/D(1)^e0
+                            only after rank 2
+                            passes.
+
+
+
+
+Proposal-only review • PR #2963 baseline • no experiments                                                                              Page 5
+  Analytic rank             Lead and what it         Acceptance/falsification and how it informs D*
+                            measures
+
+  4                         Lattice Gaussian         Check numerical identities with certified error against exact frozen node data;
+                            sums and affine          record frequencies per node, s, P, complex precision, and recursive work. This
+                            windows. Build only      determines Gaussian/window contributions to D* and whether any regular parallel
+                            from real node packets   kernel exists; LLL alone is not an evaluator.
+                            so dimensions, forms,
+                            frequencies, and
+                            precision are known.
+
+
+
+ This order is also a stop rule. Explosive denominators, nodes, CRT sizes, or irregular sequential work are negative
+ engineering results that should stop GPU development. Successful toy constants are empirical reports for those
+ instances only, not proof of the asymptotic D* bound or target feasibility. Several derived quantities—including C,
+ E_*, r_0, B_*, and inverse-quadratic bounds—remain only described as computable, and the chain/column
+ normal form and branch enumeration order are under-specified; no numerical total D* is presently justified.
+ (Zhang summary, analytic costs)
+
+
+ Characteristic 2 and lifted rings demand explicit semantics
+ The main unresolved theoretical risk is that no integral characteristic-2 proof of the Ward/polar
+ specialization was located in the supplied sources. The summary says the identities are argued in
+ characteristic zero and specialized, while finite p=2 checks support instances but do not provide a symbolic
+ integral proof. Safe-looking formulas still need characteristic-2 derivation: t(S)=-S+O(S^2) becomes
+ t(S)=S+O(S^2), and the nodal condition u!=+/-1 collapses to u!=1. Integer A4,A6 formulas clear division by 12
+ and the coordinate-change Jacobian determinant -1 remains a unit, but these facts do not close the
+ integral-identity gap. (characteristic discussion)
+
+ The lift is coefficient lifting into R=(Z/2^(e+1)Z)[t0]/(f~), not an elliptic curve over a field. R has zero
+ divisors and nonunits; only nonzero residue implies a unit. Repeated residues require shared consistent lifts,
+ individual node values need not be divisible by 2^e, and division is permitted only after interpolation on canonical
+ integer representatives, followed by reduction modulo 2 and multiplication by the odd denominator inverse. U' is
+ a separate truncated representative, not nodal U^{-1}. Integer signs (-1)^sigma and binomial coefficients must
+ survive until reconstruction and be transported through odd auxiliary primes; reducing them prematurely in
+ characteristic 2 destroys information. Explicit types should distinguish integers, k, R, and auxiliary prime fields.
+ (lifting and reconstruction)
+
+ Curve and subgroup semantics must remain exact. The full binary curve orders are even while the standard
+ challenge subgroups are odd; the Semaev odd-primary recovery route requiring p>3 cannot simply be copied at
+ p=2. A toy may explicitly restrict itself to a declared prime-order subgroup, but arbitrary targets outside P's
+ subgroup require the full order/primary-decomposition pipeline, and “least logarithm,” projection, and CRT
+ semantics must be stated. Passing the two binary models does not establish arbitrary long-Weierstrass support.
+ No full formalization of Zhang's result was found, and this proposal-only review claims no new mathematical
+ theorem, so no new Lean theorem is required for this report; the unresolved integral characteristic-2 proof
+ and full theorem formalization remain open mathematical obligations rather than silently discharged
+ assumptions. (input and primary decomposition)
+
+
+ GPU and accounting gates prohibit premature claims
+ GPU work is not justified by the present baseline. The required sequence is **CPU correctness, component-wise
+ D* and stage profile, host-optimized baseline, one narrowly selected GPU kernel with parity, then paired
+ benchmark**. Correctness requires exact quotient/sphere controls, binary lifted reconstruction, nodal/Tate
+ agreement with direct enumeration, and eventually independently replayed scalar recovery. The workload gate
+ requires a frozen seed/instance manifest and actual K,N,D_w,e,M0, groups, branches, slopes, nodes, frequencies,
+ precision, ring operations, CRT sizes, memory, and CPU wall/process times. Only a stable bounded-precision
+ representation, CPU/GPU bitwise or certified-error parity, and a profile showing regular parallel work justify a
+ kernel candidate. (assessment GPU/accounting)
+
+ Any later comparison must predeclare bit operations or complete per-stage prices; a counted-group metric would
+ leave series, rational, CRT, and complex work uncharged. Setup and all target-dependent attempts need explicit
+ accounting, identical toy targets must be paired, and same-target rho belongs only after verified recovery. Timing
+ ratios require repeated paired runs, hardware/placement manifests, correctness certificates, raw failures, and
+ durable benchmark records. A CPU/GPU output match is correctness, not speed; a stage ratio is not end-to-end
+
+
+
+Proposal-only review • PR #2963 baseline • no experiments                                                                     Page 6
+ improvement. No performance, Pollard-rho crossover, or full ECC2K-130/ECC2-131 recovery claim is
+ made or supported here.
+
+
+ Negative findings, evidence limits, and next obligation
+ The review found no binary coordinate-to-net evaluator, regularized quotient/gate, sphere/search driver, general
+ lifted-series ring, interpolation/CRT pipeline, nodal Tate evaluator, Weil-weight constructor, or lattice Gaussian
+ evaluator in the cited baseline. Existing preprint finite checks are reported specifications, not locally reproduced
+ results; the notes say those scripts were not present or rerun. Knowledge-base searches returned old EDS/net
+ relation-supply leads rather than this mechanism, but catalog misses are not evidence of universal absence.
+ Earlier EDS collision/annihilator obstructions neither implement nor invalidate Zhang's different use of a net as a
+ sphere weight. No measured denominator, branch, CRT, precision, runtime, or maximum-size distribution exists,
+ and the reviewed artifacts do not prove the theorem false or establish practicality. (assessment scope)
+
+ The immediate research obligation is therefore not an asymptotic optimization: it is a faithful finite
+ coordinate-input and exact-query conformance layer, accompanied by an explicit resolution or scoped statement
+ of the integral characteristic-2 identities. Full general order/primary decomposition, chain/column normalization,
+ derived analytic bounds, complete G(S) assembly, and end-to-end absence semantics remain open even if the
+ first controls pass. No canonical graph data changed because this is a proposal-only review; existing graph nodes
+ and edges were not modified. The accompanying pipeline.svg is a new explanatory dependency/lead diagram,
+ not a canonical result graph.
+
+
+ Sources checked
+ The primary implementation assessment is [Zhang L[1/2] sphere-sum assessment](https://github.com/isogeny-l
+ abs/cryptanalysis/blob/main/ecdlp-ideas/zhang-l-half-sphere-sums-20261216/ASSESSMENT.md), with
+ implementation baseline PR #2963/T-906 pinned at head 546655165b9dd622da46c96eff94d7ba37ec2b84.
+ Mathematical formulas and reported preprint checks were read through the supplied local Zhang summary, and
+ all such readings remain unverified rather than independently proved. The three supplied research notes were
+ analytic_evaluator.md, regularized_quotient.md, and sphere_recovery.md in research_notes/ECC2K130
+ quotient leads/; no experiments were run for this synthesis.
+
+ Research-kb catalog revision 60cbb2d67f504d5689d28ad66770ed53 was reported in the notes. Prior-art source
+ IDs checked there were source:7fee1dff3cd69a1e310ce3a6806a7a0f
+ (crypto-autoresearcher:knowledge/literature/KN-LIT-018.md),
+ source:4e0874b8810ef346226d2bc9ca141e9e (knowledge/open-problems/KN-OPEN-005.md), and
+ source:f0f0be76db5752b110cdd1bb0c01d477 (LEAD-EXO-elliptic-net-eds, marked evidence_level:none and
+ extraction_quality:unreviewed). Reported queries included Zhang sphere sums, balanced sphere isolation,
+ regularized quotient/gate weight, lattice Gaussian evaluator, Weil shell construction, and Tate/Rust evaluation,
+ plus negative implementation searches. The lead-atlas executable could not be used because it is
+ non-UTF-8 in this environment; the notes used the indexed KB instead, and that catalog predates PR #2963.
+ This tool limitation is not a mathematical finding.
+
+
+ Conclusion
+ The useful near-term artifact is a reusable exact-query conformance corpus whose independent indicator oracle
+ can falsify both combinatorics and the regularized gate before analytic complexity obscures errors. Full-width
+ public zero fixtures then test the exact semantic boundary that T-906 cannot express, while the analytic census
+ converts an opaque D* into measured components that can stop unpromising engineering early. Only a
+ non-enumerative evaluator matching those frozen sums, with complete order/absence behavior and charged
+ costs, would justify discussing practical acceleration; nothing in the current baseline yet reaches that point.
+
+
+
+
+Proposal-only review • PR #2963 baseline • no experiments                                                        Page 7
+

@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1120" viewBox="0 0 1400 1120" role="img" aria-labelledby="title desc">
+  <title id="title">ECC2K-130 quotient leads dependency pipeline</title>
+  <desc id="desc">Proposal-only lead ordering from PR 2963 normalization through coordinate-to-net, independent sphere controls, weighted Section 4 search, exact-curve parity, analytic evaluation, and gated GPU work.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#334155"/></marker>
+    <style>
+      .title{font:700 29px sans-serif;fill:#0f172a}.sub{font:16px sans-serif;fill:#475569}
+      .h{font:700 18px sans-serif;fill:#0f172a}.t{font:15px sans-serif;fill:#1e293b}.small{font:13px sans-serif;fill:#475569}
+      .box{stroke-width:2;rx:14}.present{fill:#dcfce7;stroke:#15803d}.missing{fill:#fee2e2;stroke:#b91c1c}.proposed{fill:#eff6ff;stroke:#2563eb}.analytic{fill:#f5f3ff;stroke:#7c3aed}.stop{fill:#fff7ed;stroke:#c2410c}
+      .arrow{stroke:#334155;stroke-width:2.2;fill:none;marker-end:url(#arrow)}.dash{stroke-dasharray:8 6}
+    </style>
+  </defs>
+  <rect width="1400" height="1120" fill="#ffffff"/>
+  <text x="700" y="44" text-anchor="middle" class="title">ECC2K-130: falsify semantics before accelerating analytics</text>
+  <text x="700" y="72" text-anchor="middle" class="sub">Proposal-only dependency diagram • PR #2963 / T-906 baseline • no performance or recovery claim</text>
+
+  <rect x="60" y="105" width="380" height="115" class="box present"/>
+  <text x="82" y="137" class="h">Observed / present: normalization only</text>
+  <text x="82" y="165" class="t">PR #2963 at 546655165 rescales supplied samples.</text>
+  <text x="82" y="190" class="t">Reusable field arithmetic + Rust/CUDA plumbing.</text>
+  <text x="82" y="211" class="small">No points, neighbors, net recurrence, X/C/Omega, or search.</text>
+
+  <rect x="520" y="105" width="820" height="115" class="box missing"/>
+  <text x="542" y="137" class="h">First real gap: public coordinates → regularized net</text>
+  <text x="542" y="165" class="t">A. CPU eval_wx(E,P,Q,v): signed big indices → W_v, X_v through zeros.</text>
+  <text x="542" y="190" class="t">Then C_b,v and solution-supported Omega; X_v alone is NOT an indicator.</text>
+  <text x="542" y="211" class="small">Independent R_v controls • off-relation x(R_v)=0 • no target scalar access.</text>
+  <path d="M440 162 L510 162" class="arrow"/>
+
+  <rect x="60" y="285" width="380" height="150" class="box proposed"/>
+  <text x="82" y="317" class="h">1. Independent indicator oracle</text>
+  <text x="82" y="345" class="t">No net dependency: exact integer spheres,</text>
+  <text x="82" y="369" class="t">point-relation indicator, isolation, digits,</text>
+  <text x="82" y="393" class="t">least residue + independent [i]P=Q replay.</text>
+  <text x="82" y="419" class="small">Frozen shell counts; empty/failed branches retained.</text>
+
+  <rect x="520" y="285" width="820" height="150" class="box proposed"/>
+  <text x="542" y="317" class="h">2. Direct regularized weighted sphere sums</text>
+  <text x="542" y="345" class="t">Reuse priority 1 vectors and support; enumerate every Omega term.</text>
+  <text x="542" y="369" class="t">Product = telescoped gate; support = independent relation indicator;</text>
+  <text x="542" y="393" class="t">same recovered digits + replay. GF(16) exhaustive + odd-prime control.</text>
+  <text x="542" y="419" class="small">Finite brute-force correctness only—not an L[1/2] implementation.</text>
+  <path d="M930 220 L930 275" class="arrow"/>
+  <path d="M440 360 L510 360" class="arrow"/>
+  <text x="454" y="343" class="small">frozen</text><text x="454" y="359" class="small">corpus</text>
+
+  <rect x="60" y="500" width="590" height="135" class="box proposed"/>
+  <text x="82" y="532" class="h">3. Complete small-field Section-4 driver</text>
+  <text x="82" y="560" class="t">Order + logarithm schedules, all centers/J/dimensions,</text>
+  <text x="82" y="584" class="t">least witness, absence semantics, scoped primary blocks.</text>
+  <text x="82" y="610" class="small">Coordinate-input targets; no planted-center substitution.</text>
+
+  <rect x="750" y="500" width="590" height="135" class="box proposed"/>
+  <text x="772" y="532" class="h">4. Exact-curve bounded parity</text>
+  <text x="772" y="560" class="t">ECC2K-130 and ECC2-131: shared challenge pentanomial,</text>
+  <text x="772" y="584" class="t">not SECG sect131. Full-width zeros (r,0),(0,r),(r,r).</text>
+  <text x="772" y="610" class="small">Strict caps; ±e neighbors; no full 131-bit recovery expectation.</text>
+  <path d="M930 435 L360 490" class="arrow"/>
+  <path d="M650 568 L740 568" class="arrow"/>
+
+  <rect x="60" y="700" width="1280" height="58" class="box stop"/>
+  <text x="700" y="727" text-anchor="middle" class="h">Analytic admission gate: frozen brute-force queries pass; target scalars stay outside evaluator custody</text>
+  <text x="700" y="749" text-anchor="middle" class="small">Match exact sum + support + digits, not merely a final scalar. Preserve nonunits, wrong branches, and failures.</text>
+  <path d="M1045 635 L1045 690" class="arrow"/>
+
+  <rect x="45" y="815" width="300" height="150" class="box analytic"/>
+  <text x="65" y="846" class="h">Analytic 1: Weil/shell weights</text>
+  <text x="65" y="874" class="t">Exact tables + denominator census:</text>
+  <text x="65" y="898" class="t">H_h, D_w, e=v2(D_w), M0.</text>
+  <text x="65" y="926" class="small">Measures one D* factor only.</text>
+  <text x="65" y="949" class="small">Do before nodal geometry.</text>
+
+  <rect x="380" y="815" width="300" height="150" class="box analytic"/>
+  <text x="400" y="846" class="h">2: Series + reconstruction</text>
+  <text x="400" y="874" class="t">One milestone: lifted truncation,</text>
+  <text x="400" y="898" class="t">interpolation, late division, signed CRT.</text>
+  <text x="400" y="926" class="small">Shared lifts; separate U′; held-out nodes.</text>
+  <text x="400" y="949" class="small">Measure K, N, nodes, CRT/packet bits.</text>
+
+  <rect x="715" y="815" width="300" height="150" class="box analytic"/>
+  <text x="735" y="846" class="h">3: Nodal Tate degeneration</text>
+  <text x="735" y="874" class="t">Five implicit series, 2^s branches,</text>
+  <text x="735" y="898" class="t">full G(S) assembly + normalization.</text>
+  <text x="735" y="926" class="small">Match direct tiny sphere sums.</text>
+  <text x="735" y="949" class="small">Census branches/slopes and costs.</text>
+
+  <rect x="1050" y="815" width="300" height="150" class="box analytic"/>
+  <text x="1070" y="846" class="h">4: Lattice Gaussian sums</text>
+  <text x="1070" y="874" class="t">Real node packets first; then forms,</text>
+  <text x="1070" y="898" class="t">frequencies, windows, certified error.</text>
+  <text x="1070" y="926" class="small">Measure s, P, frequencies, node work.</text>
+  <text x="1070" y="949" class="small">LLL alone is not an evaluator.</text>
+  <path d="M1045 758 L1045 785 L195 785 L195 805" class="arrow"/>
+  <path d="M345 890 L370 890" class="arrow"/><path d="M680 890 L705 890" class="arrow"/><path d="M1015 890 L1040 890" class="arrow"/>
+
+  <rect x="235" y="1015" width="930" height="70" class="box stop"/>
+  <text x="700" y="1044" text-anchor="middle" class="h">GPU only after correctness + measured D*/profile + host baseline + kernel parity</text>
+  <text x="700" y="1070" text-anchor="middle" class="t">Predeclared full accounting; paired records. No speedup, rho crossover, or challenge-recovery claim here.</text>
+  <path d="M1200 965 L1200 995 L700 995 L700 1005" class="arrow dash"/>
+</svg>

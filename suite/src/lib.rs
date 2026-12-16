@@ -34,6 +34,7 @@ pub mod ecc_safety;
 pub mod hash;
 pub mod isogeny;
 pub mod kdf;
+pub mod net_131;
 pub mod pqc;
 pub mod highgenus;
 pub mod prime_hyperelliptic;
