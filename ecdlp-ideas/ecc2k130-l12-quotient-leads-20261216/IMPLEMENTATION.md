@@ -57,13 +57,26 @@ the implementation.
 - Weighted sphere recovery is exhaustive and is a correctness reference. The
   complete Section-4 order/log schedule and non-enumerative analytic
   evaluator are not implemented.
-- No lifted truncated-series ring, Weil/shell denominator constructor,
-  interpolation/signed-CRT pipeline, nodal Tate evaluator, or lattice Gaussian
-  evaluator is present yet. No performance or full-challenge recovery result
-  is claimed.
-- Next: finish weighted controls, then measure Weil/shell denominators and
-  build the lifted series/interpolation milestone before nodal Tate or
-  Gaussian work.
+- Analytic milestone (unverified assertion; unit tests only): the exact
+  Weil/shell weight constructor (`zhang_shell_weights.rs`) reproduces the
+  published `A=2,h=2` weights `c0=1, c2=-15, c66=1/3`, and also verifies the
+  integer solution `c0=c2=1` (denominator 1): the published weights are valid
+  but not unique, and the worked shell system is rank-deficient. For the
+  worked panel the integral choice removes the odd denominator `3`.
+- The lifted ring `R=(Z/M0)[t0]/(f~)` (`zhang_lifted_series.rs`, checked for
+  `p=2`, `M0=8`, `f~=t^2+t+1`) implements unit inversion, truncated series
+  inverse, Lagrange interpolation in `R[t]` and late division. Two findings
+  came from the controls: (1) the scalar ring `Z/M0` cannot host the
+  interpolation, because every pairwise difference of its units is even; (2)
+  a factor shared between terms must use one lift (`t` versus `t+2` gives
+  different products mod `M0`). Powers in the series inverse are reduced
+  modulo `f~` before truncation.
+- Still not implemented: signed CRT reconstruction, the full Section-4
+  order/log schedule, nodal Tate degeneration, Weil-weighted Gaussian sums
+  and the non-enumerative evaluator. No performance or full-challenge
+  recovery result is claimed, and the `L[1/2]` barrier is not broken.
+- Next: signed CRT and integer reconstruction on the lifted ring, then nodal
+  Tate and Gaussian work.
 
 Reproduce the core checks with:
 

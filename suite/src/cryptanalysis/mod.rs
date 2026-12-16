@@ -160,6 +160,8 @@ pub mod eds_mov;
 pub mod eds_net;
 pub mod zhang_binary_net;
 pub mod zhang_binary_sphere;
+pub mod zhang_shell_weights;
+pub mod zhang_lifted_series;
 pub mod eds_residue;
 pub mod eds_tate;
 pub mod f4_batch;
