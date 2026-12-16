@@ -141,6 +141,7 @@ pub mod descent_treewidth;
 pub mod diem_descent;
 pub mod ec_challenges;
 pub mod ecdlp_l12;
+pub mod ecdlp_gate;
 pub mod ec_index_calculus;
 pub mod ec_index_calculus_curves;
 pub mod ec_index_calculus_j0;
