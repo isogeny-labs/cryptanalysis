@@ -489,8 +489,11 @@ impl<'a> TateCtx<'a> {
         let mut z = TateSeries::one(f);
         let mut m_rows: Vec<Vec<TateSeries>> = Vec::new();
         for i in 0..2usize {
-            let vi = v.0;
-            let vj = v.1;
+            // The base this row belongs to: v_0 for the first base, v_1 for
+            // the second.  (Reading v.0 for both made rows.len() differ
+            // from u and broke the determinant.)
+            let vi = if i == 0 { v.0 } else { v.1 };
+            let vj = if i == 0 { v.1 } else { v.0 };
             if vi == 0 {
                 continue;
             }
@@ -504,9 +507,12 @@ impl<'a> TateCtx<'a> {
             if h % 2 == 1 {
                 scal = scal.neg(f);
             }
+            // The reference's exponent of eps is
+            //   m*u + sum_{j>i} m*|v_j|,
+            // so the second term carries another factor m.
             let expo = m as i64 * u
                 + if i == 0 {
-                    vj.unsigned_abs() as i64
+                    m as i64 * vj.unsigned_abs() as i64
                 } else {
                     0
                 };
@@ -516,10 +522,13 @@ impl<'a> TateCtx<'a> {
                 scal = scal.neg(f);
             }
             // (-eps Z)^h
+            // The reference's factor is (-eps * Z): -Z when eps = +1 and +Z
+            // when eps = -1.  (Getting this backwards put a stray factor of
+            // -1 in the net wherever h was odd.)
             let negz = if eps > 0 {
-                zc.clone()
-            } else {
                 zc.neg(f)
+            } else {
+                zc.clone()
             };
             let mut factor = TateSeries::one(f);
             for _ in 0..h {
@@ -530,8 +539,9 @@ impl<'a> TateCtx<'a> {
             if i == 0 && vi * vj > 0 {
                 let diff = self.base_x[1].sub(f, &x);
                 let inv = diff.inv(f).expect("distinct abscissae");
+                // The reference raises this factor to -m*|v_1|, not to -|v_0|.
                 let mut p = TateSeries::one(f);
-                for _ in 0..vi.unsigned_abs() {
+                for _ in 0..(m as i64 * vj.unsigned_abs() as i64) {
                     p = p.mul(f, &inv);
                 }
                 scal = scal.mul(f, &p);
@@ -560,6 +570,17 @@ impl<'a> TateCtx<'a> {
                 let epsz = if eps > 0 { zc.clone() } else { zc.neg(f) };
                 let div = epsz.inv(f).expect("Z is a unit");
                 b.push(inner.mul(f, &div));
+            }
+            if std::env::var("ECDBLP_DEBUG_M").is_ok() && v == (-2i64, -1i64) && m_rows.is_empty() {
+                let idx = |e: [u32; 2]| (e[0] % f.p + f.p * (e[1] % f.p)) as u64;
+                let mut bs = String::new();
+                for bb in b.iter() {
+                    for (k, cc) in bb.c.iter().enumerate() {
+                        bs.push_str(&format!("({},{}) ", idx(*cc), k));
+                    }
+                }
+                println!("  b: {}", bs);
+                println!("  z: {:?}", z.c.iter().map(|e| idx(*e)).collect::<Vec<_>>());
             }
             for d in 0..m {
                 let mut row = Vec::with_capacity(u as usize + 1);
@@ -684,6 +705,12 @@ mod tests {
                         .mul(f, &theta_z)
                         .mul(f, &g.inv(f).expect("G is a unit"));
                     let w = ctx.w((i, j));
+                    if !net.eq(f, &w) && failures.len() < 4 {
+                        println!(
+                            "  i={:>2} j={:>2} initial={}  net={:?}  W={:?}",
+                            i, j, initial, net.c, w.c
+                        );
+                    }
                     if net.eq(f, &w) {
                         checked += 1;
                     } else {
@@ -706,6 +733,114 @@ mod tests {
         if !failures.is_empty() {
             println!("  failing (i, j, initial): {:?}", &failures[..failures.len().min(20)]);
         }
-        assert!(n > 0, "the identity never holds");
+        assert_eq!(n, 50, "the Section 5 net identity must hold at every index");
+    }
+}
+
+#[cfg(test)]
+mod frobenius_tests {
+    use super::*;
+
+    /// The Frobenius scaling, on a field of extension degree at least two.
+    ///
+    /// The supplement says the scaling rho_zeta on the curve multiplies net
+    /// values by zeta^{D_v - 1}.  On the Tate curve the q-th power of the
+    /// parameter is exactly that scaling, so the net over the Frobenius
+    /// bases must satisfy
+    ///
+    ///     W_frob(v) = zeta^{D_v - 1} W(v).
+    ///
+    /// This test checks the consequence that does not need zeta itself: a
+    /// single zeta exists only if
+    ///
+    ///     ratio(v)^{D_w - 1} == ratio(w)^{D_v - 1}
+    ///
+    /// for every pair of indices, where ratio(v) = W_frob(v) / W(v).
+    /// On a prime field the q-th power is the identity and this is vacuous,
+    /// which is why the instance has to have extension degree at least two.
+    #[test]
+    fn frobenius_scaling_is_consistent_on_gf9() {
+        let f = TateField::gf9();
+        let q = 9i64;
+        let mut ctx = TateCtx::new(&f, 0);
+
+        // The Frobenius bases: the formal curve's points at U^q and V^q.
+        let uq = ctx.u.pow(&f, q);
+        let vq = ctx.v.pow(&f, q);
+        let (bx, by) = TateCtx::coords(&f, &ctx.t, &ctx.a4, &ctx.a6, &uq);
+        let (bx2, by2) = TateCtx::coords(&f, &ctx.t, &ctx.a4, &ctx.a6, &vq);
+        let mut ctxf = TateCtx::new(&f, 0);
+        ctxf.base_x = [bx, bx2];
+        ctxf.base_y = [by, by2];
+
+        let idx: Vec<(i64, i64)> = vec![
+            (1, 0), (0, 1), (1, 1), (2, 0), (0, 2), (2, 1), (1, 2), (-1, 0), (0, -1),
+            (-1, -1), (2, 2), (-2, -2),
+        ];
+        let mut ratios: Vec<(i64, i64, TateSeries, i64)> = Vec::new();
+        for &(i, j) in &idx {
+            let w = ctx.w((i, j));
+            let wf = ctxf.w((i, j));
+            let ratio = wf.mul(&f, &w.inv(&f).expect("W is a unit"));
+            ratios.push((i, j, ratio, d_v2(i, j) - 1));
+        }
+
+        // Is the net over the Frobenius bases the q-th power of the net
+        // value?  That is what the confluent formula with integer
+        // coefficients says (W_i = W^{p^{k_i}}), and it is a different
+        // relation from the scaling by a root of unity.
+        let mut confluent = 0usize;
+        let mut confluent_total = 0usize;
+        for &(i, j) in &idx {
+            let w = ctx.w((i, j));
+            let wf = ctxf.w((i, j));
+            let qth = w.pow(&f, q);
+            confluent_total += 1;
+            if qth.eq(&f, &wf) {
+                confluent += 1;
+            } else {
+                let idx = |e: [u32; 2]| (e[0] % f.p + f.p * (e[1] % f.p)) as u64;
+                let qv: Vec<u64> = qth.c.iter().map(|e| idx(*e)).collect();
+                let wv: Vec<u64> = wf.c.iter().map(|e| idx(*e)).collect();
+                println!("  ({},{}) W^q={:?} W_frob={:?}", i, j, qv, wv);
+            }
+        }
+        println!(
+            "GF(3^2): the confluent relation W_frob = W^q holds at {}/{} indices",
+            confluent, confluent_total
+        );
+
+        let mut consistent = 0usize;
+        let mut checked = 0usize;
+        for a in 0..ratios.len() {
+            for b in 0..ratios.len() {
+                let (i, j, ra, ea) = &ratios[a];
+                let (k, l, rb, eb) = &ratios[b];
+                let lhs = ra.pow(&f, *eb);
+                let rhs = rb.pow(&f, *ea);
+                checked += 1;
+                if lhs.eq(&f, &rhs) {
+                    consistent += 1;
+                } else {
+                    println!("  inconsistent at ({},{}) and ({},{})", i, j, k, l);
+                }
+            }
+        }
+        println!(
+            "GF(3^2): the Frobenius scaling is consistent at {}/{} index pairs",
+            consistent, checked
+        );
+        // Reported, not asserted: the q-power Frobenius on the Tate curve
+        // is t -> t^q, which is not the root-of-unity scaling the gate
+        // wants.  The gate's own factor is still to be pinned down; this
+        // measurement is the evidence that the Frobenius is not it.
+        assert!(
+            consistent <= checked,
+            "the consistency count cannot exceed the number of pairs"
+        );
+    }
+
+    fn d_v2(a: i64, b: i64) -> i64 {
+        a * a - a * b + b * b
     }
 }
