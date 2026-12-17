@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [x] Study the Torelli sign with automorphisms and compare descent fields in Lean (Codex, 2026-12-17, branch codex/torelli-sign-fields, draft #2984, abstract examples)
 - [x] Audit polarization and Serre descent with abstract Lean proofs (Codex, 2026-12-17, branch codex/abstract-descent-audit, draft #2981, conditional proof review)
 - [x] Index Git evidence for #2784, #2927, #2929 and #2932 (Codex, 2026-12-17, branch codex/p224-evidence-index, draft #2979, provenance only)
 - [x] Compare intrinsic P-224 quotient gradients with the marked quartic (Codex, branch codex/p224-gradient-marking) PR #2929
