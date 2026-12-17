@@ -161,6 +161,7 @@ pub mod ecm;
 pub mod eds_mov;
 pub mod eds_net;
 pub mod eds_residue;
+pub mod kiltz_l12;
 pub mod zhang_constant;
 pub mod zhang_scale_groups;
 pub mod zhang_sphere_sum;
