@@ -1249,7 +1249,7 @@ mod tests {
         // 4. Verify exact complex numerical recovery of Truncated Centered-Complement
         // (`prod_{i=1}^d (1 - eta_i)` truncated at `|S| <= k_max = floor(T / tau_min)`)
         // against the exact 5-block indicator sum (`d = 5`, `T = 4.4`, `L_half = 160`,
-        // where `tau_min = 2.25 => k_max = 1`, evaluating ONLY |S| in {0, 1} instead of 2^5 = 32 endpoints!).
+        // where `tau_min = 1.0 => k_max = 1`, evaluating ONLY |S| in {0, 1} instead of 2^5 = 32 endpoints!).
         {
             let l_half = 160i64;
             let m_scale = 4.0f64;
