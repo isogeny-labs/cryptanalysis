@@ -48,7 +48,7 @@ All numbers are unverified assertions from the runs cited, not pcc claims.
   measurement.
 - **Observed (convergence):** the coarse cell needs Taylor order about 60 for 4e-7
   accuracy (14 s); far cells had not converged by order 20.
-- **Derived or proved:** not established. That the newer l12 source hits the same wall is
+- **Derived or proved:** nothing is proved here [pcc:unverified]. That the newer l12 source hits the same wall is
   from reading code (`packed_box_power_sum_f2m_crt_section7` calls the same evaluator and
   falls back to brute force when a digit is 0 mod ℓ), not from running it.
 - **Suspected explanation:** each site integral is an order-N Taylor integral of
