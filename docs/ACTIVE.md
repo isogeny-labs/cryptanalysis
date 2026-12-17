@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [ ] Prime-field IC lead `prime_field_presentation_gap_20261215`: frozen protocol, Rust implementation, measurement, Lean proof and report (Claude Code, started 2026-12-15, branch `research/prime-presentation-gap-20261215`, PR #2983)
 - [x] Formalize the size-only minima for the three ordered-triple covers (Codex, started 2026-12-17, branch codex/cover-capacity-proofs, PR #2980)
 - [x] Stage B baseline: measure the first component of Zhang's hidden D* constant - the denominator (in bits) of the exact rational common-weight table of Lemma 6.1 - across the ZS-1a (A, h) family. Run 1 (PR #2977): exact rational solver (RREF + Bareiss), 9/9 small cells verify, h=1 weights are integers, denominators <= 6 bits. Run 2 (this branch): modular + CRT + continued-fraction rational reconstruction reaches the growth regime - 13/13 cells verify, denominators grow 1 -> 64 bits as B runs 5 -> 145 at h=2 (h=1 integers via the exact fallback), and the exact solver cross-validates on (8,2) and (10,2). The table component of D* grows with B; the full D*, larger B, and the other components remain open (OpenCode, started 2026-12-17, branches research/zhang-stage-b-baseline-20261217 + research/zhang-stage-b-crt-20261217, PRs #2977 + this) [pcc:unverified]
 - [x] Independently replay the three finite size-only examples from PR #2931 (Codex, started 2026-12-17, branch codex/cover-independent-replay, PR #2978)
