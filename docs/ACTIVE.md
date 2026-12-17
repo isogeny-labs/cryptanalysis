@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [ ] End-to-end Zhang L[1/2] sphere-sum GPU + Rust pipeline: fix Section 7 analytic box evaluator (`moment_cube_integral` range check and negligible-cell pruning), eliminate local-frame spills and add fixed-point/dyadic complex precision in `ecdlp-gauss131`, and wire non-enumerative Sections 3-7 + Appendix A host-GPU solver (`ecc2k130/src/ecdlp_e2e.cu`, `suite/src/cryptanalysis/ecc2k130_l12_*.rs`) (Cursor, started 2026-12-17, branch cursor/zhang-gpu-e2e-b7fd) [pcc:unverified]
 - [ ] CUDA kernels and elliptic-net / Riemann-Roch acceleration for Zhang L[1/2] & Stage-2 ECDLP on ECC2K-130 (`ecc2k130/src/ecdlp_phase.cu`, `ecdlp_gate.cu`, `ecdlp_net131.cu`, `ecdlp_rr131.cu`, plus `suite/src/cryptanalysis/ecdlp_tate.rs` and `ecdlp_gate*.rs`) (OpenCode, started 2026-12-16, branch opencode/ecdlp-gate-cuda-20261216, PR #2961) [pcc:unverified]
 - [ ] Implement the elliptic-net/theta L[1/2] ECDLP approach (Zhang 2026 preprint) as Rust modules/binaries in `suite/src/cryptanalysis/ecdlp_l12.rs` and the exact ECC2K-130 binary-field `suite/src/cryptanalysis/ecc2k130_l12.rs` (OpenCode, started 2026-12-15, branch opencode/ecdlp-l12-rust-20261215, PR #2959)
 - [ ] Resolve the trial-drift open item of PR #2795: same-walk attribution study, 17,280 verified solves over 10 trial-semantics configurations, core-Lean congruence and two-row identity (Claude Code via pi orchestrator, started 2026-12-15, branch `research/prime-shifted-m2-trial-drift-20261215`, PR #2947)
