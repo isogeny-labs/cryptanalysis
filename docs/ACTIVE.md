@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [x] Index Git evidence for #2784, #2927, #2929 and #2932 (Codex, 2026-12-17, branch codex/p224-evidence-index, draft #2979, provenance only)
 - [x] Compare intrinsic P-224 quotient gradients with the marked quartic (Codex, branch codex/p224-gradient-marking) PR #2929
 - [ ] Construct a coordinate-input P-224 signed correspondence using the gradient differential and Tian fibers, including exceptional charts (Codex, started 2026-12-15, branch codex/p224-differential-sign; tracking draft PR #2932) [pcc:unverified]
 - [x] Locate the P-224 trace discrepancy across cubic descent (Codex, branch codex/p224-sign-audit) PR #2927
