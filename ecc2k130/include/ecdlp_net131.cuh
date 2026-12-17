@@ -161,6 +161,169 @@ ECC_HD void p131_to_u64x3(const P131 &a, uint64_t out[3])
     out[2] = uint64_t(a.v[4] & 7u);
 }
 
+// ---- Call-free field operations for the range stepper's hot loop ------------
+//
+// With ECC_PACKED_INLINE_POLY = 0 (how the Makefile builds this file)
+// mulPolynomial131, mulPolynomialPair131, mul131, sigmaInvNetwork131 and p131_inv
+// all have `__noinline__` linkage.  A device ABI call preserves no caller
+// registers, so every value that must survive a call inside a loop lives in
+// local memory for the whole loop; that is what kept the stepper's per-sequence
+// state there.  The stepper's hot loop uses the force-inlined copies below
+// instead.  Each is the body of its ECC_BIG original built from the same ECC_HD
+// primitives (product131, product131Pair, reducePolynomial131, toPolynomial131,
+// fromPolynomialProduct131, sqr131 and the sigmaInvNetwork131Masks table), so
+// every result is bit-identical; --verify compares them with the originals on
+// the device (net131_hot_ops_check_kernel).
+
+// mulPolynomial131, force-inlined.
+ECC_HD P131 p131_mul_hot(P131 a, P131 b)
+{
+#if ECC_PACKED_GENERATED_PRODUCT && !ECC_PACKED_CLMAD
+    return eccPacked131::generatedProduct131(a, b);
+#else
+    uint32_t h[9];
+    eccPacked131::product131(a, b, h);
+    return eccPacked131::reducePolynomial131(h);
+#endif
+}
+
+// mulPolynomialPair131 (a*b, a*c), force-inlined.
+ECC_HD PolynomialPair p131_mul_pair_hot(P131 a, P131 b, P131 c)
+{
+#if ECC_PACKED_GENERATED_PRODUCT && !ECC_PACKED_CLMAD
+    P131 first = eccPacked131::generatedProduct131(a, b);
+    return PolynomialPair{first, eccPacked131::generatedProduct131(a, c)};
+#elif ECC_PACKED_PAIR_CLMUL
+    uint32_t hb[9], hc[9];
+    eccPacked131::product131Pair(a, b, c, hb, hc);
+    return PolynomialPair{eccPacked131::reducePolynomial131(hb),
+                         eccPacked131::reducePolynomial131(hc)};
+#elif ECC_PACKED_PAIR_ILP
+    uint32_t hb[9], hc[9];
+    eccPacked131::product131(a, b, hb);
+    eccPacked131::product131(a, c, hc);
+    return PolynomialPair{eccPacked131::reducePolynomial131(hb),
+                         eccPacked131::reducePolynomial131(hc)};
+#else
+    uint32_t h[9];
+    eccPacked131::product131(a, b, h);
+    P131 first = eccPacked131::reducePolynomial131(h);
+    eccPacked131::product131(a, c, h);
+    return PolynomialPair{first, eccPacked131::reducePolynomial131(h)};
+#endif
+}
+
+// mul131 (product that stays in the normal basis), force-inlined.  With
+// ECC_PACKED_SINGLE_PRODUCT = 1 (set above) this is mul131's own body.
+ECC_HD P131 p131_mul_onb_hot(P131 a, P131 b)
+{
+#if ECC_PACKED_SINGLE_PRODUCT
+    const P131 pa = eccPacked131::toPolynomial131(a);
+    const P131 pb = eccPacked131::toPolynomial131(b);
+    uint32_t h[9];
+    eccPacked131::product131(pa, pb, h);
+    return eccPacked131::fromPolynomialProduct131(h);
+#else
+    return eccPacked131::mul131(a, b);
+#endif
+}
+
+// One stage of sigmaInvNetwork131 (packedsigma131.h) on v[0..7]:
+//   kind 0: t = ((v[a] >> b) ^ v[a]) & mask; v[a] ^= t ^ (t << b);
+//   kind 1: t = (v[a] ^ v[b]) & mask;         v[a] ^= t; v[b] ^= t;
+// with mask = sigmaInvNetwork131Masks[row][index].  kSigmaInvStages131 lists
+// the generated function's 64 stages in its own order.
+struct SigmaInvStage131 {
+    uint8_t kind, a, b, row;
+};
+static ECC_CONST SigmaInvStage131 kSigmaInvStages131[64] = {
+    {0,0,1,0}, {0,1,1,1}, {0,2,1,2}, {0,3,1,3}, {0,4,1,4}, {0,0,2,5},
+    {0,1,2,6}, {0,2,2,7}, {0,3,2,8}, {0,4,2,9}, {0,0,4,10}, {0,1,4,11},
+    {0,2,4,12}, {0,3,4,13}, {0,4,4,14}, {0,0,8,15}, {0,1,8,16}, {0,2,8,17},
+    {0,3,8,18}, {0,4,8,19}, {0,1,16,20}, {0,2,16,21}, {0,3,16,22}, {0,4,16,23},
+    {1,2,3,24}, {1,4,5,25}, {1,4,6,26}, {1,5,7,27}, {1,0,4,28}, {1,1,5,29},
+    {1,2,6,26}, {1,3,7,27}, {1,0,2,30}, {1,1,3,31}, {1,4,6,26}, {1,5,7,27},
+    {1,0,1,32}, {1,2,3,33}, {1,4,5,25}, {0,0,16,34}, {0,1,16,35}, {0,2,16,36},
+    {0,3,16,37}, {0,4,16,23}, {0,0,8,38}, {0,1,8,39}, {0,2,8,40}, {0,3,8,41},
+    {0,4,8,19}, {0,0,4,42}, {0,1,4,43}, {0,2,4,44}, {0,3,4,45}, {0,4,4,14},
+    {0,0,2,46}, {0,1,2,47}, {0,2,2,48}, {0,3,2,49}, {0,4,2,50}, {0,0,1,51},
+    {0,1,1,52}, {0,2,1,53}, {0,3,1,54}, {0,4,1,55},
+};
+
+// sigma^(16 | 32 | 65) as sigmaInvNetwork131's conditional-swap network, one
+// stage per template instantiation so every index is a compile-time constant.
+// K indexes sigmaInvNetwork131Masks exactly as `index` does there (0, 1, 2).
+template <int K, int I, int N>
+struct SigmaInvStageRunner131 {
+    ECC_HD static void apply(uint32_t v[8])
+    {
+        constexpr SigmaInvStage131 st = kSigmaInvStages131[I];
+        const uint32_t mask = eccPacked131::sigmaInvNetwork131Masks[st.row][K];
+        if (st.kind == 0) {
+            const uint32_t t = ((v[st.a] >> st.b) ^ v[st.a]) & mask;
+            v[st.a] ^= t ^ (t << st.b);
+        } else {
+            const uint32_t t = (v[st.a] ^ v[st.b]) & mask;
+            v[st.a] ^= t;
+            v[st.b] ^= t;
+        }
+        SigmaInvStageRunner131<K, I + 1, N>::apply(v);
+    }
+};
+template <int K, int N>
+struct SigmaInvStageRunner131<K, N, N> {
+    ECC_HD static void apply(uint32_t v[8]) {}
+};
+
+template <int K>
+ECC_HD P131 p131_sigma_inv_net_hot(P131 a)
+{
+    uint32_t v[8] = {a.v[0], a.v[1], a.v[2], a.v[3], a.v[4], 0u, 0u, 0u};
+    SigmaInvStageRunner131<K, 0, 64>::apply(v);
+    return P131{{v[0], v[1], v[2], v[3], v[4] & 7u}};
+}
+
+// sigma^k on the hot path, computed the way sigma131() computes it: the swap
+// network where ECC_PACKED_PERM_SIGMA selects it, otherwise k squarings.
+template <int K>
+ECC_HD P131 p131_sigma_hot(P131 a)
+{
+#if ECC_PACKED_PERM_SIGMA & 2
+    if constexpr (K == 16) return p131_sigma_inv_net_hot<0>(a);
+    if constexpr (K == 32) return p131_sigma_inv_net_hot<1>(a);
+    if constexpr (K == 65) return p131_sigma_inv_net_hot<2>(a);
+#endif
+#if ECC_PACKED_PERM_SIGMA & 1
+    if constexpr (K >= 3 && K <= 10) return eccPacked131::sigmaWalkNetwork131(a, K - 3);
+#endif
+#pragma unroll
+    for (int i = 0; i < K; ++i) a = eccPacked131::sqr131(a);
+    return a;
+}
+
+// p131_inv, force-inlined: toPolynomial131(inv131(fromPolynomial131(a))) with
+// the Itoh-Tsujii chain inv131 runs under ECC_PACKED_UNROLL_INV = 1
+// (beta_1 -> 2 -> 4 -> 8 -> 16 -> 32 -> 64 -> 65 -> 130, final squaring) on the
+// two hot copies above.
+ECC_HD P131 p131_inv_hot(P131 a)
+{
+    if (p131_is_zero(a)) return p131_zero();
+#if ECC_PACKED_UNROLL_INV && ECC_PACKED_SINGLE_PRODUCT && !ECC_PACKED_ONB_INV
+    const P131 x = eccPacked131::fromPolynomial131(a);
+    P131 acc = p131_mul_onb_hot(eccPacked131::sqr131(x), x);
+    acc = p131_mul_onb_hot(eccPacked131::sqr131(eccPacked131::sqr131(acc)), acc);
+    acc = p131_mul_onb_hot(p131_sigma_hot<4>(acc), acc);
+    acc = p131_mul_onb_hot(p131_sigma_hot<8>(acc), acc);
+    acc = p131_mul_onb_hot(p131_sigma_hot<16>(acc), acc);
+    acc = p131_mul_onb_hot(p131_sigma_hot<32>(acc), acc);
+    acc = p131_mul_onb_hot(eccPacked131::sqr131(acc), x);
+    acc = p131_mul_onb_hot(p131_sigma_hot<65>(acc), acc);
+    return eccPacked131::toPolynomial131(eccPacked131::sqr131(acc));
+#else
+    return eccPacked131::toPolynomial131(eccPacked131::inv131(eccPacked131::fromPolynomial131(a)));
+#endif
+}
+
 // ---- Multi-precision integer types (U131 and signed two's-complement I320) --
 
 struct U131 {

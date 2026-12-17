@@ -101,6 +101,32 @@ __global__ void ecdlp_field_inv_check_kernel(const P131 *in, P131 *out, uint32_t
     out[tid] = p131_inv(in[tid]);
 }
 
+// ---- Kernel 3b: Device check of the call-free ("_hot") field operations ----
+//
+// The range stepper's hot loop computes with the force-inlined p131_*_hot
+// copies instead of the __noinline__ originals.  They must be bit-identical.
+
+__global__ void ecdlp_net_hot_ops_check_kernel(const P131 *__restrict__ in, uint32_t count,
+                                                uint32_t *bad)
+{
+    const uint32_t tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= count) return;
+    const P131 a = in[tid];
+    const P131 b = in[(tid + 1u) % count];
+    const P131 c = in[(tid + 2u) % count];
+    uint32_t e = 0u;
+    e += uint32_t(!p131_eq(p131_mul_hot(a, b), p131_mul(a, b)));
+    const PolynomialPair p = p131_mul_pair_hot(a, b, c);
+    const PolynomialPair q = p131_mul_pair(a, b, c);
+    e += uint32_t(!p131_eq(p.first, q.first)) + uint32_t(!p131_eq(p.second, q.second));
+    e += uint32_t(!p131_eq(p131_mul_onb_hot(a, b), eccPacked131::mul131(a, b)));
+    e += uint32_t(!p131_eq(p131_sigma_inv_net_hot<0>(a), eccPacked131::sigmaInvNetwork131(a, 0)));
+    e += uint32_t(!p131_eq(p131_sigma_inv_net_hot<1>(a), eccPacked131::sigmaInvNetwork131(a, 1)));
+    e += uint32_t(!p131_eq(p131_sigma_inv_net_hot<2>(a), eccPacked131::sigmaInvNetwork131(a, 2)));
+    e += uint32_t(!p131_eq(p131_inv_hot(a), p131_inv(a)));
+    if (e) atomicAdd(bad, e);
+}
+
 // ---- Kernel 4: Batched linear range prober (Elliptic Somos-4 stepping) -----
 //
 // Along the 1D coset (m, -1), f_m = W_{(m,-1)} is a translated elliptic
@@ -108,181 +134,301 @@ __global__ void ecdlp_field_inv_check_kernel(const P131 *in, P131 *out, uint32_t
 //
 //     f_{m+2} * f_{m-2} = W_{(2,0)}^2 * (f_{m+1} * f_{m-1}) + W_{(3,0)} * f_m^2
 //
-// Proof: Stange's 3-term net identity shows both 1D sequences W_{(m,0)} and
-// W_{(m,-1)} satisfy the same translation-invariant Somos-4 coefficients
-// alpha = W_{(2,0)}^2 = x_1^2, beta = W_{(3,0)}.
+// (Stange's 3-term net identity: the 1D sequences W_{(m,0)} and W_{(m,-1)} share
+// the translation-invariant Somos-4 coefficients alpha = W_{(2,0)}^2 = x_1^2,
+// beta = W_{(3,0)}).  With alpha = w2_sq, beta = w3 and N = alpha f_{m+1} f_{m-1}
+// + beta f_m^2, one step is f_{m+2} = N / f_{m-2}: 4 products + 1 square and a
+// division.  A field inversion costs ~25 products, so divisions are batched
+// (Montgomery: 3(B-1) products and ONE inversion per batch of B).
 //
-// Notice f_{m+1} * f_{m-1} at step m+1 is ALREADY computed as the next step's
-// adjacent product if we don't cache it — wait: f_{m+1}*f_{m-1} has stride 2
-// (m-1 and m+1), which is distinct per m, so it takes 1 mul!
-// Thus advancing m -> m+1 requires ONLY row -1 (ZERO row-0 V_m tracking!):
-//   1. p_adj = u_p1 * u_m1                         (1 mul)
-//   2. u_sq  = u_0^2                               (1 sqr)
-//   3. num   = w2_sq * p_adj + w3 * u_sq           (2 muls + 1 add)
-//   4. u_p2  = num * inv_um2                       (1 mul)
-// Total recurrence cost: 4 muls + 1 sqr (down from 9 muls + 1 sqr, -55.6%!),
-// plus Montgomery batch inversion of u_0 across B lanes (3*(B-1)/B muls + (1/B) inv).
-// Furthermore, if u_0[s] == 0 (a hit [m]G == Q!), we substitute 1 into the
-// Montgomery product so batch inversion NEVER divides by zero on a hit lane,
-// and record the exact hit cleanly!
+// This stepper advances TWO steps per iteration over a common divisor.  With
+// D = 1 / (f_{m-2} f_{m-1}):
+//
+//     f_{m+2} = (alpha f_{m+1} f_{m-1} + beta f_m^2) * f_{m-1} * D
+//     f_{m+3} = (alpha f_m * N + beta f_{m+1}^2 * f_{m-2}) * D
+//
+// so one batch inversion of B values serves 2B steps instead of B.  Per sequence
+// and iteration: 10 products (8 of them in 4 share-an-operand pairs), 2 squares,
+// 2.625 products of Montgomery overhead and 1/8 of an inversion -- ~1,600
+// instructions per sequence-step against ~2,100 for the previous stepper, which
+// kept six P131[B] arrays in local memory and made 65 __noinline__ calls per
+// step.  Everything is exact field arithmetic, so the values are bit-identical
+// to the one-step recurrence.
+//
+// Structure:
+//  * Register-resident state.  Per sequence: the window (a, b, c, d) =
+//    (f_{m-2}, f_{m-1}, f_m, f_{m+1}) at the first step m of the current block
+//    and D = 1/(f_{m-2} f_{m-1}) (0 when f_{m-2} f_{m-1} == 0).  Every lane loop
+//    is fully unrolled, so the arrays are registers (25 per sequence).
+//  * No call in the hot loop: the field operations are the force-inlined
+//    p131_*_hot copies (ecdlp_net131.cuh).  The hot loop holds no array in local
+//    memory; what local traffic remains (424 words per 2-step iteration of
+//    25,163 instructions, 1.7%, against 1,284 per 2 steps in the previous stepper)
+//    is ptxas spilling around the multiplies, since 8 x 25 registers of state
+//    leave little room for their temporaries.  The stack frame (2,160 bytes,
+//    2,288 before) is dominated by those spill slots and by the save area the
+//    cold seed path needs around its __noinline__ calls.
+//  * Two-phase cold path.  W_{(m,-1)} == 0 happens only at the solution.  It
+//    needs a cold DoubleAndAdd (to record Omega, and because f_{m+4} divides by
+//    that zero two steps later).  Instead of calling out of the hot loop, the
+//    stepper notes which lane raised the event, finishes the block's sink /
+//    output work for every lane, leaves the loop, handles the event with
+//    nothing live, and re-seeds all B lanes two steps later.  The hot loop
+//    therefore contains no call, and no register is live across one.
+//  * A zero divisor is replaced by 1 in the Montgomery product, so the batch
+//    inversion never divides by zero; the lane's D is forced to 0, which is
+//    what raises the event on the next block.
 
 #ifndef NET_RANGE_BATCH
 #    define NET_RANGE_BATCH 8
 #endif
+// Threads per block of the range stepper.
+#ifndef NET_RANGE_TPB
+#    define NET_RANGE_TPB 128
+#endif
+// Minimum resident blocks per SM for __launch_bounds__ (caps registers).
+#ifndef NET_RANGE_MINB
+#    define NET_RANGE_MINB 2
+#endif
+// 1: one inversion per warp per iteration (prefix products across the 32 lanes,
+// warp_batch_invert below) instead of one per thread per iteration.  Bit-identical,
+// but measured 7% slower: a warp executes one instruction stream, so the 32
+// per-thread inversions already cost what a single one does, and the split adds
+// 12 products and 65 shuffles per lane per iteration.
+#ifndef NET_RANGE_WINV
+#    define NET_RANGE_WINV 0
+#endif
 
-struct LaneQuad {
-    P131 um2, um1, u0, up1;
+// Cold: everything a lane needs to start a block at index k0: the four
+// consecutive values (W_{(k0-2,-1)}, W_{(k0-1,-1)}, W_{(k0,-1)}, W_{(k0+1,-1)})
+// by one DoubleAndAdd ladder, and D = 1/(W_{(k0-2,-1)} W_{(k0-1,-1)}).
+struct LaneSeed {
+    P131 um2, um1, u0, up1, dinv;
 };
 
-// Cold out-of-line hit recorder so the hot Somos-4 loop never allocates a
-// stack frame for 260-bit Omega verification unless W_{(m,-1)} == 0 actually hits!
-__device__ __noinline__ void record_range_hit_cold(const Net131Context *ctx_ptr, U131 range_start,
-                                                   uint64_t rel, P131 um1, P131 u0, P131 up1,
-                                                   uint32_t *hit_count, NetHit *hits,
-                                                   uint32_t max_hits)
+__device__ __noinline__ LaneSeed seed_lane_cold(const Net131Context *ctx_ptr, U131 k0)
 {
-    U131 idx = u131_add_u64(range_start, rel);
-    P131 om = net131_omega_from_triple(*ctx_ptr, idx, um1, u0, up1);
-    if (hit_count && hits) {
-        uint32_t slot = atomicAdd(hit_count, 1u);
-        if (slot < max_hits) {
-            hits[slot] = NetHit{idx, um1, u0, up1, om};
-        }
-    }
-}
-
-__device__ __noinline__ P131 eval_up2_fallback_cold(const Net131Context *ctx_ptr, U131 range_start,
-                                                    uint64_t rel_next)
-{
-    P131 d0, d1, up2;
-    net131_eval_ray(*ctx_ptr, u131_add_u64(range_start, rel_next), &d0, &d1, &up2);
-    return up2;
-}
-
-__device__ __noinline__ LaneQuad seed_lane_quad_cold(const Net131Context *ctx_ptr, U131 k0)
-{
-    LaneQuad q;
+    LaneSeed q;
     net131_eval_ray_quad(*ctx_ptr, k0, &q.um2, &q.um1, &q.u0, &q.up1);
+    const P131 den = p131_mul(q.um2, q.um1);
+    q.dinv = p131_is_zero(den) ? p131_zero() : p131_inv(den);
     return q;
 }
 
-// Fully register-resident (#pragma unroll) paired Elliptic Somos-4 range prober:
-// At B=4 (or B=6), all 5*B P131 lane registers + B-1 Montgomery prefix registers
-// stay 100% in hardware registers (0 bytes stack frame in the hot loop) and
-// w2_sq * padj / w3 * usq are paired across even/odd lanes via p131_mul_pair!
+// Cold: record the hit at range_start + rel with its exact Omega.  W_{(idx-1,-1)}
+// and W_{(idx+1,-1)} are re-evaluated by DoubleAndAdd instead of kept in
+// registers across the hot loop; they are the same field elements the stepper
+// holds at that index.
+__device__ __noinline__ void record_range_hit_cold(const Net131Context *ctx_ptr, U131 range_start,
+                                                    uint64_t rel, uint32_t *hit_count,
+                                                    NetHit *hits, uint32_t max_hits)
+{
+    const U131 idx = u131_add_u64(range_start, rel);
+    P131 um1, u0, up1;
+    net131_eval_ray(*ctx_ptr, idx, &um1, &u0, &up1);
+    const P131 om = net131_omega_from_triple(*ctx_ptr, idx, um1, u0, up1);
+    if (hit_count && hits) {
+        const uint32_t slot = atomicAdd(hit_count, 1u);
+        if (slot < max_hits) hits[slot] = NetHit{idx, um1, u0, up1, om};
+    }
+}
+
+#if NET_RANGE_WINV
+// Montgomery batch inversion split across the warp, with ONE inversion per warp.
+// Lane t arrives with total_t = den_{t,0} .. den_{t,B-1} and must leave with
+// 1/total_t, so that the per-thread back-substitution
+//     (g_s, run) = (run * pref_{s-1}, run * den_s)      (s = B-1 .. 1),  g_0 = run
+// runs unchanged.  1/total_t is "the inverse from the product of all the
+// others": with P_t = total_0 .. total_{t-1} and S_{t+1} = total_{t+1} .. total_31,
+//     1/total_t = (1 / (P_t total_t S_{t+1})) * P_t * S_{t+1}.
+// An inclusive Hillis-Steele scan with shfl_up gives lane t total_0 .. total_t
+// (5 shuffle + product), hence P_t (lane t-1) and the warp total T (lane 31);
+// every lane inverts T (a warp executes one instruction stream, so that is one
+// inversion for the warp); an inclusive reverse scan gives S_t (5 shuffle +
+// product); two products finish.
+// All 32 lanes must be active: the caller keeps the cold exits warp-uniform.
+ECC_DEV P131 warp_batch_invert(P131 total)
+{
+    const uint32_t lane = threadIdx.x & 31u;
+    // inc_t = total_0 .. total_t.
+    P131 inc = total;
+#pragma unroll
+    for (int d = 1; d < 32; d <<= 1) {
+        P131 other = inc;
+#pragma unroll
+        for (int w = 0; w < 5; ++w) other.v[w] = __shfl_up_sync(0xffffffffu, other.v[w], d);
+        inc = p131_select(lane >= uint32_t(d), inc, p131_mul_hot(inc, other));
+    }
+    // P_t = inc_{t-1} (lane 0: the empty product) and T = inc_31.
+    P131 p_prev = inc;
+#pragma unroll
+    for (int w = 0; w < 5; ++w) p_prev.v[w] = __shfl_up_sync(0xffffffffu, p_prev.v[w], 1);
+    if (lane == 0u) p_prev = p131_one();
+    P131 inv_total = inc;
+#pragma unroll
+    for (int w = 0; w < 5; ++w) inv_total.v[w] = __shfl_sync(0xffffffffu, inv_total.v[w], 31);
+    inv_total = p131_inv_hot(inv_total);
+    // Inclusive reverse scan: a lane holding total_t .. total_u takes the product of
+    // lane u+1, so lane t combines in every round with t + d < 32 (SIMT executes the
+    // product for all lanes; the select keeps it where it is meaningful).  Lane t is
+    // then left with S_t = total_t .. total_31.
+    P131 suf = total;
+#pragma unroll
+    for (int d = 1; d < 32; d <<= 1) {
+        P131 other = suf;
+#pragma unroll
+        for (int w = 0; w < 5; ++w) other.v[w] = __shfl_down_sync(0xffffffffu, other.v[w], d);
+        suf = p131_select((lane + uint32_t(d)) < 32u, suf, p131_mul_hot(suf, other));
+    }
+    // S_{t+1} (lane 31: the empty product, 1).
+    P131 suf_next;
+#pragma unroll
+    for (int w = 0; w < 5; ++w) suf_next.v[w] = __shfl_down_sync(0xffffffffu, suf.v[w], 1);
+    if (lane == 31u) suf_next = p131_one();
+    return p131_mul_hot(inv_total, p131_mul_hot(p_prev, suf_next));
+}
+#endif
+
 template <int B>
-__global__ __launch_bounds__(128, 2) void ecdlp_net_range_kernel(
+__global__ __launch_bounds__(NET_RANGE_TPB, NET_RANGE_MINB) void ecdlp_net_range_kernel(
     const Net131Context *__restrict__ d_ctx, U131 range_start, uint64_t steps_per_lane,
     uint64_t total_count, uint32_t *hit_count, NetHit *hits, uint32_t max_hits,
     P131 *out_w_optional, uint32_t *out_xor_sink)
 {
-    static_assert(B >= 2 && (B % 2) == 0 && B <= 16, "B must be even in [2, 16]");
-    const uint64_t tid = uint64_t(blockIdx.x) * blockDim.x + threadIdx.x;
-    const uint64_t lane_base = tid * uint64_t(B);
-
-    P131 inv_um2[B], inv_um1[B];
-    P131 u_m1[B], u_0[B], u_p1[B];
-    P131 pref[B];
-
-    // 1. Seed each lane at its starting index via cold quad DoubleAndAdd (returned by value!).
-    uint32_t z_um2_mask = 0u, z_um1_mask = 0u;
-#pragma unroll 1
-    for (int s = 0; s < B; ++s) {
-        const uint64_t rel = (lane_base + uint64_t(s)) * steps_per_lane;
-        U131 k0 = (rel < total_count) ? u131_add_u64(range_start, rel) : u131_from_u64(3ull);
-        LaneQuad q = seed_lane_quad_cold(d_ctx, k0);
-        u_m1[s] = q.um1;
-        u_0[s] = q.u0;
-        u_p1[s] = q.up1;
-        const bool z2 = p131_is_zero(q.um2);
-        const bool z1 = p131_is_zero(q.um1);
-        if (z2) z_um2_mask |= (1u << s);
-        if (z1) z_um1_mask |= (1u << s);
-        inv_um2[s] = z2 ? p131_one() : q.um2;
-        inv_um1[s] = z1 ? p131_one() : q.um1;
-    }
-
-    // 2. Batch-invert initial denominators inv_um2[0..B) and inv_um1[0..B).
-    for (int mb = 0; mb < 2; ++mb) {
-        P131 *arr = (mb == 0) ? inv_um2 : inv_um1;
-        const uint32_t zmask = (mb == 0) ? z_um2_mask : z_um1_mask;
-        pref[0] = arr[0];
-#pragma unroll 1
-        for (int s = 1; s < B; ++s) pref[s] = p131_mul(pref[s - 1], arr[s]);
-        P131 inv_acc = p131_inv(pref[B - 1]);
-#pragma unroll 1
-        for (int s = B - 1; s >= 0; --s) {
-            P131 inv_s;
-            if (s > 0) {
-                const PolynomialPair ip = p131_mul_pair(inv_acc, pref[s - 1], arr[s]);
-                inv_s = ip.first;
-                inv_acc = ip.second;
-            } else {
-                inv_s = inv_acc;
-            }
-            arr[s] = ((zmask >> s) & 1u) ? p131_zero() : inv_s;
-        }
-    }
-
+    static_assert(B >= 1 && B <= 16, "B must be in [1, 16]");
+    const uint64_t lane_base = (uint64_t(blockIdx.x) * blockDim.x + threadIdx.x) * uint64_t(B);
     const P131 w2_sq = d_ctx->w2_sq;
     const P131 w3 = d_ctx->w3;
-    uint32_t xor_acc = 0u;
 
-    for (uint64_t step = 0; step < steps_per_lane; ++step) {
-        uint32_t zero_mask = 0u;
-#pragma unroll 1
+    // Per-sequence state, register-resident (every lane loop below is unrolled).
+    P131 st_a[B], st_b[B], st_c[B], st_d[B];
+    P131 dinv[B]; // 1/(f_{m-2} f_{m-1}); reused for the next divisor inside a block
+    P131 pref[B];
+
+    uint32_t xor_acc = 0u;
+    uint64_t step = 0u;
+
+    // Restart loop: the seed phase (cold) is re-entered after every cold event.
+    while (step < steps_per_lane) {
+        // ---- Seed: nothing is live across this cold call; the state is built here.
+#pragma unroll
         for (int s = 0; s < B; ++s) {
             const uint64_t rel = (lane_base + uint64_t(s)) * steps_per_lane + step;
-            const P131 ucur = u_0[s];
-            const bool is_z = p131_is_zero(ucur);
-            if (is_z) zero_mask |= (1u << s);
-            if (rel < total_count) {
-                xor_acc ^= ucur.v[0];
-                if (out_w_optional) out_w_optional[rel] = ucur;
-                if (__builtin_expect(is_z, 0)) {
-                    record_range_hit_cold(d_ctx, range_start, rel, u_m1[s], ucur, u_p1[s],
-                                          hit_count, hits, max_hits);
+            const LaneSeed q = seed_lane_cold(d_ctx, u131_add_u64(range_start, rel));
+            st_a[s] = q.um2;
+            st_b[s] = q.um1;
+            st_c[s] = q.u0;
+            st_d[s] = q.up1;
+            dinv[s] = q.dinv;
+        }
+
+        // ---- Hot loop: 2 steps per iteration, no call, all state in registers.
+        uint32_t ev = 0u;        // bit s: lane s divides by zero in this block
+        uint32_t hits_here = 0u; // bit s: W == 0 at the block's first step; bit B+s: second step
+        for (; step < steps_per_lane; step += 2u) {
+            const bool any = step < total_count;
+            const uint64_t avail = any ? (total_count - step) : 0ull;
+            const bool second = (step + 1u) < steps_per_lane;
+
+            // R: record both steps of every lane, then advance the window by 2.
+#pragma unroll
+            for (int s = 0; s < B; ++s) {
+                const uint64_t rb = (lane_base + uint64_t(s)) * steps_per_lane;
+                const bool in0 = rb < avail;
+                const bool in1 = second && (rb + 1u < avail);
+                const uint32_t m0 = 0u - uint32_t(in0), m1 = 0u - uint32_t(in1);
+                xor_acc ^= (st_c[s].v[0] & m0) ^ (st_d[s].v[0] & m1);
+                if (out_w_optional) {
+                    if (in0) out_w_optional[rb + step] = st_c[s];
+                    if (in1) out_w_optional[rb + step + 1u] = st_d[s];
                 }
+                hits_here |= (uint32_t(in0) & uint32_t(p131_is_zero(st_c[s]))) << s;
+                hits_here |= (uint32_t(in1) & uint32_t(p131_is_zero(st_d[s]))) << (B + s);
+                ev |= uint32_t(p131_is_zero(dinv[s])) << s;
+
+                // N = alpha f_{m+1} f_{m-1} + beta f_m^2, sharing alpha with
+                // alpha f_m and beta with beta f_{m+1}^2.
+                const P131 padj = p131_mul_hot(st_d[s], st_b[s]);
+                const P131 usq = p131_sqr(st_c[s]);
+                const P131 usq2 = p131_sqr(st_d[s]);
+                const PolynomialPair t1 = p131_mul_pair_hot(w2_sq, padj, st_c[s]); // (alpha padj, alpha f_m)
+                const PolynomialPair t2 = p131_mul_pair_hot(w3, usq, usq2);        // (beta f_m^2, beta f_{m+1}^2)
+                const P131 n2 = p131_add(t1.first, t2.first);
+                const PolynomialPair mk = p131_mul_pair_hot(n2, st_b[s], t1.second);  // (N f_{m-1}, alpha f_m N)
+                const P131 n3 = p131_add(mk.second, p131_mul_hot(t2.second, st_a[s])); // + beta f_{m+1}^2 f_{m-2}
+                const PolynomialPair ef = p131_mul_pair_hot(dinv[s], mk.first, n3);     // (f_{m+2}, f_{m+3})
+                const P131 e = ef.first, f = ef.second;
+                // Commit: (a, b, c, d) <- (c, d, f_{m+2}, f_{m+3}).
+                st_a[s] = st_c[s];
+                st_b[s] = st_d[s];
+                st_c[s] = e;
+                st_d[s] = f;
             }
-            const P131 den = p131_select(is_z ? 1u : 0u, ucur, p131_one());
-            pref[s] = (s == 0) ? den : p131_mul(pref[s - 1], den);
+#if NET_RANGE_WINV
+            if (__any_sync(0xffffffffu, (ev | hits_here) != 0u)) break; // warp-uniform exit
+#else
+            if (ev | hits_here) break;
+#endif
+
+            // P: this block's divisor products den_s = f_m f_{m+1} (a zero becomes 1:
+            //    never divide by zero) and their prefix products.
+            uint32_t zden = 0u;
+#pragma unroll
+            for (int s = 0; s < B; ++s) {
+                const P131 den = p131_mul_hot(st_a[s], st_b[s]);
+                const bool z = p131_is_zero(den);
+                zden |= uint32_t(z) << s;
+                dinv[s] = den;
+                const P131 dz = p131_select(z, den, p131_one());
+                pref[s] = (s == 0) ? dz : p131_mul_hot(pref[s - 1], dz);
+            }
+
+            // I: one inversion per thread per iteration (or one per warp).
+            P131 run;
+            {
+#if NET_RANGE_WINV
+                run = warp_batch_invert(pref[B - 1]);
+#else
+                run = p131_inv_hot(pref[B - 1]);
+#endif
+            }
+
+            // Bw: on entry for lane s, run = 1/(den_0 .. den_s);
+            //     g_s = run * pref_{s-1} = 1/den_s;  run <- run * den_s.
+            //     g_s is the divisor inverse the next block starts with.
+#pragma unroll
+            for (int s = B - 1; s >= 0; --s) {
+                P131 g = run;
+                if (s > 0) {
+                    const PolynomialPair ip = p131_mul_pair_hot(run, pref[s - 1], dinv[s]);
+                    g = ip.first;
+                    run = ip.second;
+                }
+                dinv[s] = p131_select((zden >> s) & 1u, g, p131_zero());
+            }
         }
 
-        if (step + 1 >= steps_per_lane) break;
+        // Ran out of steps (warp-uniform), or a cold event: handle it, then re-seed.
+#if NET_RANGE_WINV
+        if (!__any_sync(0xffffffffu, (ev | hits_here) != 0u)) break;
+#else
+        if (!(ev | hits_here)) break;
+#endif
 
-        P131 inv_all = p131_inv(pref[B - 1]);
-#pragma unroll 1
-        for (int s = B - 1; s >= 0; --s) {
-            const P131 ucur = u_0[s];
-            const uint32_t zs = (zero_mask >> s) & 1u;
-            const P131 den = p131_select(zs, ucur, p131_one());
-            P131 inv_0;
-            if (s > 0) {
-                const PolynomialPair ip = p131_mul_pair(inv_all, pref[s - 1], den);
-                inv_0 = ip.first;
-                inv_all = ip.second;
-            } else {
-                inv_0 = inv_all;
-            }
-
-            const P131 up1 = u_p1[s];
-            const P131 padj = p131_mul(up1, u_m1[s]);
-            const P131 usq = p131_sqr(ucur);
-            const P131 num = p131_add(p131_mul(w2_sq, padj), p131_mul(w3, usq));
-            const P131 ium2 = inv_um2[s];
-            P131 up2 = p131_mul(num, ium2);
-
-            if (__builtin_expect(p131_is_zero(ium2), 0)) {
-                up2 = eval_up2_fallback_cold(
-                    d_ctx, range_start, (lane_base + uint64_t(s)) * steps_per_lane + step + 1ull);
-            }
-
-            inv_um2[s] = inv_um1[s];
-            inv_um1[s] = zs ? p131_zero() : inv_0;
-            u_m1[s] = ucur;
-            u_0[s] = up1;
-            u_p1[s] = up2;
+        // ---- Cold phase: nothing is live across this call; everything is re-seeded.
+#pragma unroll
+        for (int s = 0; s < B; ++s) {
+            const uint64_t rb = (lane_base + uint64_t(s)) * steps_per_lane;
+            if ((hits_here >> s) & 1u)
+                record_range_hit_cold(d_ctx, range_start, rb + step, hit_count, hits, max_hits);
+            if ((hits_here >> (B + s)) & 1u)
+                record_range_hit_cold(d_ctx, range_start, rb + step + 1u, hit_count, hits, max_hits);
         }
+        // The event's block recorded both of its steps above, so resume two steps
+        // later whatever the event was: a hit at the block's first step leaves
+        // f_m = 0 as the next block's a, whose zero divisor raises `ev` there and
+        // hands f_{m+4}, f_{m+5} to the re-seed ladder.
+        step += 2u;
     }
 
     if (out_xor_sink) atomicXor(out_xor_sink, xor_acc);
@@ -783,9 +929,11 @@ static void gpu_eval_list(const Net131Context &ctx, const std::vector<U131> &ind
 
 // ---- Host driver for GPU range probing [start, start + count) --------------
 
+// force_steps > 0 fixes steps_per_lane (the verification suite uses it to run
+// many steps per lane on small ranges); 0 derives it from the grid.
 static double gpu_probe_range(const Net131Context &ctx, U131 range_start, uint64_t total_count,
                               std::vector<NetHit> *out_hits, std::vector<P131> *out_w_optional,
-                              uint32_t *out_xor_sink, int sm_count)
+                              uint32_t *out_xor_sink, int sm_count, uint64_t force_steps = 0ull)
 {
     if (total_count == 0) return 0.0;
     if (out_hits) out_hits->clear();
@@ -816,11 +964,12 @@ static double gpu_probe_range(const Net131Context &ctx, U131 range_start, uint64
 
     U131 lin_start = u131_add_u64(range_start, prefix_handled);
 
-    const uint32_t tpb = 128u;
+    const uint32_t tpb = NET_RANGE_TPB;
     const uint32_t target_blocks = uint32_t(sm_count) * 4u;
     const uint64_t max_lanes = uint64_t(target_blocks) * tpb * NET_RANGE_BATCH;
 
-    uint64_t steps_per_lane = (rem + max_lanes - 1ull) / max_lanes;
+    uint64_t steps_per_lane =
+        force_steps ? force_steps : (rem + max_lanes - 1ull) / max_lanes;
     if (steps_per_lane < 1ull) steps_per_lane = 1ull;
     // Choose minimum grid covering `rem` at `steps_per_lane`.
     uint64_t lanes_needed = (rem + steps_per_lane - 1ull) / steps_per_lane;
@@ -957,6 +1106,33 @@ static int run_verify(int device)
             }
         }
         check(ok, "Device inv131 == host poly inv == independent Certicom f2_inv (256 elements)");
+    }
+
+    // 3b. Call-free ("_hot") field operations used by the range stepper's hot loop
+    //     are bit-identical to the __noinline__ originals (mul, pair, normal-basis
+    //     mul, the three sigma networks, inversion), including a == 0 and a == 1.
+    {
+        const uint32_t N = 1024;
+        std::vector<P131> h_in(N);
+        P131 cur = p131_zero();
+        for (uint32_t i = 0; i < N; ++i) {
+            h_in[i] = (i == 1) ? p131_one() : cur;
+            cur = p131_add(p131_mul(cur, Q_chal.x), p131_add(p131_mul(G.y, Q_chal.y), p131_one()));
+        }
+        P131 *d_in = nullptr;
+        uint32_t *d_bad = nullptr;
+        CUDA_CHECK(cudaMalloc(&d_in, sizeof(P131) * N));
+        CUDA_CHECK(cudaMalloc(&d_bad, sizeof(uint32_t)));
+        CUDA_CHECK(cudaMemcpy(d_in, h_in.data(), sizeof(P131) * N, cudaMemcpyHostToDevice));
+        CUDA_CHECK(cudaMemset(d_bad, 0, sizeof(uint32_t)));
+        ecdlp_net_hot_ops_check_kernel<<<(N + 127u) / 128u, 128u>>>(d_in, N, d_bad);
+        uint32_t bad = 1u;
+        CUDA_CHECK(cudaGetLastError());
+        CUDA_CHECK(cudaDeviceSynchronize());
+        CUDA_CHECK(cudaMemcpy(&bad, d_bad, sizeof(uint32_t), cudaMemcpyDeviceToHost));
+        cudaFree(d_in);
+        cudaFree(d_bad);
+        check(bad == 0u, "Stepper's call-free p131_*_hot ops == __noinline__ originals bit-for-bit (1024 elements)");
     }
 
     // 4. Known multiples Q = [k]G (small, medium, and full 130-bit scalars):
@@ -1181,6 +1357,61 @@ static int run_verify(int device)
               "Range stepper 130-bit window (4096 pts) == DoubleAndAdd & recovers planted 130-bit k + Omega");
     }
 
+    // 7. Stepper stress: many Somos-4 steps per lane, a planted 130-bit hit in the
+    //    middle of a run (at a block's first and at its second step), odd
+    //    steps_per_lane, and a long run without a hit.  Every W_{(i,-1)} must equal
+    //    the DoubleAndAdd list kernel bit-for-bit, including after the hit, and the
+    //    xor sink must equal the xor of those values.
+    {
+        struct Case {
+            uint64_t n, steps;
+            int64_t hit_off;
+            const char *label;
+        };
+        const Case cases[] = {
+            {65536ull, 64ull, 32768, "64 steps/lane, hit at a block's first step"},
+            {65536ull, 64ull, 32769, "64 steps/lane, hit at a block's second step"},
+            {65536ull, 64ull, 17, "64 steps/lane, hit in the first block"},
+            {65536ull, 64ull, 65535, "64 steps/lane, hit at the last step of the last lane"},
+            {4096ull, 3ull, 1001, "3 steps/lane (odd), hit at a lane's last step"},
+            {2048ull, 2048ull, -1, "2048 steps/lane, no hit (challenge Q)"},
+        };
+        const U131 start = u131_sub_u64(k_130_b, 12344ull); // 130-bit window start
+        for (const Case &tc : cases) {
+            Net131Context ctx_c;
+            // Planted target: Q = [start + hit_off]G lies inside the scanned range.
+            const U131 k_hit = u131_add_u64(start, uint64_t(tc.hit_off));
+            net131_context_init(&ctx_c, G, tc.hit_off >= 0 ? pt_mul(G, k_hit) : Q_chal, ell);
+            std::vector<P131> range_w, list_w;
+            std::vector<NetHit> hits;
+            uint32_t sink = 0u;
+            gpu_probe_range(ctx_c, start, tc.n, &hits, &range_w, &sink, prop.multiProcessorCount,
+                            tc.steps);
+            std::vector<U131> idxs(size_t(tc.n));
+            for (uint64_t j = 0; j < tc.n; ++j) idxs[size_t(j)] = u131_add_u64(start, j);
+            gpu_eval_list(ctx_c, idxs, &list_w, nullptr, nullptr, 0);
+
+            bool eq = range_w.size() == tc.n && list_w.size() == tc.n;
+            uint32_t sink_ref = 0u;
+            for (uint64_t j = 0; j < tc.n && eq; ++j) {
+                eq = p131_eq(range_w[size_t(j)], list_w[size_t(j)]);
+                sink_ref ^= list_w[size_t(j)].v[0];
+            }
+            eq = eq && (sink == sink_ref);
+            if (tc.hit_off >= 0) {
+                eq = eq && hits.size() == 1 && u131_cmp(hits[0].index, k_hit) == 0 &&
+                     p131_is_zero(hits[0].u_0) && !p131_is_zero(hits[0].omega) &&
+                     pt_eq(pt_mul(G, hits[0].index), pt_mul(G, k_hit));
+            } else {
+                eq = eq && hits.empty();
+            }
+            char msg[200];
+            snprintf(msg, sizeof(msg), "Stepper stress: %s == DoubleAndAdd bit-for-bit (hits=%zu)", tc.label,
+                     hits.size());
+            check(eq, msg);
+        }
+    }
+
     printf("\nVerification summary: %s (%d failures)\n", failures == 0 ? "ALL PASSED" : "FAILED",
            failures);
     return failures == 0 ? 0 : 1;
@@ -1356,12 +1587,13 @@ static int run_bench(int device, double target_secs)
         cudaFree(d_hits);
         cudaFree(d_xor);
 
-        // Steady-state ops/eval inside elliptic Somos-4 range stepper:
-        //   4 muls (Somos-4 recurrence) + 3*(B-1)/B muls (Montgomery) + 1 sqr + (1/B) inv131 (8 muls/inv)
-        //   Plus amortized DoubleAndAdd quad init (4370 / steps_per_lane).
-        const double steady_muls =
-            4.0 + 3.0 * double(NET_RANGE_BATCH - 1) / double(NET_RANGE_BATCH) +
-            8.0 / double(NET_RANGE_BATCH);
+        // Steady-state ops/eval inside the elliptic Somos-4 range stepper (2 steps per
+        // iteration over a common divisor, see kernel 4):
+        //   5 products (recurrence) + 1 + 3*(B-1)/2 products (divisor + Montgomery)
+        //   + 1 sqr + (1/(2B)) inv131 (~25 products each);
+        //   plus amortized DoubleAndAdd seeding (4370 / steps_per_lane).
+        const double Bn = double(NET_RANGE_BATCH);
+        const double steady_muls = 5.0 + 1.0 + 1.5 * (Bn - 1.0) / Bn + 12.5 / Bn;
         const double init_amort_muls = 4370.0 / double(steps_per_lane);
         const double muls_per_eval = steady_muls + init_amort_muls;
         const double sqrs_per_eval = 1.0 + 903.0 / double(steps_per_lane);
@@ -1371,10 +1603,10 @@ static int run_bench(int device, double target_secs)
         printf("  grid=%ux%u (%llu lanes), launches=%d, total_evals=%llu, elapsed=%.4f s\n", blocks,
                tpb, (unsigned long long)lanes, launches, (unsigned long long)total_evals, elapsed);
         printf("  throughput: %.3f M net-evals/sec (%.2f ns/eval)\n", rate / 1e6, 1e9 / rate);
-        printf("  field ops/eval: %.2f muls (%.2f steady + %.2f init) + %.2f sqrs + %.3f inv  =>  "
+        printf("  field ops/eval: %.2f muls (%.2f steady + %.2f init) + %.2f sqrs + %.4f inv  =>  "
                "%.3f Gmul/s\n",
                muls_per_eval, steady_muls, init_amort_muls, sqrs_per_eval,
-               1.0 / double(NET_RANGE_BATCH), (rate * muls_per_eval) / 1e9);
+               0.5 / double(NET_RANGE_BATCH), (rate * muls_per_eval) / 1e9);
         printf("  sink=0x%08x hits=%u\n", h_xor, h_hits);
     }
 
