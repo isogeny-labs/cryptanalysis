@@ -9,7 +9,7 @@
 
 use num_bigint::{BigInt, BigUint, Sign};
 use num_integer::Integer;
-use num_traits::{One, ToPrimitive, Zero};
+use num_traits::{One, Signed, ToPrimitive, Zero};
 
 fn big(modulus: &BigUint) -> BigInt {
     BigInt::from_biguint(Sign::Plus, modulus.clone())
@@ -370,6 +370,103 @@ impl LiftedSeries {
     }
 }
 
+/// Exact recovery of an integer polynomial `Z` with `deg Z <= d_z` and
+/// `||Z||_1 <= u_z` (arithmetic.tex): interpolate modulo odd auxiliary
+/// primes `ell > d_z + 2`, then signed CRT until the product of the
+/// primes exceeds `2 u_z`.  Returns the primes used and the coefficients.
+pub fn reconstruct_integer_polynomial(
+    evaluations: &dyn Fn(u64, u64) -> u64,
+    d_z: usize,
+    u_z: &BigInt,
+) -> (Vec<u64>, Vec<BigInt>) {
+    let mut primes = Vec::new();
+    let mut product = BigInt::one();
+    let mut residues = Vec::new();
+    while product <= 2u8 * u_z {
+        let ell = next_prime(primes.last().copied().unwrap_or(2), d_z as u64 + 3);
+        let nodes: Vec<BigInt> = (1..=d_z as u64 + 1).map(BigInt::from).collect();
+        let values: Vec<BigInt> = nodes
+            .iter()
+            .map(|n| {
+                BigInt::from(evaluations(
+                    ell,
+                    (&n.mod_floor(&BigInt::from(ell))).to_u64().expect("small"),
+                ))
+            })
+            .collect();
+        let modulus = BigInt::from(ell);
+        let mut coefficients = vec![BigInt::zero(); d_z + 1];
+        for i in 0..nodes.len() {
+            let mut basis = vec![BigInt::one()];
+            let mut denominator = BigInt::one();
+            for j in 0..nodes.len() {
+                if i == j {
+                    continue;
+                }
+                let mut next = vec![BigInt::zero(); basis.len() + 1];
+                for (k, c) in basis.iter().enumerate() {
+                    next[k] -= c * &nodes[j] % &modulus;
+                    next[k + 1] += c;
+                }
+                basis = next.into_iter().map(|c| c.mod_floor(&modulus)).collect();
+                denominator = denominator * (&nodes[i] - &nodes[j]) % &modulus;
+            }
+            let factor = &values[i] * denominator.modpow(&(&modulus - 2u8), &modulus) % &modulus;
+            for (k, c) in basis.iter().enumerate() {
+                coefficients[k] = (&coefficients[k] + c * &factor) % &modulus;
+            }
+        }
+        for c in &mut coefficients {
+            *c = c.mod_floor(&modulus);
+        }
+        primes.push(ell);
+        product *= ell;
+        residues.push(coefficients);
+    }
+    // Signed CRT, coefficient by coefficient.
+    let coefficients = (0..=d_z)
+        .map(|k| {
+            let mut value = BigInt::zero();
+            let mut modulus = BigInt::one();
+            for (ell, res) in primes.iter().zip(&residues) {
+                let ell = BigInt::from(*ell);
+                let t = ((&res[k] - &value) % &ell).mod_floor(&ell)
+                    * modulus.modpow(&(&ell - 2u8), &ell)
+                    % &ell;
+                value += &modulus * t;
+                modulus *= &ell;
+            }
+            let signed = value.mod_floor(&modulus);
+            if signed.clone() * 2u8 > modulus.clone() {
+                signed - modulus
+            } else {
+                signed
+            }
+        })
+        .collect();
+    (primes, coefficients)
+}
+
+/// First odd prime above `lower` that exceeds `threshold`, by trial division.
+fn next_prime(lower: u64, threshold: u64) -> u64 {
+    let mut candidate = std::cmp::max(lower + 1, threshold) | 1;
+    loop {
+        let mut prime = true;
+        let mut divisor = 3u64;
+        while divisor * divisor <= candidate {
+            if candidate.is_multiple_of(divisor) {
+                prime = false;
+                break;
+            }
+            divisor += 2;
+        }
+        if prime && candidate >= threshold {
+            return candidate;
+        }
+        candidate += 2;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -513,5 +610,66 @@ mod tests {
         );
         // Reduction by the monic lift: t^2 = -t - 1 in R.
         assert_eq!(r.multiply(&node(&r, 0, 1), &node(&r, 0, 1)), node(&r, 7, 7));
+    }
+
+    #[test]
+    fn integer_reconstruction_matches_ring_arithmetic() {
+        // Z = product of the coordinate polynomials of five elements of R
+        // (W = 5 factors), so deg Z <= (m-1)W and
+        // ||Z||_1 <= (m M0)^W by the submultiplicativity of the norm.
+        let r = ring();
+        let factors = [
+            node(&r, 3, 5),
+            node(&r, 3, 5),
+            node(&r, 6, 1),
+            node(&r, 6, 1),
+            node(&r, 6, 1),
+        ];
+        let mut z = vec![BigInt::one()];
+        for factor in &factors {
+            let mut next = vec![BigInt::zero(); z.len() + 1];
+            for (k, c) in z.iter().enumerate() {
+                next[k] += c * &factor[0];
+                next[k + 1] += c * &factor[1];
+            }
+            z = next;
+        }
+        let w = factors.len();
+        let d_z = (r.rank() - 1) * w;
+        let u_z = BigInt::from(16u8).pow(w as u32);
+        assert!(z.len() - 1 <= d_z);
+        assert!(z.iter().map(|c| c.abs()).sum::<BigInt>() <= u_z);
+        let known = z.clone();
+        let (primes, recovered) = reconstruct_integer_polynomial(
+            &|ell, x| {
+                let mut value = 0u64;
+                for c in known.iter().rev() {
+                    value = (value * x
+                        + (&c.mod_floor(&BigInt::from(ell))).to_u64().expect("small"))
+                        % ell;
+                }
+                value
+            },
+            d_z,
+            &u_z,
+        );
+        assert!(primes.iter().all(|ell| *ell > d_z as u64 + 2));
+        assert!(primes.iter().map(|p| BigInt::from(*p)).product::<BigInt>() > 2u8 * &u_z);
+        assert_eq!(recovered, known);
+        // Reducing modulo M0 and f~ gives the product in R.
+        let t = node(&r, 0, 1);
+        let mut in_r = r.zero();
+        for c in recovered.iter().rev() {
+            let scalar = scalar(
+                &r,
+                (&c.mod_floor(&BigInt::from(8u8))).to_i64().expect("small"),
+            );
+            in_r = r.add(&r.multiply(&in_r, &t), &scalar);
+        }
+        let mut expected = r.one();
+        for factor in &factors {
+            expected = r.multiply(&expected, factor);
+        }
+        assert_eq!(in_r, expected);
     }
 }
