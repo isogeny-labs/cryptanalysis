@@ -98,7 +98,7 @@ DEFS := -DECC_BATCH=$(BATCH) -DECC_THREADS=$(THREADS) -DECC_MINBLOCKS=$(MINBLOCK
         -DECC_PACKED_WEIGHTED_PREFIX=2 -DECC_PACKED_COMPACT_STATE=1 $(WALKDEFS)
 
 .PHONY: all test gpu bench verify health cpu cpu-bench cpu-verify metal metal-test metal-bench \
-        metal-verify ecdlp-test ecdlp-bench ecdlp-gate ecdlp-rr131 clean
+        metal-verify ecdlp-test ecdlp-bench ecdlp-gate ecdlp-rr131 ecdlp-net131 clean
 
 all: test
 
@@ -284,6 +284,20 @@ $(ECDLPRR131): src/ecdlp_rr131.cu include/ecdlp_rr131.cuh $(HDRS) | $(BUILD)/ecd
 
 ecdlp-rr131: $(ECDLPRR131)
 	$(ECDLPRR131) --verify --device $(ECDLP_DEVICE)
+
+# GF(2^131) rank-2 elliptic net (Stange DoubleAndAdd + Elliptic Somos-4 range
+# kernel) and Zhang Section 4 GPU sphere-sum + witness-extraction solver.
+ECDLPNET131 := $(BUILD)/ecdlp/ecdlp-net131
+
+$(ECDLPNET131): src/ecdlp_net131.cu include/ecdlp_net131.cuh $(HDRS) | $(BUILD)/ecdlp
+	$(check-ptxas)
+	$(NVCC) -O3 -std=c++17 $(ARCH) -DECC_PACKED_INLINE_POLY=0 -DNET_RANGE_BATCH=8 -DNET_RAY_LB=2 \
+	    -Xptxas -v -lineinfo -Xcompiler -O3 -Iinclude src/ecdlp_net131.cu -o $@ 2>&1 \
+	    | grep -E "Compiling entry|Used|spill|error" | grep -v "0 bytes spill" || true
+	@test -x $@
+
+ecdlp-net131: $(ECDLPNET131)
+	$(ECDLPNET131) --verify --sphere-solve --device $(ECDLP_DEVICE)
 
 # dp-weight 46 makes a point appear about once in 2^13 steps, so six launches
 # of 96 steps report hundreds of thousands of points; the first 300 are
