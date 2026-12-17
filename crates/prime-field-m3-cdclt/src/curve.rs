@@ -1,7 +1,8 @@
 //! Short Weierstrass prime-field curves `E/F_p: y^2 = x^3 + a x + b`,
 //! exact prime whole-group order finder, chained-`S_3` and quadratic `lambda` lift
 //! `(2 t lambda - s_0)^2 = f(x)` (`disc = 16 t^2 f(x)`), canonical IR, and exact
-//! two-window (`e = 2`) and `F_{p^2}` reference enumerators.
+//! two-window (`e = 2`) and `F_{p^2}` reference enumerators for both disjoint windows
+//! and one shared strictly ordered factor base.
 
 use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write as _;
@@ -538,7 +539,49 @@ impl TargetClass {
     }
 }
 
-/// Canonical typed semantic instance for fixed-arity `m = 3` disjoint-window point decomposition.
+/// Exact support predicate used by all backends for an `m = 3` instance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SupportSemantics {
+    /// Slot `w` selects independently from disjoint window `W_w` (legacy Lead 2B predicate).
+    DisjointWindows,
+    /// All slots select from one factor base, with canonical distinct order `i_0 < i_1 < i_2`.
+    SharedFactorBaseStrict,
+}
+
+impl SupportSemantics {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::DisjointWindows => "disjoint-windows",
+            Self::SharedFactorBaseStrict => "shared-factor-base-strict-indices",
+        }
+    }
+
+    #[inline]
+    pub const fn indices_allowed(self, indices: [usize; 3]) -> bool {
+        match self {
+            Self::DisjointWindows => true,
+            Self::SharedFactorBaseStrict => {
+                indices[0] < indices[1] && indices[1] < indices[2]
+            }
+        }
+    }
+
+    #[inline]
+    pub const fn pair_allowed(self, w_a: usize, i_a: usize, w_b: usize, i_b: usize) -> bool {
+        match self {
+            Self::DisjointWindows => true,
+            Self::SharedFactorBaseStrict => {
+                if w_a < w_b {
+                    i_a < i_b
+                } else {
+                    i_a > i_b
+                }
+            }
+        }
+    }
+}
+
+/// Canonical typed semantic instance for fixed-arity `m = 3` point decomposition.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct M3Instance {
     pub instance_id: String,
@@ -546,6 +589,7 @@ pub struct M3Instance {
     pub curve: CurveFp,
     pub group_order: u64,
     pub windows: [Vec<u64>; 3],
+    pub support_semantics: SupportSemantics,
     pub target: PointFp,
     pub target_class: TargetClass,
     pub planted_witness: Option<[PointFp; 3]>,
@@ -607,22 +651,55 @@ pub fn validate_instance(inst: &M3Instance, verify_group_order: bool) -> Result<
     if !c.scalar_mul(inst.target, inst.group_order).infinity {
         return Err("target is not annihilated by declared odd prime group order".to_string());
     }
-    let mut seen = BTreeSet::new();
-    for (w_idx, win) in inst.windows.iter().enumerate() {
-        if win.is_empty() {
-            return Err(format!("window {w_idx} is empty"));
-        }
-        for &x in win {
-            if x >= c.p {
-                return Err(format!("window {w_idx} word {x} >= p={}", c.p));
+    match inst.support_semantics {
+        SupportSemantics::DisjointWindows => {
+            let mut seen = BTreeSet::new();
+            for (w_idx, win) in inst.windows.iter().enumerate() {
+                if win.is_empty() {
+                    return Err(format!("window {w_idx} is empty"));
+                }
+                for &x in win {
+                    if x >= c.p {
+                        return Err(format!("window {w_idx} word {x} >= p={}", c.p));
+                    }
+                    if !seen.insert(x) {
+                        return Err(format!("overlapping abscissa {x} across windows"));
+                    }
+                }
             }
-            if !seen.insert(x) {
-                return Err(format!("overlapping abscissa {x} across windows"));
+        }
+        SupportSemantics::SharedFactorBaseStrict => {
+            if inst.windows[0].is_empty() {
+                return Err("shared factor base is empty".to_string());
+            }
+            if inst.windows[0] != inst.windows[1] || inst.windows[1] != inst.windows[2] {
+                return Err("shared membership windows are not byte-identical".to_string());
+            }
+            if inst.windows[0].len() < 3 {
+                return Err("shared factor base has fewer than three entries".to_string());
+            }
+            for pair in inst.windows[0].windows(2) {
+                if pair[0] >= pair[1] {
+                    return Err("shared factor base is not strictly sorted and unique".to_string());
+                }
+            }
+            for &x in &inst.windows[0] {
+                if x >= c.p {
+                    return Err(format!("factor-base word {x} >= p={}", c.p));
+                }
+                let rhs = c.rhs(x, &mut ops);
+                let Some(y) = sqrt_mod_canonical(rhs, c.p, &mut ops) else {
+                    return Err(format!("factor-base abscissa {x} is not rational"));
+                };
+                if y == 0 {
+                    return Err(format!("factor-base abscissa {x} is 2-torsion"));
+                }
             }
         }
     }
     if let Some(planted) = inst.planted_witness {
         let mut sum = PointFp::identity();
+        let mut planted_indices = [0usize; 3];
         for (w_idx, pt) in planted.into_iter().enumerate() {
             if pt.infinity || !c.on_curve(pt, &mut ops) {
                 return Err(format!("planted summand {w_idx} is off curve"));
@@ -630,7 +707,14 @@ pub fn validate_instance(inst: &M3Instance, verify_group_order: bool) -> Result<
             if !inst.windows[w_idx].contains(&pt.x) {
                 return Err(format!("planted summand {w_idx} outside window {w_idx}"));
             }
+            planted_indices[w_idx] = inst.windows[w_idx]
+                .iter()
+                .position(|&x| x == pt.x)
+                .expect("contains checked above");
             sum = c.add(sum, pt, &mut ops);
+        }
+        if !inst.support_semantics.indices_allowed(planted_indices) {
+            return Err("planted witness violates support ordering".to_string());
         }
         if sum != inst.target {
             return Err("planted witness does not sum to target".to_string());
@@ -639,10 +723,15 @@ pub fn validate_instance(inst: &M3Instance, verify_group_order: bool) -> Result<
     Ok(())
 }
 
-/// Deterministic canonical IR string (`prime-field-m3-ir/v2-compact-binary`).
+/// Deterministic canonical IR string. Legacy disjoint instances remain byte-for-byte v2;
+/// shared strictly ordered membership instances use v3.
 pub fn canonical_ir(inst: &M3Instance) -> String {
     let mut out = String::new();
-    let _ = writeln!(out, "prime-field-m3-ir/v2");
+    let version = match inst.support_semantics {
+        SupportSemantics::DisjointWindows => "prime-field-m3-ir/v2",
+        SupportSemantics::SharedFactorBaseStrict => "prime-field-m3-ir/v3",
+    };
+    let _ = writeln!(out, "{version}");
     let _ = writeln!(out, "instance_id={}", inst.instance_id);
     let _ = writeln!(out, "rung_s={}", inst.rung_s);
     let _ = writeln!(out, "p={}", inst.curve.p);
@@ -651,20 +740,35 @@ pub fn canonical_ir(inst: &M3Instance) -> String {
     let _ = writeln!(out, "group_order={}", inst.group_order);
     let _ = writeln!(out, "target={},{}", inst.target.x, inst.target.y);
     let _ = writeln!(out, "target_class={}", inst.target_class.as_str());
+    if inst.support_semantics == SupportSemantics::SharedFactorBaseStrict {
+        let _ = writeln!(out, "support_semantics={}", inst.support_semantics.as_str());
+    }
     let _ = writeln!(
         out,
         "selector_semantics=compact-binary-radix-index-plus-rational-lift-sign"
     );
     let _ = writeln!(out, "window_range=unsigned-less-than-window-len");
-    for (i, win) in inst.windows.iter().enumerate() {
-        let _ = write!(out, "window{i}=");
-        for (j, &x) in win.iter().enumerate() {
+    if inst.support_semantics == SupportSemantics::SharedFactorBaseStrict {
+        let _ = writeln!(out, "index_order=i0<i1<i2");
+        let _ = write!(out, "factor_base=");
+        for (j, &x) in inst.windows[0].iter().enumerate() {
             if j != 0 {
                 out.push(',');
             }
             let _ = write!(out, "{x}");
         }
         out.push('\n');
+    } else {
+        for (i, win) in inst.windows.iter().enumerate() {
+            let _ = write!(out, "window{i}=");
+            for (j, &x) in win.iter().enumerate() {
+                if j != 0 {
+                    out.push(',');
+                }
+                let _ = write!(out, "{x}");
+            }
+            out.push('\n');
+        }
     }
     out
 }
@@ -732,6 +836,7 @@ pub fn make_development_fixture() -> M3Instance {
                                 curve,
                                 group_order: order,
                                 windows,
+                                support_semantics: SupportSemantics::DisjointWindows,
                                 target,
                                 target_class: TargetClass::Planted,
                                 planted_witness: Some(planted),
@@ -812,21 +917,27 @@ pub fn exhaustive_fp2_models(inst: &M3Instance) -> (BTreeSet<String>, u64) {
     let mut models = BTreeSet::new();
     let mut candidates = 0u64;
     let mut ops = FpOps::default();
-    for &x0 in &inst.windows[0] {
+    for (i0, &x0) in inst.windows[0].iter().enumerate() {
         for y0 in fp2_roots(x0) {
             let p0 = PointFp2 {
                 infinity: false,
                 x: Fp2::rational(x0),
                 y: y0,
             };
-            for &x1 in &inst.windows[1] {
+            for (i1, &x1) in inst.windows[1].iter().enumerate() {
+                if !inst.support_semantics.pair_allowed(0, i0, 1, i1) {
+                    continue;
+                }
                 for y1 in fp2_roots(x1) {
                     let p1 = PointFp2 {
                         infinity: false,
                         x: Fp2::rational(x1),
                         y: y1,
                     };
-                    for &x2 in &inst.windows[2] {
+                    for (i2, &x2) in inst.windows[2].iter().enumerate() {
+                        if !inst.support_semantics.indices_allowed([i0, i1, i2]) {
+                            continue;
+                        }
                         for y2 in fp2_roots(x2) {
                             candidates += 1;
                             let p2 = PointFp2 {
@@ -855,11 +966,7 @@ pub fn exhaustive_fp2_models(inst: &M3Instance) -> (BTreeSet<String>, u64) {
                                 PointFp::affine(x2, y2.a),
                             ];
                             let w = SignedWitness {
-                                indices: [
-                                    inst.windows[0].iter().position(|&v| v == x0).unwrap(),
-                                    inst.windows[1].iter().position(|&v| v == x1).unwrap(),
-                                    inst.windows[2].iter().position(|&v| v == x2).unwrap(),
-                                ],
+                                indices: [i0, i1, i2],
                                 signs: [
                                     inst.curve.point_sign(pts[0]),
                                     inst.curve.point_sign(pts[1]),
@@ -883,6 +990,7 @@ pub struct PreparedTwoWindow {
     pub curve: CurveFp,
     pub dom: MontDomain,
     pub windows: [Vec<u64>; 3],
+    pub support_semantics: SupportSemantics,
     pub lifts: [Vec<Option<u64>>; 3],
     pub w2_lookup: HashMap<u64, usize>,
     pub setup_ops: FpOps,
@@ -891,6 +999,19 @@ pub struct PreparedTwoWindow {
 impl PreparedTwoWindow {
     /// Prepare window canonical lifts and `W_2` index map (target-independent setup).
     pub fn prepare(curve: CurveFp, windows: [Vec<u64>; 3]) -> Self {
+        Self::prepare_with_semantics(curve, windows, SupportSemantics::DisjointWindows)
+    }
+
+    /// Prepare either the legacy disjoint predicate or the shared strictly ordered predicate.
+    pub fn prepare_with_semantics(
+        curve: CurveFp,
+        windows: [Vec<u64>; 3],
+        support_semantics: SupportSemantics,
+    ) -> Self {
+        if support_semantics == SupportSemantics::SharedFactorBaseStrict {
+            assert_eq!(windows[0], windows[1]);
+            assert_eq!(windows[1], windows[2]);
+        }
         let dom = MontDomain::new(curve.p);
         let mut setup_ops = FpOps::default();
         let mut lifts: [Vec<Option<u64>>; 3] = [Vec::new(), Vec::new(), Vec::new()];
@@ -909,6 +1030,7 @@ impl PreparedTwoWindow {
             curve,
             dom,
             windows,
+            support_semantics,
             lifts,
             w2_lookup,
             setup_ops,
@@ -1032,7 +1154,9 @@ impl PreparedTwoWindow {
                     };
 
                     if let Some(&i2) = self.w2_lookup.get(&x2_cand) {
-                        if self.lifts[2][i2].is_some() {
+                        if self.lifts[2][i2].is_some()
+                            && self.support_semantics.indices_allowed([i0, i1, i2])
+                        {
                             let s2 = u8::from(y2_cand > (p - y2_cand));
                             witnesses.push(SignedWitness {
                                 indices: [i0, i1, i2],
@@ -1055,6 +1179,9 @@ impl PreparedTwoWindow {
 
         for &(i0, x0, x0_m, y0_m) in &r0 {
             for &(i1, x1, x1_m, y1_m) in &r1 {
+                if !self.support_semantics.pair_allowed(0, i0, 1, i1) {
+                    continue;
+                }
                 let t01 = dom.sub(x1_m, x0_m, &mut ops);
                 let d1_m = dom.add(t01, t01, &mut ops); // 2 * (x1 - x0) != 0
                 let d1_sq = dom.sqr(d1_m, &mut ops);
@@ -1130,6 +1257,18 @@ pub fn generate_rung_curve_and_windows(
     protocol_seed_prefix: &str,
     rung_s: u32,
 ) -> (CurveFp, u64, [Vec<u64>; 3]) {
+    generate_rung_curve_and_windows_from_label(
+        &format!("{protocol_seed_prefix}:curve:s={rung_s}"),
+        rung_s,
+    )
+}
+
+/// Same deterministic generator with an exact, already-derived RNG label. This keeps new seed
+/// manifests literal while preserving the legacy prefix API byte-for-byte.
+pub fn generate_rung_curve_and_windows_from_label(
+    exact_rng_label: &str,
+    rung_s: u32,
+) -> (CurveFp, u64, [Vec<u64>; 3]) {
     // 27 * 2^(3s) must fit u64: s = 19 gives 27 * 2^57 < 2^62, s = 20 gives 27 * 2^60 > 2^64.
     assert!(
         (2..=MAX_RUNG_S).contains(&rung_s),
@@ -1139,7 +1278,7 @@ pub fn generate_rung_curve_and_windows(
     let min_p = 27u64
         .checked_mul(1u64 << (3 * rung_s))
         .expect("prime bound fits u64");
-    let mut rng = DeterministicRng::from_label(&format!("{protocol_seed_prefix}:curve:s={rung_s}"));
+    let mut rng = DeterministicRng::from_label(exact_rng_label);
 
     let mut p = next_prime_at_least(min_p + (rng.uniform(256) * 2));
     let (curve, order) = loop {
@@ -1206,6 +1345,21 @@ pub fn generate_rung_curve_and_windows(
     (curve, order, windows)
 }
 
+/// Merge legacy disjoint windows into one sorted factor base copied into all three membership
+/// slots. The source generator already guarantees global uniqueness.
+pub fn merge_windows_as_shared_factor_base(windows: [Vec<u64>; 3]) -> [Vec<u64>; 3] {
+    let expected = windows.iter().map(Vec::len).sum::<usize>();
+    let mut factor_base: Vec<u64> = windows.into_iter().flatten().collect();
+    factor_base.sort_unstable();
+    factor_base.dedup();
+    assert_eq!(
+        factor_base.len(),
+        expected,
+        "source windows must be globally disjoint"
+    );
+    [factor_base.clone(), factor_base.clone(), factor_base]
+}
+
 /// Sample a deterministic uniform finite point on `E(F_p) \ {O}`.
 pub fn sample_random_curve_point(curve: CurveFp, rng: &mut DeterministicRng) -> PointFp {
     let mut ops = FpOps::default();
@@ -1222,6 +1376,14 @@ pub fn sample_random_curve_point(curve: CurveFp, rng: &mut DeterministicRng) -> 
     }
 }
 
+/// Work performed while selecting a target. Exact-UNSAT oracle work is never credited to a
+/// candidate solver.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct InstanceGenerationStats {
+    pub target_draws: u64,
+    pub oracle_fp_ops: FpOps,
+}
+
 /// Generate an `M3Instance` of the specified `TargetClass` from prepared curve & windows.
 pub fn generate_instance_for_class(
     instance_id: String,
@@ -1230,62 +1392,120 @@ pub fn generate_instance_for_class(
     target_class: TargetClass,
     rng: &mut DeterministicRng,
 ) -> M3Instance {
+    generate_instance_for_class_with_stats(instance_id, rung_s, prepared, target_class, rng).0
+}
+
+/// Generate an instance and return target-selection work separately.
+pub fn generate_instance_for_class_with_stats(
+    instance_id: String,
+    rung_s: u32,
+    prepared: &PreparedTwoWindow,
+    target_class: TargetClass,
+    rng: &mut DeterministicRng,
+) -> (M3Instance, InstanceGenerationStats) {
     let curve = prepared.curve;
     let mut ops = FpOps::default();
     match target_class {
         TargetClass::Natural => {
             let target = sample_random_curve_point(curve, rng);
-            M3Instance {
-                instance_id,
-                rung_s,
-                curve,
-                group_order: 0, // filled by caller
-                windows: prepared.windows.clone(),
-                target,
-                target_class,
-                planted_witness: None,
-            }
-        }
-        TargetClass::Planted => loop {
-            let mut pts = [PointFp::identity(); 3];
-            for w in 0..3 {
-                let idx = rng.uniform(prepared.windows[w].len() as u64) as usize;
-                let x = prepared.windows[w][idx];
-                let y_canon = prepared.lifts[w][idx].expect("rational factor-base window");
-                let sign = (rng.next_u64() & 1) as u8;
-                pts[w] = curve.point_from_canonical_lift(x, y_canon, sign);
-            }
-            let s01 = curve.add(pts[0], pts[1], &mut ops);
-            let target = curve.add(s01, pts[2], &mut ops);
-            if !target.infinity && target.y != 0 {
-                return M3Instance {
+            (
+                M3Instance {
                     instance_id,
                     rung_s,
                     curve,
-                    group_order: 0,
+                    group_order: 0, // filled by caller
                     windows: prepared.windows.clone(),
+                    support_semantics: prepared.support_semantics,
                     target,
                     target_class,
-                    planted_witness: Some(pts),
-                };
-            }
-        },
-        TargetClass::ExactUnsat => loop {
-            let candidate = sample_random_curve_point(curve, rng);
-            let (models, _) = prepared.enumerate(candidate, true);
-            if models.is_empty() {
-                return M3Instance {
-                    instance_id,
-                    rung_s,
-                    curve,
-                    group_order: 0,
-                    windows: prepared.windows.clone(),
-                    target: candidate,
-                    target_class,
                     planted_witness: None,
-                };
+                },
+                InstanceGenerationStats {
+                    target_draws: 1,
+                    oracle_fp_ops: FpOps::default(),
+                },
+            )
+        }
+        TargetClass::Planted => {
+            let mut target_draws = 0u64;
+            loop {
+                target_draws += 1;
+                let mut pts = [PointFp::identity(); 3];
+                let mut indices = [0usize; 3];
+                if prepared.support_semantics == SupportSemantics::SharedFactorBaseStrict {
+                    loop {
+                        for idx in &mut indices {
+                            *idx = rng.uniform(prepared.windows[0].len() as u64) as usize;
+                        }
+                        indices.sort_unstable();
+                        if indices[0] < indices[1] && indices[1] < indices[2] {
+                            break;
+                        }
+                    }
+                }
+                for w in 0..3 {
+                    // Preserve Lead 2B's exact legacy RNG order: index_0, sign_0, index_1,
+                    // sign_1, index_2, sign_2. Shared mode freezes/sorts all indices first.
+                    let idx = if prepared.support_semantics
+                        == SupportSemantics::SharedFactorBaseStrict
+                    {
+                        indices[w]
+                    } else {
+                        rng.uniform(prepared.windows[w].len() as u64) as usize
+                    };
+                    let x = prepared.windows[w][idx];
+                    let y_canon = prepared.lifts[w][idx].expect("rational factor-base window");
+                    let sign = (rng.next_u64() & 1) as u8;
+                    pts[w] = curve.point_from_canonical_lift(x, y_canon, sign);
+                }
+                let s01 = curve.add(pts[0], pts[1], &mut ops);
+                let target = curve.add(s01, pts[2], &mut ops);
+                if !target.infinity && target.y != 0 {
+                    return (
+                        M3Instance {
+                            instance_id,
+                            rung_s,
+                            curve,
+                            group_order: 0,
+                            windows: prepared.windows.clone(),
+                            support_semantics: prepared.support_semantics,
+                            target,
+                            target_class,
+                            planted_witness: Some(pts),
+                        },
+                        InstanceGenerationStats {
+                            target_draws,
+                            oracle_fp_ops: FpOps::default(),
+                        },
+                    );
+                }
             }
-        },
+        }
+        TargetClass::ExactUnsat => {
+            let mut stats = InstanceGenerationStats::default();
+            loop {
+                stats.target_draws += 1;
+                let candidate = sample_random_curve_point(curve, rng);
+                let (models, oracle_ops) = prepared.enumerate(candidate, true);
+                stats.oracle_fp_ops += oracle_ops;
+                if models.is_empty() {
+                    return (
+                        M3Instance {
+                            instance_id,
+                            rung_s,
+                            curve,
+                            group_order: 0,
+                            windows: prepared.windows.clone(),
+                            support_semantics: prepared.support_semantics,
+                            target: candidate,
+                            target_class,
+                            planted_witness: None,
+                        },
+                        stats,
+                    );
+                }
+            }
+        }
     }
 }
 

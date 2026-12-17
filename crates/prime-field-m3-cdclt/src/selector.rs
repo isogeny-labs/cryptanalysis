@@ -1,7 +1,9 @@
-//! Boolean window-selector encodings for arity-three disjoint-window point decomposition:
+//! Boolean window-selector encodings for arity-three point decomposition:
 //! 1. `CompactBinarySelector`: `s` binary radix-tree decision bits per window + compact
 //!    zero-auxiliary unsigned comparator `0 <= idx_w < W_w` + 1 sign bit per window
 //!    (`3s + 3` Boolean variables total at `W_w = 2^s`, eliminating the `8.05e8` Sinz blowup).
+//!    Shared-factor-base instances additionally use two linear-size Tseitin ripple comparators
+//!    for `idx_0 < idx_1 < idx_2`.
 //! 2. `SinzOneHotSelector`: Sinz sequential at-most-one + at-least-one + sign bit per window,
 //!    retained for exact small-cell model-set equivalence checks and structural sizing tables.
 
@@ -80,11 +82,27 @@ pub struct CompactBinarySelector {
     pub sign_vars: [usize; 3],
     pub total_vars: usize,
     pub range_clauses: Vec<Vec<Lit>>,
+    pub ordering_aux_vars: Vec<usize>,
+    pub ordering_clauses: Vec<Vec<Lit>>,
 }
 
 impl CompactBinarySelector {
     /// Construct the compact binary selector for three windows of sizes `window_lens`.
     pub fn new(window_lens: [usize; 3]) -> Self {
+        Self::build(window_lens, false)
+    }
+
+    /// Construct three equal compact binary membership selectors plus a linear-size CNF circuit
+    /// enforcing the canonical strict order `idx_0 < idx_1 < idx_2`.
+    pub fn new_shared_strict(factor_base_len: usize) -> Self {
+        Self::build([factor_base_len; 3], true)
+    }
+
+    fn build(window_lens: [usize; 3], shared_strict: bool) -> Self {
+        if shared_strict {
+            assert_eq!(window_lens[0], window_lens[1]);
+            assert_eq!(window_lens[1], window_lens[2]);
+        }
         let mut next_var = 0usize;
         let mut bit_widths = [0usize; 3];
         let mut index_bits: [Vec<usize>; 3] = [Vec::new(), Vec::new(), Vec::new()];
@@ -105,6 +123,22 @@ impl CompactBinarySelector {
         for w in 0..3 {
             range_clauses.extend(unsigned_less_than_clauses(&index_bits[w], window_lens[w]));
         }
+        let mut ordering_aux_vars = Vec::new();
+        let mut ordering_clauses = Vec::new();
+        if shared_strict {
+            let mut ordering_units = Vec::new();
+            for (left, right) in [(0usize, 1usize), (1, 2)] {
+                encode_strict_unsigned_less_than(
+                    &index_bits[left],
+                    &index_bits[right],
+                    &mut next_var,
+                    &mut ordering_aux_vars,
+                    &mut ordering_clauses,
+                    &mut ordering_units,
+                );
+            }
+            ordering_clauses.extend(ordering_units);
+        }
         Self {
             window_lens,
             bit_widths,
@@ -112,24 +146,37 @@ impl CompactBinarySelector {
             sign_vars,
             total_vars: next_var,
             range_clauses,
+            ordering_aux_vars,
+            ordering_clauses,
         }
+    }
+
+    /// Initial Boolean skeleton clauses in the exact order used by both solver and checker.
+    pub fn initial_clauses(&self) -> impl Iterator<Item = &Vec<Lit>> {
+        self.range_clauses.iter().chain(self.ordering_clauses.iter())
     }
 
     /// Branch-priority order: MSB-to-LSB radix-tree bits of Window 0 and Window 1 first,
     /// followed by Window 0/1 sign bits, then Window 2 bits and sign bit.
     pub fn branch_priority_vars(&self) -> Vec<usize> {
+        self.branch_priority_vars_for_slots([0, 1, 2])
+    }
+
+    /// Branch-priority order for a chosen pair-completion schedule `(a,b)->c`.
+    pub fn branch_priority_vars_for_slots(&self, slots: [usize; 3]) -> Vec<usize> {
         let mut order = Vec::with_capacity(self.total_vars);
-        for w in [0usize, 1] {
+        for w in [slots[0], slots[1]] {
             for &v in self.index_bits[w].iter().rev() {
                 order.push(v);
             }
         }
-        order.push(self.sign_vars[0]);
-        order.push(self.sign_vars[1]);
-        for &v in self.index_bits[2].iter().rev() {
+        order.push(self.sign_vars[slots[0]]);
+        order.push(self.sign_vars[slots[1]]);
+        for &v in self.index_bits[slots[2]].iter().rev() {
             order.push(v);
         }
-        order.push(self.sign_vars[2]);
+        order.push(self.sign_vars[slots[2]]);
+        order.extend(self.ordering_aux_vars.iter().copied());
         order
     }
 
@@ -244,6 +291,93 @@ impl CompactBinarySelector {
         }
         Some((indices, guard))
     }
+}
+
+/// Add `z <-> (x AND y)` where `x` and `y` are arbitrary literals.
+fn encode_and2(z: usize, x: Lit, y: Lit, clauses: &mut Vec<Vec<Lit>>) {
+    let z = pos_lit(z);
+    clauses.push(vec![-z, x]);
+    clauses.push(vec![-z, y]);
+    clauses.push(vec![z, -x, -y]);
+}
+
+/// Add `z <-> (x AND y AND w)` where inputs are arbitrary literals.
+fn encode_and3(z: usize, x: Lit, y: Lit, w: Lit, clauses: &mut Vec<Vec<Lit>>) {
+    let z = pos_lit(z);
+    clauses.push(vec![-z, x]);
+    clauses.push(vec![-z, y]);
+    clauses.push(vec![-z, w]);
+    clauses.push(vec![z, -x, -y, -w]);
+}
+
+/// Add `z <-> (x OR y)` where inputs are arbitrary literals.
+fn encode_or2(z: usize, x: Lit, y: Lit, clauses: &mut Vec<Vec<Lit>>) {
+    let z = pos_lit(z);
+    clauses.push(vec![z, -x]);
+    clauses.push(vec![z, -y]);
+    clauses.push(vec![-z, x, y]);
+}
+
+/// Add `z <-> (a == b)` for Boolean variables `a` and `b`.
+fn encode_xnor(z: usize, a: usize, b: usize, clauses: &mut Vec<Vec<Lit>>) {
+    let a = pos_lit(a);
+    let b = pos_lit(b);
+    let z = pos_lit(z);
+    clauses.push(vec![a, b, z]);
+    clauses.push(vec![a, -b, -z]);
+    clauses.push(vec![-a, b, -z]);
+    clauses.push(vec![-a, -b, z]);
+}
+
+/// Linear-size MSB-first comparator circuit. Gate clauses are emitted before all constant units so
+/// solver and independent checker assign identical initial proof IDs without level-zero elision.
+fn encode_strict_unsigned_less_than(
+    left_lsb: &[usize],
+    right_lsb: &[usize],
+    next_var: &mut usize,
+    aux_vars: &mut Vec<usize>,
+    clauses: &mut Vec<Vec<Lit>>,
+    unit_clauses: &mut Vec<Vec<Lit>>,
+) {
+    assert_eq!(left_lsb.len(), right_lsb.len());
+    let alloc = |next_var: &mut usize, aux_vars: &mut Vec<usize>| {
+        let v = *next_var;
+        *next_var += 1;
+        aux_vars.push(v);
+        v
+    };
+
+    let eq_init = alloc(next_var, aux_vars);
+    let lt_init = alloc(next_var, aux_vars);
+    let mut eq_prev = eq_init;
+    let mut lt_prev = lt_init;
+    for bit in (0..left_lsb.len()).rev() {
+        let same = alloc(next_var, aux_vars);
+        let eq_next = alloc(next_var, aux_vars);
+        let first_less = alloc(next_var, aux_vars);
+        let lt_next = alloc(next_var, aux_vars);
+        encode_xnor(same, left_lsb[bit], right_lsb[bit], clauses);
+        encode_and2(eq_next, pos_lit(eq_prev), pos_lit(same), clauses);
+        encode_and3(
+            first_less,
+            pos_lit(eq_prev),
+            neg_lit(left_lsb[bit]),
+            pos_lit(right_lsb[bit]),
+            clauses,
+        );
+        encode_or2(
+            lt_next,
+            pos_lit(lt_prev),
+            pos_lit(first_less),
+            clauses,
+        );
+        eq_prev = eq_next;
+        lt_prev = lt_next;
+    }
+
+    unit_clauses.push(vec![pos_lit(eq_init)]);
+    unit_clauses.push(vec![neg_lit(lt_init)]);
+    unit_clauses.push(vec![pos_lit(lt_prev)]);
 }
 
 /// Sinz sequential exactly-one CNF on 0-based `selector_vars` using `aux_vars` (`aux_vars.len() == n - 1`).
@@ -373,5 +507,87 @@ pub fn sizing_comparison_row(s: u32) -> SizingComparisonRow {
         compact_sign_vars: 3,
         compact_total_vars: 3 * (s as u64) + 3,
         compact_range_clauses: 0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cdclt::{
+        CdclOutcome, CdclSolver, CdcltStats, FpTheoryPropagator, NullProofSink,
+    };
+
+    struct AcceptTheory;
+
+    impl FpTheoryPropagator for AcceptTheory {
+        fn propagate_trail(
+            &mut self,
+            _assign: &[Option<bool>],
+            _stats: &mut CdcltStats,
+        ) -> Vec<Vec<Lit>> {
+            Vec::new()
+        }
+
+        fn check_model(
+            &mut self,
+            _assign: &[Option<bool>],
+            _stats: &mut CdcltStats,
+        ) -> Result<(), Vec<Lit>> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn shared_strict_ripple_comparator_matches_integer_order() {
+        for domain in 3usize..=8 {
+            let selector = CompactBinarySelector::new_shared_strict(domain);
+            let k = selector.bit_widths[0];
+            assert_eq!(selector.ordering_aux_vars.len(), 2 * (2 + 4 * k));
+            assert_eq!(selector.ordering_clauses.len(), 2 * (14 * k + 3));
+            let raw_limit = 1usize << k;
+            for i0 in 0..raw_limit {
+                for i1 in 0..raw_limit {
+                    for i2 in 0..raw_limit {
+                        let mut solver = CdclSolver::new(selector.total_vars);
+                        let mut consistent = true;
+                        for clause in selector.initial_clauses() {
+                            if consistent {
+                                consistent = solver.add_initial_clause(clause.clone());
+                            }
+                        }
+                        for (w, idx) in [i0, i1, i2].into_iter().enumerate() {
+                            for bit in 0..k {
+                                if consistent {
+                                    consistent = solver.add_initial_clause(vec![
+                                        selector.index_bit_lit(
+                                            w,
+                                            bit,
+                                            ((idx >> bit) & 1) != 0,
+                                        ),
+                                    ]);
+                                }
+                            }
+                        }
+                        let sat = if consistent {
+                            matches!(
+                                solver.solve_with_theory(
+                                    &mut AcceptTheory,
+                                    &mut NullProofSink,
+                                    &mut CdcltStats::default(),
+                                ),
+                                CdclOutcome::Sat(_)
+                            )
+                        } else {
+                            false
+                        };
+                        assert_eq!(
+                            sat,
+                            i0 < domain && i1 < domain && i2 < domain && i0 < i1 && i1 < i2,
+                            "domain={domain} indices=({i0},{i1},{i2})"
+                        );
+                    }
+                }
+            }
+        }
     }
 }

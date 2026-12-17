@@ -9,13 +9,15 @@ pub mod selector;
 
 pub use cdclt::{
     enumerate_all_models_compact_cdclt, CdclOutcome, CdclSolver, CdcltStats, ChainedS3LambdaTheory,
-    PreparedChainedS3Setup, ProofEvent, ProofSink, TranscriptProofSink,
+    PairSchedule, PreparedChainedS3Setup, ProofEvent, ProofSink, TranscriptProofSink,
 };
 pub use curve::{
     canonical_ir, canonical_ir_sha256, exhaustive_fp2_models, generate_instance_for_class,
-    generate_rung_curve_and_windows, make_development_fixture, sample_random_curve_point,
-    validate_instance, CurveFp, M3Instance, PointFp, PointFp2, PreparedTwoWindow, SignedWitness,
-    TargetClass,
+    generate_instance_for_class_with_stats, generate_rung_curve_and_windows,
+    generate_rung_curve_and_windows_from_label, make_development_fixture,
+    merge_windows_as_shared_factor_base, sample_random_curve_point, validate_instance, CurveFp,
+    InstanceGenerationStats, M3Instance, PointFp, PointFp2, PreparedTwoWindow, SignedWitness,
+    SupportSemantics, TargetClass,
 };
 pub use field::{
     is_square_mod, sqrt_mod_canonical, DeterministicRng, FpOps, MontDomain,

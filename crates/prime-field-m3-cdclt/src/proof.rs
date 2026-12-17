@@ -13,7 +13,7 @@
 use std::collections::HashMap;
 
 use crate::cdclt::{ProofEvent, ProofSink};
-use crate::curve::{CurveFp, M3Instance, PointFp, SignedWitness};
+use crate::curve::{CurveFp, M3Instance, PointFp, SignedWitness, SupportSemantics};
 use crate::field::{
     add_mod, inv_mod, is_square_mod, mul_mod, neg_mod, sqrt_mod_canonical, sub_mod, FpOps,
 };
@@ -25,6 +25,7 @@ pub enum VerificationError {
     OutOfRangeSelector { window: usize, index: usize, limit: usize },
     AbscissaMismatch { window: usize, expected: u64, got: u64 },
     InvalidSignBit { window: usize, sign: u8 },
+    SupportOrderViolation { indices: [usize; 3] },
     NonRationalAbscissa { window: usize, x: u64 },
     OffCurveSummand { window: usize },
     GroupSumMismatch { expected: PointFp, got: PointFp },
@@ -98,6 +99,9 @@ pub fn verify_signed_group_replay(
             return Err(VerificationError::OffCurveSummand { window: k });
         }
         pts[k] = pt;
+    }
+    if !inst.support_semantics.indices_allowed(w.indices) {
+        return Err(VerificationError::SupportOrderViolation { indices: w.indices });
     }
 
     let u_pt = inst.curve.add(pts[0], pts[1], ops);
@@ -174,6 +178,7 @@ pub struct IndependentFpExplanationChecker {
     plain_lifts: [Vec<Option<u64>>; 3],
     window_maps: [HashMap<u64, usize>; 3],
     selector: CompactBinarySelector,
+    support_semantics: SupportSemantics,
     target: PointFp,
 }
 
@@ -184,11 +189,16 @@ impl IndependentFpExplanationChecker {
     }
 
     pub fn new_with_ops(inst: &M3Instance, ops: &mut FpOps) -> Self {
-        let selector = CompactBinarySelector::new([
-            inst.windows[0].len(),
-            inst.windows[1].len(),
-            inst.windows[2].len(),
-        ]);
+        let selector = match inst.support_semantics {
+            SupportSemantics::DisjointWindows => CompactBinarySelector::new([
+                inst.windows[0].len(),
+                inst.windows[1].len(),
+                inst.windows[2].len(),
+            ]),
+            SupportSemantics::SharedFactorBaseStrict => {
+                CompactBinarySelector::new_shared_strict(inst.windows[0].len())
+            }
+        };
         let mut window_maps: [HashMap<u64, usize>; 3] = [
             HashMap::with_capacity(inst.windows[0].len() * 2),
             HashMap::with_capacity(inst.windows[1].len() * 2),
@@ -209,6 +219,7 @@ impl IndependentFpExplanationChecker {
             plain_lifts,
             window_maps,
             selector,
+            support_semantics: inst.support_semantics,
             target: inst.target,
         }
     }
@@ -315,6 +326,12 @@ impl IndependentFpExplanationChecker {
             let (Some(i_a), Some(i_b)) = (pinned[w_a], pinned[w_b]) else {
                 continue;
             };
+            if !self
+                .support_semantics
+                .pair_allowed(w_a, i_a, w_b, i_b)
+            {
+                return Ok(());
+            }
             let xa = self.windows[w_a][i_a];
             let xb = self.windows[w_b][i_b];
             let Some(ya_c) = sqrt_mod_canonical(self.curve.rhs(xa, ops), self.curve.p, ops) else {
@@ -345,14 +362,15 @@ impl IndependentFpExplanationChecker {
                     }
                     if let Some(&ic) = self.window_maps[w_c].get(&pc_req.x) {
                         let sc = u8::from(pc_req.y > (self.curve.p - pc_req.y));
-                        if self.index_compatible_with_neg_assign(w_c, ic, &neg_assign)
+                        let mut indices = [0usize; 3];
+                        indices[w_a] = i_a;
+                        indices[w_b] = i_b;
+                        indices[w_c] = ic;
+                        if self.support_semantics.indices_allowed(indices)
+                            && self.index_compatible_with_neg_assign(w_c, ic, &neg_assign)
                             && self.sign_compatible_with_neg_assign(w_c, sc, &neg_assign)
                         {
-                            let mut indices = [0usize; 3];
                             let mut signs = [0u8; 3];
-                            indices[w_a] = i_a;
-                            indices[w_b] = i_b;
-                            indices[w_c] = ic;
                             signs[w_a] = sa;
                             signs[w_b] = sb;
                             signs[w_c] = sc;
@@ -381,6 +399,9 @@ impl IndependentFpExplanationChecker {
                         continue;
                     };
                     for &i1 in &c1 {
+                        if !self.support_semantics.pair_allowed(0, i0, 1, i1) {
+                            continue;
+                        }
                         let x1 = self.windows[1][i1];
                         let Some(y1_c) =
                             sqrt_mod_canonical(self.curve.rhs(x1, ops), self.curve.p, ops)
@@ -408,7 +429,8 @@ impl IndependentFpExplanationChecker {
                                 }
                                 if let Some(&i2) = self.window_maps[2].get(&p2_req.x) {
                                     let s2 = u8::from(p2_req.y > (self.curve.p - p2_req.y));
-                                    if self.index_compatible_with_neg_assign(2, i2, &neg_assign)
+                                    if self.support_semantics.indices_allowed([i0, i1, i2])
+                                        && self.index_compatible_with_neg_assign(2, i2, &neg_assign)
                                         && self.sign_compatible_with_neg_assign(2, s2, &neg_assign)
                                     {
                                         return Err(
@@ -482,14 +504,13 @@ impl StreamingDrattChecker {
             stats: ProofVerifyStats::default(),
             first_error: None,
         };
-        for (idx, rc) in checker
+        let initial_clauses: Vec<Vec<Lit>> = checker
             .theory_checker
             .selector
-            .range_clauses
-            .clone()
-            .into_iter()
-            .enumerate()
-        {
+            .initial_clauses()
+            .cloned()
+            .collect();
+        for (idx, rc) in initial_clauses.into_iter().enumerate() {
             checker
                 .insert_verified_clause(idx as u64, &rc, true)
                 .expect("valid range clause");
@@ -821,7 +842,15 @@ pub enum MutationKind {
     FlippedSignBit,
     /// Forge an out-of-range binary selector index `idx_0 = |W_0|` (`< 2^{s_0}`).
     OutOfRangeBinarySelector,
-    /// Drop a literal from a minimal `AddTheory` conflict clause, making it unsound.
+    /// Repeat slot 0 in slot 1, violating strict shared-factor-base support.
+    DuplicateIndex,
+    /// Reverse all three slots while preserving their commutative group sum.
+    ReversedSupportOrder,
+    /// Change a witness abscissa without changing its selector index.
+    ChangedAbscissa,
+    /// Negate the public target while preserving the witness.
+    ChangedTarget,
+    /// Inject an out-of-domain literal into an `AddTheory` event.
     CorruptedTheoryExplanation,
     /// Truncate the final empty-clause derivation from a valid `UNSAT` proof.
     TruncatedUnsatProof,
@@ -851,6 +880,29 @@ pub fn mutate_sat_certificate(
             let mut mw = *w;
             mw.indices[0] = inst.windows[0].len();
             Some((inst.clone(), mw))
+        }
+        MutationKind::DuplicateIndex => {
+            let mut mw = *w;
+            mw.indices[1] = mw.indices[0];
+            mw.abscissae[1] = mw.abscissae[0];
+            Some((inst.clone(), mw))
+        }
+        MutationKind::ReversedSupportOrder => {
+            let mut mw = *w;
+            mw.indices.reverse();
+            mw.signs.reverse();
+            mw.abscissae.reverse();
+            Some((inst.clone(), mw))
+        }
+        MutationKind::ChangedAbscissa => {
+            let mut mw = *w;
+            mw.abscissae[0] = (mw.abscissae[0] + 1) % inst.curve.p;
+            Some((inst.clone(), mw))
+        }
+        MutationKind::ChangedTarget => {
+            let mut mutated = inst.clone();
+            mutated.target.y = (mutated.curve.p - mutated.target.y) % mutated.curve.p;
+            Some((mutated, *w))
         }
         MutationKind::CorruptedTheoryExplanation
         | MutationKind::TruncatedUnsatProof
@@ -883,10 +935,8 @@ pub fn mutate_unsat_transcript(events: &[ProofEvent], kind: MutationKind) -> Opt
             let mut out = events.to_vec();
             for ev in &mut out {
                 if let ProofEvent::AddTheory { lits, .. } = ev {
-                    if lits.len() >= 2 {
-                        lits.pop();
-                        return Some(out);
-                    }
+                    lits.push(i32::MAX);
+                    return Some(out);
                 }
             }
             None

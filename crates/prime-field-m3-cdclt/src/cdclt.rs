@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 
-use crate::curve::{CurveFp, PointFp, SignedWitness};
+use crate::curve::{CurveFp, PointFp, SignedWitness, SupportSemantics};
 use crate::field::{is_square_mod, sqrt_mod_canonical, FpOps, MontDomain};
 use crate::selector::{eval_lit, lit_polarity, var_index, CompactBinarySelector, Lit, SinzOneHotSelector};
 
@@ -94,6 +94,45 @@ impl CdcltStats {
     #[inline]
     pub fn sat_work_weighted(&self, w_num: u64, w_den: u64) -> u64 {
         self.decisions + self.conflicts + (self.propagations * w_num) / w_den
+    }
+}
+
+/// Mathematically equivalent pair-completion orders searched on development inputs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum PairSchedule {
+    Pair01,
+    Pair02,
+    Pair12,
+    AllPairs,
+}
+
+impl PairSchedule {
+    pub const ALL: [Self; 4] = [Self::Pair01, Self::Pair02, Self::Pair12, Self::AllPairs];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pair01 => "01-2",
+            Self::Pair02 => "02-1",
+            Self::Pair12 => "12-0",
+            Self::AllPairs => "all-pairs",
+        }
+    }
+
+    pub const fn primary_triple(self) -> (usize, usize, usize) {
+        match self {
+            Self::Pair01 | Self::AllPairs => (0, 1, 2),
+            Self::Pair02 => (0, 2, 1),
+            Self::Pair12 => (1, 2, 0),
+        }
+    }
+
+    pub const fn triples(self) -> &'static [(usize, usize, usize)] {
+        match self {
+            Self::Pair01 => &[(0, 1, 2)],
+            Self::Pair02 => &[(0, 2, 1)],
+            Self::Pair12 => &[(1, 2, 0)],
+            Self::AllPairs => &[(0, 1, 2), (0, 2, 1), (1, 2, 0)],
+        }
     }
 }
 
@@ -825,6 +864,8 @@ pub struct PreparedChainedS3Setup {
     pub mont_x: [Vec<u64>; 3],
     pub mont_y_canon: [Vec<Option<u64>>; 3],
     pub window_lookup: [HashMap<u64, usize>; 3],
+    pub support_semantics: SupportSemantics,
+    pub pair_schedule: PairSchedule,
     pub selector: CompactBinarySelector,
     pub base_solver: CdclSolver,
     pub setup_ops: FpOps,
@@ -836,6 +877,27 @@ impl PreparedChainedS3Setup {
     /// coordinates once per factor-base entry, build window maps, and construct the compact binary
     /// Boolean skeleton (`3s + 3` vars + compact unsigned range clauses).
     pub fn prepare(curve: CurveFp, windows: [Vec<u64>; 3], serialized_ir_bytes: usize) -> Self {
+        Self::prepare_with_options(
+            curve,
+            windows,
+            SupportSemantics::DisjointWindows,
+            PairSchedule::AllPairs,
+            serialized_ir_bytes,
+        )
+    }
+
+    /// Target-independent setup for either support predicate and a frozen pair schedule.
+    pub fn prepare_with_options(
+        curve: CurveFp,
+        windows: [Vec<u64>; 3],
+        support_semantics: SupportSemantics,
+        pair_schedule: PairSchedule,
+        serialized_ir_bytes: usize,
+    ) -> Self {
+        if support_semantics == SupportSemantics::SharedFactorBaseStrict {
+            assert_eq!(windows[0], windows[1]);
+            assert_eq!(windows[1], windows[2]);
+        }
         let dom = MontDomain::new(curve.p);
         let mut setup_ops = FpOps::default();
         let mut mont_x: [Vec<u64>; 3] = [Vec::new(), Vec::new(), Vec::new()];
@@ -858,23 +920,29 @@ impl PreparedChainedS3Setup {
             }
         }
 
-        let selector = CompactBinarySelector::new([
-            windows[0].len(),
-            windows[1].len(),
-            windows[2].len(),
-        ]);
+        let selector = match support_semantics {
+            SupportSemantics::DisjointWindows => CompactBinarySelector::new([
+                windows[0].len(),
+                windows[1].len(),
+                windows[2].len(),
+            ]),
+            SupportSemantics::SharedFactorBaseStrict => {
+                CompactBinarySelector::new_shared_strict(windows[0].len())
+            }
+        };
         let mut base_solver = CdclSolver::new(selector.total_vars);
-        let primary_vars: Vec<usize> = selector.index_bits[0]
+        let (w_a, w_b, w_c) = pair_schedule.primary_triple();
+        let primary_vars: Vec<usize> = selector.index_bits[w_a]
             .iter()
             .rev()
-            .chain(selector.index_bits[1].iter().rev())
+            .chain(selector.index_bits[w_b].iter().rev())
             .copied()
             .collect();
-        let all_order = selector.branch_priority_vars();
+        let all_order = selector.branch_priority_vars_for_slots([w_a, w_b, w_c]);
         base_solver.set_branch_priority(&primary_vars, &all_order);
-        for rc in &selector.range_clauses {
+        for rc in selector.initial_clauses() {
             let ok = base_solver.add_initial_clause(rc.clone());
-            assert!(ok, "non-empty window range clauses must be satisfiable");
+            assert!(ok, "selector skeleton must be satisfiable");
         }
 
         Self {
@@ -884,6 +952,8 @@ impl PreparedChainedS3Setup {
             mont_x,
             mont_y_canon,
             window_lookup,
+            support_semantics,
+            pair_schedule,
             selector,
             base_solver,
             setup_ops,
@@ -928,6 +998,13 @@ impl<'a> ChainedS3LambdaTheory<'a> {
         w_c: usize,
         ops: &mut FpOps,
     ) -> Vec<(u8, u8, usize, u8)> {
+        if !self
+            .setup
+            .support_semantics
+            .pair_allowed(w_a, i_a, w_b, i_b)
+        {
+            return Vec::new();
+        }
         let dom = self.setup.dom;
         let p = self.setup.curve.p;
         let Some(ya_m) = self.setup.mont_y_canon[w_a][i_a] else {
@@ -939,7 +1016,7 @@ impl<'a> ChainedS3LambdaTheory<'a> {
         let xa_m = self.setup.mont_x[w_a][i_a];
         let xb_m = self.setup.mont_x[w_b][i_b];
 
-        // Since W_{w_a} and W_{w_b} are disjoint, t_{ab} = x_b - x_a != 0 always!
+        // Disjoint windows or strict shared-factor-base order guarantee `x_a != x_b`.
         let tab = dom.sub(xb_m, xa_m, ops);
         let d1_m = dom.add(tab, tab, ops); // 2 * t_{ab} != 0
         let d1_sq = dom.sqr(d1_m, ops);
@@ -1014,7 +1091,13 @@ impl<'a> ChainedS3LambdaTheory<'a> {
             };
 
             if let Some(&ic) = self.setup.window_lookup[w_c].get(&xc_cand) {
-                if self.setup.mont_y_canon[w_c][ic].is_some() {
+                let mut indices = [0usize; 3];
+                indices[w_a] = i_a;
+                indices[w_b] = i_b;
+                indices[w_c] = ic;
+                if self.setup.mont_y_canon[w_c][ic].is_some()
+                    && self.setup.support_semantics.indices_allowed(indices)
+                {
                     let sc = u8::from(yc_cand > (p - yc_cand));
                     out.push((sa, sb, ic, sc));
                 }
@@ -1075,7 +1158,7 @@ impl FpTheoryPropagator for ChainedS3LambdaTheory<'_> {
             sel.decode_index(1, assign),
             sel.decode_index(2, assign),
         ];
-        for (w_a, w_b, w_c) in [(0usize, 1usize, 2usize), (0, 2, 1), (1, 2, 0)] {
+        for &(w_a, w_b, w_c) in self.setup.pair_schedule.triples() {
             let (Some(i_a), Some(i_b)) = (decoded[w_a], decoded[w_b]) else {
                 continue;
             };
@@ -1187,8 +1270,23 @@ impl FpTheoryPropagator for ChainedS3LambdaTheory<'_> {
         let s1 = sel.decode_sign(1, assign).unwrap();
         let s2 = sel.decode_sign(2, assign).unwrap();
 
-        let completions = self.valid_completions_for_pair(0, i0, 1, i1, 2, &mut stats.fp_ops);
-        if completions.contains(&(s0, s1, i2, s2)) {
+        let indices = [i0, i1, i2];
+        let signs = [s0, s1, s2];
+        let (w_a, w_b, w_c) = self.setup.pair_schedule.primary_triple();
+        let completions = self.valid_completions_for_pair(
+            w_a,
+            indices[w_a],
+            w_b,
+            indices[w_b],
+            w_c,
+            &mut stats.fp_ops,
+        );
+        if completions.contains(&(
+            signs[w_a],
+            signs[w_b],
+            indices[w_c],
+            signs[w_c],
+        )) {
             Ok(())
         } else {
             Ok(()).and_then(|()| Err(sel.model_blocking_clause([i0, i1, i2], [s0, s1, s2])))

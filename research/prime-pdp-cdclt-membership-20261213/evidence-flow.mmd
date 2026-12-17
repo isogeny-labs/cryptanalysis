@@ -1,0 +1,17 @@
+flowchart LR
+  IR[Typed v3 shared-membership IR] --> C01[01-2 contraction]
+  IR --> C02[02-1 contraction]
+  IR --> C12[12-0 contraction]
+  IR --> CALL[all-pairs contraction]
+  IR --> ENUM[exact 2+1 enumeration]
+  C01 --> CHECK[model/proof parity]
+  C02 --> CHECK
+  C12 --> CHECK
+  CALL --> CHECK
+  ENUM --> CHECK
+  CHECK --> DEV{development gate}
+  DEV -->|fail| KILL[KILL_MEMBERSHIP_CDCLT]
+  DEV -->|pass| HOLD[sealed holdout]
+  HOLD --> HG{holdout gate}
+  HG -->|fail| KILL
+  HG -->|pass| FULL[full IC cost model owed]

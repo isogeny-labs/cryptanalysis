@@ -1140,6 +1140,13 @@ def check_core_lean_projects(paths: set[str]) -> dict[str, str]:
 # research/xedni_lift_optimizer_20261101 landed with #1376 (2026-11-02) under
 # its own workflow and left this gate red on main until it was admitted here.
 RECEIPT_BOUND_SOURCES = {
+    "research/prime-pdp-cdclt-membership-20261213/PairCover.lean": {
+        "sha256": "3f1be1123743272ef655a51d92c9a69cfba0e9a52203a582cfb558af1360075f",
+        "checker": "research/prime-pdp-cdclt-membership-20261213/check_pair_cover.py",
+        "checker_sha256": "9ea2113c9ffb78b63fbd0921de8bf2ba652053b7c8079a3ce534e9ba9b46b475",
+        "namespace": "PairCover",
+        "theorems": frozenset({"mem_grid", "distinct", "triangle", "fixed", "progressions", "adaptive"}),
+    },
     # Pinned Mathlib project: check every identity, and compile its exact Lake
     # configuration through the same native checker. No frozen corpus pin changes.
     "experiments/prime-field-auxiliary-ic/rust-validation/field-fibers-20261115/formal/FieldFibers.lean": {

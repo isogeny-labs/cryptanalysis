@@ -1,0 +1,43 @@
+{
+  "schema": "experiment-seeds/v1",
+  "study_id": "prime-pdp-cdclt-membership-20261213",
+  "status": "frozen-before-outcomes",
+  "master_seed_hex": "8f31d4e2b7296ac05c418ef397da206bb1f44509ce783ad26e901bc45f6a728d",
+  "prng": {
+    "name": "SplitMix64",
+    "implementation": "crates/prime-field-m3-cdclt/src/field.rs::DeterministicRng",
+    "state_bits": 64,
+    "initialization": "SHA-256(UTF-8 child label), first 8 digest bytes interpreted little-endian",
+    "draw_mapping": "existing unbiased DeterministicRng::uniform rejection sampler"
+  },
+  "child_label_format": "prime-pdp-cdclt-membership-20261213:master=8f31d4e2b7296ac05c418ef397da206bb1f44509ce783ad26e901bc45f6a728d:panel={panel}:s={s}:class={class}:rep={rep}:purpose={purpose}",
+  "panels": {
+    "tiny": {
+      "curve": "p=7,a=0,b=3,order=13",
+      "factor_base": [1, 2, 3, 4, 5, 6],
+      "prefix_sizes": [3, 4, 5, 6],
+      "targets": "all finite E(F_7) points in lexicographic (x,y) order"
+    },
+    "development": {
+      "rungs_s": [2, 3, 4, 5, 6],
+      "classes": ["planted", "exact-unsat"],
+      "replicates": [0, 1, 2]
+    },
+    "holdout": {
+      "rungs_s": [7, 8],
+      "classes": ["planted", "exact-unsat"],
+      "replicates": [0, 1, 2],
+      "sealed_until": "development gate PASS"
+    },
+    "reserve": {
+      "rungs_s": [9],
+      "classes": ["planted", "exact-unsat"],
+      "replicates": [0, 1, 2],
+      "sealed_until": "holdout gate PASS"
+    }
+  },
+  "pairing": "curve, factor base, target, and replicate are identical across direct oracle and every schedule",
+  "schedule_internal_streams": "none",
+  "worker_partition": "single coordinator; logical key is (panel,s,class,rep)",
+  "holdout_policy": "generation code is public but holdout and reserve outputs are not executed or read before their gates"
+}
