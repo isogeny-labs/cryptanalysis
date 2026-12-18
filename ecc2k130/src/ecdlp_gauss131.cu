@@ -714,18 +714,48 @@ static bool plan_integrity_ok(const std::vector<std::vector<double>> &b_in,
            std::abs(std::abs(det) - 1.0) < 1e-9;
 }
 
+// ---- Shared-memory warp workspace eliminating the 2,784-byte local frame ----
+constexpr uint32_t G131_WARPS_PER_BLOCK = 4u;
+
+struct WarpGaussShared {
+    double c_q[MAX_DIM];
+    double xi_q[MAX_DIM];
+    double c1_shift[MAX_DIM];
+    double c0_base[MAX_DIM];
+    double alpha_n1[MAX_DIM];
+    UpperEllipsoidIter suf_it;
+    LowerDualIter dual_it;
+    UpperEllipsoidIter top_mid;
+    double v2_sq;
+    double phase_v2;
+    double mid_rsq;
+    double outer_decay;
+    double outer_turns;
+    double top_sq;
+    double top_turns;
+    double partial0;
+    double rem0;
+    int lo0;
+    int hi0;
+    int step_state; // 0 = valid inner stripe, 1 = empty/skip, 2 = index overflow
+    bool ovf;
+};
+
 // ---- Warp-cooperative CUDA batched middle-band kernel (1 warp = 1 query) ----
-// When m >= 1, the innermost coordinate j = 0 of Lambda_1 (`[lo_0, hi_0]`) is
-// striped across the 32 lanes of the warp (`n_0 = lo_0 + lane, +32, ...`) while
-// outer coordinates j = 1..m-1 are walked identically by all 32 lanes!
-// Zero divergence on the outer tree, zero stack spills, 5-step warp-shuffle sum!
+// All per-warp odometers and projected vectors live in `__shared__ WarpGaussShared`,
+// eliminating all thread-local arrays (0 bytes stack frame, 0 bytes spill on sm_120).
 __global__ __launch_bounds__(128, 3) void ecdlp_gauss131_warp_batch_kernel(
     const MiddleLatticePlan *__restrict__ d_plan, const double *__restrict__ c_batch,
     const double *__restrict__ xi_batch, uint32_t num_queries, Complex64 *__restrict__ out_batch)
 {
-    const uint32_t warp_global = (blockIdx.x * blockDim.x + threadIdx.x) >> 5;
+    __shared__ WarpGaussShared smem_ws[G131_WARPS_PER_BLOCK];
+
+    const uint32_t warp_in_block = threadIdx.x >> 5;
+    const uint32_t warp_global = blockIdx.x * G131_WARPS_PER_BLOCK + warp_in_block;
     const int lane = int(threadIdx.x & 31u);
     if (warp_global >= num_queries) return;
+
+    WarpGaussShared &ws = smem_ws[warp_in_block];
 
     const int d = d_plan->d_total;
     const int k = d_plan->k_prefix;
@@ -737,130 +767,165 @@ __global__ __launch_bounds__(128, 3) void ecdlp_gauss131_warp_batch_kernel(
     const double *c_in = c_batch + size_t(warp_global) * d;
     const double *xi_in = xi_batch + size_t(warp_global) * d;
 
-    // 1. Cooperative O(D) projection into orthonormal frame Q: lane `i < d` computes
-    //    c_q[i] and xi_q[i], then broadcasts across the warp via __shfl_sync!
-    double my_cq = 0.0, my_xiq = 0.0;
     if (lane < d) {
         const double *qc = d_plan->q_cols + lane * MAX_DIM;
+        double my_cq = 0.0, my_xiq = 0.0;
         for (int row = 0; row < d; ++row) {
             my_cq += qc[row] * c_in[row];
             my_xiq += qc[row] * xi_in[row];
         }
+        ws.c_q[lane] = my_cq;
+        ws.xi_q[lane] = my_xiq;
     }
-    double c_q[MAX_DIM], xi_q[MAX_DIM];
-    for (int i = 0; i < d; ++i) {
-        c_q[i] = __shfl_sync(0xffffffffu, my_cq, i);
-        xi_q[i] = __shfl_sync(0xffffffffu, my_xiq, i);
+    if (lane == 0) {
+        ws.ovf = false;
+        ws.suf_it.init(s2, l, d_plan->r_gs, ws.c_q + l, r_sq);
     }
+    __syncwarp();
 
     double acc_re = 0.0, acc_im = 0.0;
-    // Warp-uniform: set when some coordinate range does not fit in 32-bit indices.
-    bool ovf = false;
 
-    UpperEllipsoidIter suf_it;
-    for (suf_it.init(s2, l, d_plan->r_gs, c_q + l, r_sq); !suf_it.done;
-         suf_it.next(d_plan->r_gs, c_q + l)) {
-        double v2_sq = 0.0, phase_v2 = 0.0;
-        for (int i = 0; i < s2; ++i) {
-            v2_sq += suf_it.y[i] * suf_it.y[i];
-            phase_v2 += xi_q[l + i] * suf_it.y[i];
+    while (!ws.suf_it.done) {
+        if (lane < m) {
+            double s = ws.c_q[k + lane];
+            const double *r_row = d_plan->r_gs + (k + lane) * MAX_DIM + l;
+            for (int j = 0; j < s2; ++j) s += r_row[j] * double(ws.suf_it.n[j]);
+            ws.c1_shift[lane] = s;
         }
-
-        double c1_shift[MAX_DIM];
-        for (int i = 0; i < m; ++i) {
-            double s = c_q[k + i];
-            const double *r_row = d_plan->r_gs + (k + i) * MAX_DIM + l;
-            for (int j = 0; j < s2; ++j) s += r_row[j] * double(suf_it.n[j]);
-            c1_shift[i] = s;
+        if (lane < k) {
+            double s = ws.c_q[lane];
+            const double *r_row = d_plan->r_gs + lane * MAX_DIM + l;
+            for (int j = 0; j < s2; ++j) s += r_row[j] * double(ws.suf_it.n[j]);
+            ws.c0_base[lane] = s;
         }
-        double c0_base[MAX_DIM];
-        for (int i = 0; i < k; ++i) {
-            double s = c_q[i];
-            const double *r_row = d_plan->r_gs + i * MAX_DIM + l;
-            for (int j = 0; j < s2; ++j) s += r_row[j] * double(suf_it.n[j]);
-            c0_base[i] = s;
-        }
-
-        const double mid_rsq = (r_sq - v2_sq > 4.0) ? (r_sq - v2_sq) : 4.0;
-
-        LowerDualIter dual_it;
-        for (dual_it.init(k, d_plan->l0_dual, xi_q, r_sq); !dual_it.done;
-             dual_it.next(d_plan->l0_dual, xi_q)) {
-            double w_diff_sq = 0.0, base_phase_w = 0.0;
-            for (int i = 0; i < k; ++i) {
-                const double df = dual_it.w[i] - xi_q[i];
-                w_diff_sq += df * df;
-                base_phase_w += dual_it.w[i] * c0_base[i];
+        if (lane == 0) {
+            double v2_sq = 0.0, phase_v2 = 0.0;
+            for (int i = 0; i < s2; ++i) {
+                v2_sq += ws.suf_it.y[i] * ws.suf_it.y[i];
+                phase_v2 += ws.xi_q[l + i] * ws.suf_it.y[i];
             }
-            double alpha_n1[MAX_DIM];
-            for (int j = 0; j < m; ++j) {
+            ws.v2_sq = v2_sq;
+            ws.phase_v2 = phase_v2;
+            ws.mid_rsq = (r_sq - v2_sq > 4.0) ? (r_sq - v2_sq) : 4.0;
+            ws.dual_it.init(k, d_plan->l0_dual, ws.xi_q, r_sq);
+        }
+        __syncwarp();
+
+        while (!ws.dual_it.done) {
+            if (lane < m) {
                 double s = 0.0;
                 for (int i = 0; i < k; ++i) {
-                    s += dual_it.w[i] * d_plan->r_gs[i * MAX_DIM + (k + j)];
+                    s += ws.dual_it.w[i] * d_plan->r_gs[i * MAX_DIM + (k + lane)];
                 }
-                alpha_n1[j] = s;
+                ws.alpha_n1[lane] = s;
             }
-
-            const double outer_decay = w_diff_sq + v2_sq;
-            const double outer_turns = base_phase_w + phase_v2;
+            if (lane == 0) {
+                double w_diff_sq = 0.0, base_phase_w = 0.0;
+                for (int i = 0; i < k; ++i) {
+                    const double df = ws.dual_it.w[i] - ws.xi_q[i];
+                    w_diff_sq += df * df;
+                    base_phase_w += ws.dual_it.w[i] * ws.c0_base[i];
+                }
+                ws.outer_decay = w_diff_sq + ws.v2_sq;
+                ws.outer_turns = base_phase_w + ws.phase_v2;
+            }
+            __syncwarp();
 
             if (m == 0) {
                 if (lane == 0) {
-                    Complex64 z = c64_polar_exp(outer_decay, outer_turns);
+                    Complex64 z = c64_polar_exp(ws.outer_decay, ws.outer_turns);
                     acc_re += z.re;
                     acc_im += z.im;
                 }
             } else {
-                // Walk top (m - 1) middle coordinates uniformly across the warp (`k+1 .. k+m-1`),
-                // and stripe the innermost coordinate `j = 0` (`k`) across the 32 warp lanes!
-                UpperEllipsoidIter top_mid;
                 const double r00_diag = d_plan->r_gs[k * MAX_DIM + k];
                 const double *r0_row = d_plan->r_gs + k * MAX_DIM + k;
-                const double xi_k0 = xi_q[k];
-                const double alpha0 = alpha_n1[0];
+                const double xi_k0 = ws.xi_q[k];
+                const double alpha0 = ws.alpha_n1[0];
+                const double outer_dec = ws.outer_decay;
+                const double outer_trn = ws.outer_turns;
 
-                for (top_mid.init(m - 1, k + 1, d_plan->r_gs, c1_shift + 1, mid_rsq);
-                     !top_mid.done; top_mid.next(d_plan->r_gs, c1_shift + 1)) {
-                    double top_sq = 0.0, top_turns = 0.0, partial0 = c1_shift[0];
-                    for (int j = 1; j < m; ++j) {
-                        const double yj = top_mid.y[j - 1];
-                        const int nj = top_mid.n[j - 1];
-                        top_sq += yj * yj;
-                        top_turns += xi_q[k + j] * yj + alpha_n1[j] * double(nj);
-                        partial0 += r0_row[j] * double(nj);
-                    }
-                    const double rem0 = mid_rsq - top_sq;
-                    if (rem0 < -1e-11) continue;
-                    const double rad0 = sqrt(rem0 > 0.0 ? rem0 : 0.0) / r00_diag;
-                    const double ctr0 = -partial0 / r00_diag;
-                    const double lo0_d = ctr0 - rad0 - 1e-9;
-                    const double hi0_d = ctr0 + rad0 + 1e-9;
-                    if (!g131_idx_range_fits(lo0_d, hi0_d)) {
-                        // Warp-uniform: every lane leaves the loop together.
-                        ovf = true;
-                        break;
-                    }
-                    const int lo0 = int(ceil(lo0_d));
-                    const int hi0 = int(floor(hi0_d));
+                if (lane == 0) {
+                    ws.top_mid.init(m - 1, k + 1, d_plan->r_gs, ws.c1_shift + 1, ws.mid_rsq);
+                }
+                __syncwarp();
 
-                    for (int n0 = lo0 + lane; n0 <= hi0; n0 += 32) {
-                        const double y0 = partial0 + r00_diag * double(n0);
-                        if (y0 * y0 <= rem0 + 1e-11) {
-                            const double dec = outer_decay + top_sq + y0 * y0;
-                            const double trn =
-                                outer_turns + top_turns + xi_k0 * y0 + alpha0 * double(n0);
-                            Complex64 z = c64_polar_exp(dec, trn);
-                            acc_re += z.re;
-                            acc_im += z.im;
+                while (!ws.top_mid.done) {
+                    if (lane == 0) {
+                        double top_sq = 0.0, top_turns = 0.0, partial0 = ws.c1_shift[0];
+                        for (int j = 1; j < m; ++j) {
+                            const double yj = ws.top_mid.y[j - 1];
+                            const int nj = ws.top_mid.n[j - 1];
+                            top_sq += yj * yj;
+                            top_turns += ws.xi_q[k + j] * yj + ws.alpha_n1[j] * double(nj);
+                            partial0 += r0_row[j] * double(nj);
+                        }
+                        const double rem0 = ws.mid_rsq - top_sq;
+                        ws.top_sq = top_sq;
+                        ws.top_turns = top_turns;
+                        ws.partial0 = partial0;
+                        ws.rem0 = rem0;
+                        if (rem0 < -1e-11) {
+                            ws.step_state = 1;
+                        } else {
+                            const double rad0 = sqrt(rem0 > 0.0 ? rem0 : 0.0) / r00_diag;
+                            const double ctr0 = -partial0 / r00_diag;
+                            const double lo0_d = ctr0 - rad0 - 1e-9;
+                            const double hi0_d = ctr0 + rad0 + 1e-9;
+                            if (!g131_idx_range_fits(lo0_d, hi0_d)) {
+                                ws.step_state = 2;
+                                ws.ovf = true;
+                            } else {
+                                ws.lo0 = int(ceil(lo0_d));
+                                ws.hi0 = int(floor(hi0_d));
+                                ws.step_state = 0;
+                            }
                         }
                     }
+                    __syncwarp();
+
+                    if (ws.step_state == 2) break;
+                    if (ws.step_state == 0) {
+                        const int lo0 = ws.lo0;
+                        const int hi0 = ws.hi0;
+                        const double partial0 = ws.partial0;
+                        const double rem0 = ws.rem0;
+                        const double base_dec = outer_dec + ws.top_sq;
+                        const double base_trn = outer_trn + ws.top_turns;
+                        for (int n0 = lo0 + lane; n0 <= hi0; n0 += 32) {
+                            const double y0 = partial0 + r00_diag * double(n0);
+                            if (y0 * y0 <= rem0 + 1e-11) {
+                                const double dec = base_dec + y0 * y0;
+                                const double trn = base_trn + xi_k0 * y0 + alpha0 * double(n0);
+                                Complex64 z = c64_polar_exp(dec, trn);
+                                acc_re += z.re;
+                                acc_im += z.im;
+                            }
+                        }
+                    }
+                    __syncwarp();
+                    if (lane == 0) {
+                        ws.top_mid.next(d_plan->r_gs, ws.c1_shift + 1);
+                    }
+                    __syncwarp();
                 }
-                ovf = ovf || top_mid.ovf;
+                if (lane == 0 && ws.top_mid.ovf) ws.ovf = true;
             }
+            __syncwarp();
+            if (lane == 0) {
+                ws.dual_it.next(d_plan->l0_dual, ws.xi_q);
+            }
+            __syncwarp();
         }
-        ovf = ovf || dual_it.ovf;
+        if (lane == 0 && ws.dual_it.ovf) ws.ovf = true;
+        __syncwarp();
+        if (lane == 0) {
+            ws.suf_it.next(d_plan->r_gs, ws.c_q + l);
+        }
+        __syncwarp();
     }
-    ovf = ovf || suf_it.ovf;
+    if (lane == 0 && ws.suf_it.ovf) ws.ovf = true;
+    __syncwarp();
 
     for (int offset = 16; offset > 0; offset >>= 1) {
         acc_re += __shfl_down_sync(0xffffffffu, acc_re, offset);
@@ -868,18 +933,747 @@ __global__ __launch_bounds__(128, 3) void ecdlp_gauss131_warp_batch_kernel(
     }
     if (lane == 0) {
         const double inv_v = d_plan->inv_vol0;
-        // A refused query is reported as NaN, never as a silently truncated number.
         out_batch[warp_global] =
-            ovf ? c64_nan() : Complex64{acc_re * inv_v, acc_im * inv_v};
+            ws.ovf ? c64_nan() : Complex64{acc_re * inv_v, acc_im * inv_v};
     }
+}
+
+// Host execution of the exact 32-lane warp-striped state machine + 5-stage butterfly
+// reduction (used when `--host-exec` runs on a machine without a physical GPU).
+static Complex64 eval_warp_striped_host_one(const MiddleLatticePlan &plan, const double *c_in,
+                                            const double *xi_in)
+{
+    WarpGaussShared ws{};
+    const int d = plan.d_total;
+    const int k = plan.k_prefix;
+    const int l = plan.l_end;
+    const int m = plan.m_middle;
+    const int s2 = d - l;
+    const double r_sq = plan.radius_r * plan.radius_r;
+
+    for (int i = 0; i < d; ++i) {
+        const double *qc = plan.q_cols + i * MAX_DIM;
+        double my_cq = 0.0, my_xiq = 0.0;
+        for (int row = 0; row < d; ++row) {
+            my_cq += qc[row] * c_in[row];
+            my_xiq += qc[row] * xi_in[row];
+        }
+        ws.c_q[i] = my_cq;
+        ws.xi_q[i] = my_xiq;
+    }
+    ws.ovf = false;
+    double lane_re[32] = {0.0}, lane_im[32] = {0.0};
+
+    for (ws.suf_it.init(s2, l, plan.r_gs, ws.c_q + l, r_sq); !ws.suf_it.done;
+         ws.suf_it.next(plan.r_gs, ws.c_q + l)) {
+        for (int i = 0; i < m; ++i) {
+            double s = ws.c_q[k + i];
+            const double *r_row = plan.r_gs + (k + i) * MAX_DIM + l;
+            for (int j = 0; j < s2; ++j) s += r_row[j] * double(ws.suf_it.n[j]);
+            ws.c1_shift[i] = s;
+        }
+        for (int i = 0; i < k; ++i) {
+            double s = ws.c_q[i];
+            const double *r_row = plan.r_gs + i * MAX_DIM + l;
+            for (int j = 0; j < s2; ++j) s += r_row[j] * double(ws.suf_it.n[j]);
+            ws.c0_base[i] = s;
+        }
+        double v2_sq = 0.0, phase_v2 = 0.0;
+        for (int i = 0; i < s2; ++i) {
+            v2_sq += ws.suf_it.y[i] * ws.suf_it.y[i];
+            phase_v2 += ws.xi_q[l + i] * ws.suf_it.y[i];
+        }
+        ws.mid_rsq = (r_sq - v2_sq > 4.0) ? (r_sq - v2_sq) : 4.0;
+
+        for (ws.dual_it.init(k, plan.l0_dual, ws.xi_q, r_sq); !ws.dual_it.done;
+             ws.dual_it.next(plan.l0_dual, ws.xi_q)) {
+            for (int j = 0; j < m; ++j) {
+                double s = 0.0;
+                for (int i = 0; i < k; ++i) s += ws.dual_it.w[i] * plan.r_gs[i * MAX_DIM + (k + j)];
+                ws.alpha_n1[j] = s;
+            }
+            double w_diff_sq = 0.0, base_phase_w = 0.0;
+            for (int i = 0; i < k; ++i) {
+                const double df = ws.dual_it.w[i] - ws.xi_q[i];
+                w_diff_sq += df * df;
+                base_phase_w += ws.dual_it.w[i] * ws.c0_base[i];
+            }
+            const double outer_dec = w_diff_sq + v2_sq;
+            const double outer_trn = base_phase_w + phase_v2;
+
+            if (m == 0) {
+                Complex64 z = c64_polar_exp(outer_dec, outer_trn);
+                lane_re[0] += z.re;
+                lane_im[0] += z.im;
+            } else {
+                const double r00_diag = plan.r_gs[k * MAX_DIM + k];
+                const double *r0_row = plan.r_gs + k * MAX_DIM + k;
+                const double xi_k0 = ws.xi_q[k];
+                const double alpha0 = ws.alpha_n1[0];
+                for (ws.top_mid.init(m - 1, k + 1, plan.r_gs, ws.c1_shift + 1, ws.mid_rsq);
+                     !ws.top_mid.done; ws.top_mid.next(plan.r_gs, ws.c1_shift + 1)) {
+                    double top_sq = 0.0, top_turns = 0.0, partial0 = ws.c1_shift[0];
+                    for (int j = 1; j < m; ++j) {
+                        const double yj = ws.top_mid.y[j - 1];
+                        const int nj = ws.top_mid.n[j - 1];
+                        top_sq += yj * yj;
+                        top_turns += ws.xi_q[k + j] * yj + ws.alpha_n1[j] * double(nj);
+                        partial0 += r0_row[j] * double(nj);
+                    }
+                    const double rem0 = ws.mid_rsq - top_sq;
+                    if (rem0 < -1e-11) continue;
+                    const double rad0 = std::sqrt(rem0 > 0.0 ? rem0 : 0.0) / r00_diag;
+                    const double ctr0 = -partial0 / r00_diag;
+                    const double lo0_d = ctr0 - rad0 - 1e-9;
+                    const double hi0_d = ctr0 + rad0 + 1e-9;
+                    if (!g131_idx_range_fits(lo0_d, hi0_d)) {
+                        ws.ovf = true;
+                        break;
+                    }
+                    const int lo0 = int(std::ceil(lo0_d));
+                    const int hi0 = int(std::floor(hi0_d));
+                    for (int lane = 0; lane < 32; ++lane) {
+                        for (int n0 = lo0 + lane; n0 <= hi0; n0 += 32) {
+                            const double y0 = partial0 + r00_diag * double(n0);
+                            if (y0 * y0 <= rem0 + 1e-11) {
+                                const double dec = outer_dec + top_sq + y0 * y0;
+                                const double trn =
+                                    outer_trn + top_turns + xi_k0 * y0 + alpha0 * double(n0);
+                                Complex64 z = c64_polar_exp(dec, trn);
+                                lane_re[lane] += z.re;
+                                lane_im[lane] += z.im;
+                            }
+                        }
+                    }
+                }
+                ws.ovf = ws.ovf || ws.top_mid.ovf;
+            }
+        }
+        ws.ovf = ws.ovf || ws.dual_it.ovf;
+    }
+    ws.ovf = ws.ovf || ws.suf_it.ovf;
+    for (int offset = 16; offset > 0; offset >>= 1) {
+        for (int lane = 0; lane < offset; ++lane) {
+            lane_re[lane] += lane_re[lane + offset];
+            lane_im[lane] += lane_im[lane + offset];
+        }
+    }
+    if (ws.ovf) return c64_nan();
+    return Complex64{lane_re[0] * plan.inv_vol0, lane_im[0] * plan.inv_vol0};
+}
+
+// ---- 256-bit Dyadic Fixed-Point (Q64.192) Warp-Cooperative Evaluators ----
+// Eliminates both f64 coset-shift phase noise (|c| ~ 4.7e8, |xi| ~ 5.6e8) and
+// f64 cancellation loss (|Z|/mass << 2^-53), with 0 bytes stack frame on sm_120.
+
+G131_HD bool dyadic_idx_interval(ecdlp_dyadic::Dyadic256 neg_target,
+                                 ecdlp_dyadic::Dyadic256 diag_d, double diag_f, double rad,
+                                 int *lo_out, int *hi_out)
+{
+    using namespace ecdlp_dyadic;
+    // We solve |neg_target + diag * n| <= rad  <=>  n near -neg_target / diag.
+    const double approx_ctr = -d256_to_double(neg_target) / diag_f;
+    if (!g131_idx_range_fits(approx_ctr - rad - 2.0, approx_ctr + rad + 2.0)) {
+        return false;
+    }
+    const int64_t k0 = static_cast<int64_t>(nearbyint(approx_ctr));
+    const Dyadic256 res_d = d256_add(neg_target, d256_mul_i64(diag_d, k0));
+    const double delta_ctr = -d256_to_double(res_d) / diag_f;
+    const double lo_d = double(k0) + delta_ctr - rad - 1e-9;
+    const double hi_d = double(k0) + delta_ctr + rad + 1e-9;
+    if (!g131_idx_range_fits(lo_d, hi_d)) {
+        return false;
+    }
+    *lo_out = int(ceil(lo_d));
+    *hi_out = int(floor(hi_d));
+    return true;
+}
+
+struct DyadicUpperIter {
+    int len;
+    int off;
+    double r_sq;
+    int n[MAX_DIM];
+    int hi[MAX_DIM];
+    ecdlp_dyadic::Dyadic256 y[MAX_DIM];
+    double rem[MAX_DIM + 1];
+    int depth;
+    bool done;
+    bool ovf;
+
+    G131_HD void init(int len_in, int off_in, const ecdlp_dyadic::Dyadic256 *r_gs,
+                      const double *r_gs_f64, const ecdlp_dyadic::Dyadic256 *shift, double r_sq_in)
+    {
+        len = len_in;
+        off = off_in;
+        r_sq = r_sq_in;
+        done = false;
+        ovf = false;
+        if (len == 0) {
+            depth = 0;
+            return;
+        }
+        rem[0] = r_sq;
+        depth = 0;
+        descend_from(0, r_gs, r_gs_f64, shift);
+    }
+
+    G131_HD void descend_from(int start_d, const ecdlp_dyadic::Dyadic256 *r_gs,
+                              const double *r_gs_f64, const ecdlp_dyadic::Dyadic256 *shift)
+    {
+        using namespace ecdlp_dyadic;
+        int d = start_d;
+        while (true) {
+            if (d == len) {
+                depth = len;
+                return;
+            }
+            const int i = len - 1 - d;
+            Dyadic256 partial = shift[i];
+            const Dyadic256 *row_d = r_gs + (off + i) * MAX_DIM + off;
+            for (int j = i + 1; j < len; ++j) {
+                partial = d256_add(partial, d256_mul_i64(row_d[j], int64_t(n[j])));
+            }
+            const double diag_f = r_gs_f64[(off + i) * MAX_DIM + (off + i)];
+            const double rad = sqrt(rem[d] > 0.0 ? rem[d] : 0.0) / diag_f;
+            int lo_i = 0, hi_i = -1;
+            if (!dyadic_idx_interval(partial, row_d[i], diag_f, rad, &lo_i, &hi_i)) {
+                ovf = true;
+                done = true;
+                return;
+            }
+            if (lo_i <= hi_i) {
+                n[i] = lo_i;
+                hi[i] = hi_i;
+                const Dyadic256 yi = d256_add(partial, d256_mul_i64(row_d[i], int64_t(lo_i)));
+                const double yf = d256_to_double(yi);
+                y[i] = yi;
+                const double next_rem = rem[d] - yf * yf;
+                if (next_rem >= -1e-11) {
+                    rem[d + 1] = next_rem > 0.0 ? next_rem : 0.0;
+                    ++d;
+                    continue;
+                }
+            } else {
+                n[i] = hi_i;
+                hi[i] = hi_i;
+            }
+            if (!advance_or_backtrack(&d, r_gs, shift)) {
+                done = true;
+                return;
+            }
+        }
+    }
+
+    G131_HD bool advance_or_backtrack(int *d_io, const ecdlp_dyadic::Dyadic256 *r_gs,
+                                      const ecdlp_dyadic::Dyadic256 *shift)
+    {
+        using namespace ecdlp_dyadic;
+        int d = *d_io;
+        while (d >= 0) {
+            const int i = len - 1 - d;
+            while (n[i] < hi[i]) {
+                n[i] += 1;
+                Dyadic256 partial = shift[i];
+                const Dyadic256 *row_d = r_gs + (off + i) * MAX_DIM + off;
+                for (int j = i + 1; j < len; ++j) {
+                    partial = d256_add(partial, d256_mul_i64(row_d[j], int64_t(n[j])));
+                }
+                const Dyadic256 yi = d256_add(partial, d256_mul_i64(row_d[i], int64_t(n[i])));
+                const double yf = d256_to_double(yi);
+                const double next_rem = rem[d] - yf * yf;
+                if (next_rem >= -1e-11) {
+                    y[i] = yi;
+                    rem[d + 1] = next_rem > 0.0 ? next_rem : 0.0;
+                    *d_io = d + 1;
+                    return true;
+                }
+            }
+            --d;
+        }
+        return false;
+    }
+
+    G131_HD void next(const ecdlp_dyadic::Dyadic256 *r_gs, const double *r_gs_f64,
+                      const ecdlp_dyadic::Dyadic256 *shift)
+    {
+        if (len == 0) {
+            done = true;
+            return;
+        }
+        int d = len - 1;
+        if (!advance_or_backtrack(&d, r_gs, shift)) {
+            done = true;
+            return;
+        }
+        descend_from(d, r_gs, r_gs_f64, shift);
+    }
+};
+
+struct DyadicLowerIter {
+    int k;
+    double r_sq;
+    int u[MAX_DIM];
+    int hi[MAX_DIM];
+    ecdlp_dyadic::Dyadic256 w[MAX_DIM];
+    double rem[MAX_DIM + 1];
+    bool done;
+    bool ovf;
+
+    G131_HD void init(int k_in, const ecdlp_dyadic::Dyadic256 *l0_dual, const double *l0_dual_f64,
+                      const ecdlp_dyadic::Dyadic256 *xi0, double r_sq_in)
+    {
+        k = k_in;
+        r_sq = r_sq_in;
+        done = false;
+        ovf = false;
+        if (k == 0) return;
+        rem[0] = r_sq;
+        descend_from(0, l0_dual, l0_dual_f64, xi0);
+    }
+
+    G131_HD void descend_from(int start_i, const ecdlp_dyadic::Dyadic256 *l0_dual,
+                              const double *l0_dual_f64, const ecdlp_dyadic::Dyadic256 *xi0)
+    {
+        using namespace ecdlp_dyadic;
+        int i = start_i;
+        while (true) {
+            if (i == k) return;
+            Dyadic256 partial = d256_zero();
+            const Dyadic256 *row_d = l0_dual + i * MAX_DIM;
+            for (int j = 0; j < i; ++j) {
+                partial = d256_add(partial, d256_mul_i64(row_d[j], int64_t(u[j])));
+            }
+            const double diag_f = l0_dual_f64[i * MAX_DIM + i];
+            const double rad = sqrt(rem[i] > 0.0 ? rem[i] : 0.0) / diag_f;
+            const Dyadic256 neg_target = d256_sub(partial, xi0[i]);
+            int lo_i = 0, hi_i = -1;
+            if (!dyadic_idx_interval(neg_target, row_d[i], diag_f, rad, &lo_i, &hi_i)) {
+                ovf = true;
+                done = true;
+                return;
+            }
+            if (lo_i <= hi_i) {
+                u[i] = lo_i;
+                hi[i] = hi_i;
+                const Dyadic256 wi = d256_add(partial, d256_mul_i64(row_d[i], int64_t(lo_i)));
+                const double df = d256_to_double(d256_sub(wi, xi0[i]));
+                const double next_rem = rem[i] - df * df;
+                if (next_rem >= -1e-11) {
+                    w[i] = wi;
+                    rem[i + 1] = next_rem > 0.0 ? next_rem : 0.0;
+                    ++i;
+                    continue;
+                }
+            } else {
+                u[i] = hi_i;
+                hi[i] = hi_i;
+            }
+            if (!advance_or_backtrack(&i, l0_dual, xi0)) {
+                done = true;
+                return;
+            }
+        }
+    }
+
+    G131_HD bool advance_or_backtrack(int *i_io, const ecdlp_dyadic::Dyadic256 *l0_dual,
+                                      const ecdlp_dyadic::Dyadic256 *xi0)
+    {
+        using namespace ecdlp_dyadic;
+        int i = *i_io;
+        while (i >= 0) {
+            while (u[i] < hi[i]) {
+                u[i] += 1;
+                Dyadic256 partial = d256_zero();
+                const Dyadic256 *row_d = l0_dual + i * MAX_DIM;
+                for (int j = 0; j < i; ++j) {
+                    partial = d256_add(partial, d256_mul_i64(row_d[j], int64_t(u[j])));
+                }
+                const Dyadic256 wi = d256_add(partial, d256_mul_i64(row_d[i], int64_t(u[i])));
+                const double df = d256_to_double(d256_sub(wi, xi0[i]));
+                const double next_rem = rem[i] - df * diff_guard(df);
+                if (next_rem >= -1e-11) {
+                    w[i] = wi;
+                    rem[i + 1] = next_rem > 0.0 ? next_rem : 0.0;
+                    *i_io = i + 1;
+                    return true;
+                }
+            }
+            --i;
+        }
+        return false;
+    }
+
+    G131_HD static double diff_guard(double x) { return x; }
+
+    G131_HD void next(const ecdlp_dyadic::Dyadic256 *l0_dual, const double *l0_dual_f64,
+                      const ecdlp_dyadic::Dyadic256 *xi0)
+    {
+        if (k == 0) {
+            done = true;
+            return;
+        }
+        int i = k - 1;
+        if (!advance_or_backtrack(&i, l0_dual, xi0)) {
+            done = true;
+            return;
+        }
+        descend_from(i, l0_dual, l0_dual_f64, xi0);
+    }
+};
+
+struct WarpDyadicShared {
+    ecdlp_dyadic::Dyadic256 c_q[MAX_DIM];
+    ecdlp_dyadic::Dyadic256 xi_q[MAX_DIM];
+    ecdlp_dyadic::Dyadic256 c1_shift[MAX_DIM];
+    ecdlp_dyadic::Dyadic256 c0_base[MAX_DIM];
+    ecdlp_dyadic::Dyadic256 alpha_n1[MAX_DIM];
+    DyadicUpperIter suf_it;
+    DyadicLowerIter dual_it;
+    DyadicUpperIter top_mid;
+    ecdlp_dyadic::Dyadic256 v2_sq;
+    ecdlp_dyadic::Dyadic256 phase_v2;
+    double mid_rsq;
+    ecdlp_dyadic::Dyadic256 outer_decay;
+    ecdlp_dyadic::Dyadic256 outer_turns;
+    ecdlp_dyadic::Dyadic256 top_sq;
+    ecdlp_dyadic::Dyadic256 top_turns;
+    ecdlp_dyadic::Dyadic256 partial0;
+    double rem0;
+    int lo0;
+    int hi0;
+    int step_state;
+    bool ovf;
+};
+
+__global__ __launch_bounds__(128, 2) void ecdlp_gauss131_dyadic_warp_batch_kernel(
+    const DyadicMiddleLatticePlan *__restrict__ d_plan,
+    const ecdlp_dyadic::Dyadic256 *__restrict__ c_batch,
+    const ecdlp_dyadic::Dyadic256 *__restrict__ xi_batch, uint32_t num_queries,
+    ecdlp_dyadic::DyadicComplex256 *__restrict__ out_dyadic, uint8_t *__restrict__ out_ovf)
+{
+    using namespace ecdlp_dyadic;
+    __shared__ WarpDyadicShared smem_ws[G131_WARPS_PER_BLOCK];
+
+    const uint32_t warp_in_block = threadIdx.x >> 5;
+    const uint32_t warp_global = blockIdx.x * G131_WARPS_PER_BLOCK + warp_in_block;
+    const int lane = int(threadIdx.x & 31u);
+    if (warp_global >= num_queries) return;
+
+    WarpDyadicShared &ws = smem_ws[warp_in_block];
+    const int d = d_plan->d_total;
+    const int k = d_plan->k_prefix;
+    const int l = d_plan->l_end;
+    const int m = d_plan->m_middle;
+    const int s2 = d - l;
+    const double r_sq = d_plan->radius_r * d_plan->radius_r;
+
+    const Dyadic256 *c_in = c_batch + size_t(warp_global) * d;
+    const Dyadic256 *xi_in = xi_batch + size_t(warp_global) * d;
+
+    if (lane < d) {
+        const Dyadic256 *qc = d_plan->q_cols + lane * MAX_DIM;
+        Dyadic256 my_cq = d256_zero(), my_xiq = d256_zero();
+        for (int row = 0; row < d; ++row) {
+            my_cq = d256_add(my_cq, d256_mul(qc[row], c_in[row]));
+            my_xiq = d256_add(my_xiq, d256_mul(qc[row], xi_in[row]));
+        }
+        ws.c_q[lane] = my_cq;
+        ws.xi_q[lane] = my_xiq;
+    }
+    if (lane == 0) {
+        ws.ovf = false;
+        ws.suf_it.init(s2, l, d_plan->r_gs, d_plan->r_gs_f64, ws.c_q + l, r_sq);
+    }
+    __syncwarp();
+
+    Dyadic256 acc_re = d256_zero(), acc_im = d256_zero();
+
+    while (!ws.suf_it.done) {
+        if (lane < m) {
+            Dyadic256 s = ws.c_q[k + lane];
+            const Dyadic256 *r_row = d_plan->r_gs + (k + lane) * MAX_DIM + l;
+            for (int j = 0; j < s2; ++j) {
+                s = d256_add(s, d256_mul_i64(r_row[j], int64_t(ws.suf_it.n[j])));
+            }
+            ws.c1_shift[lane] = s;
+        }
+        if (lane < k) {
+            Dyadic256 s = ws.c_q[lane];
+            const Dyadic256 *r_row = d_plan->r_gs + lane * MAX_DIM + l;
+            for (int j = 0; j < s2; ++j) {
+                s = d256_add(s, d256_mul_i64(r_row[j], int64_t(ws.suf_it.n[j])));
+            }
+            ws.c0_base[lane] = s;
+        }
+        if (lane == 0) {
+            Dyadic256 v2_sq = d256_zero(), phase_v2 = d256_zero();
+            for (int i = 0; i < s2; ++i) {
+                const Dyadic256 yi = ws.suf_it.y[i];
+                v2_sq = d256_add(v2_sq, d256_mul(yi, yi));
+                phase_v2 = d256_add(phase_v2, d256_mul(ws.xi_q[l + i], yi));
+            }
+            ws.v2_sq = v2_sq;
+            ws.phase_v2 = phase_v2;
+            const double v2_f = d256_to_double(v2_sq);
+            ws.mid_rsq = (r_sq - v2_f > 4.0) ? (r_sq - v2_f) : 4.0;
+            ws.dual_it.init(k, d_plan->l0_dual, d_plan->l0_dual_f64, ws.xi_q, r_sq);
+        }
+        __syncwarp();
+
+        while (!ws.dual_it.done) {
+            if (lane < m) {
+                Dyadic256 s = d256_zero();
+                for (int i = 0; i < k; ++i) {
+                    s = d256_add(s, d256_mul(ws.dual_it.w[i],
+                                             d_plan->r_gs[i * MAX_DIM + (k + lane)]));
+                }
+                ws.alpha_n1[lane] = s;
+            }
+            if (lane == 0) {
+                Dyadic256 w_diff_sq = d256_zero(), base_phase_w = d256_zero();
+                for (int i = 0; i < k; ++i) {
+                    const Dyadic256 df = d256_sub(ws.dual_it.w[i], ws.xi_q[i]);
+                    w_diff_sq = d256_add(w_diff_sq, d256_mul(df, df));
+                    base_phase_w = d256_add(base_phase_w, d256_mul(ws.dual_it.w[i], ws.c0_base[i]));
+                }
+                ws.outer_decay = d256_add(w_diff_sq, ws.v2_sq);
+                ws.outer_turns = d256_add(base_phase_w, ws.phase_v2);
+            }
+            __syncwarp();
+
+            if (m == 0) {
+                if (lane == 0) {
+                    DyadicComplex256 z = dc256_polar_exp(ws.outer_decay, ws.outer_turns);
+                    acc_re = d256_add(acc_re, z.re);
+                    acc_im = d256_add(acc_im, z.im);
+                }
+            } else {
+                const Dyadic256 r00_d = d_plan->r_gs[k * MAX_DIM + k];
+                const double r00_f = d_plan->r_gs_f64[k * MAX_DIM + k];
+                const Dyadic256 *r0_row = d_plan->r_gs + k * MAX_DIM + k;
+                const Dyadic256 xi_k0 = ws.xi_q[k];
+                const Dyadic256 alpha0 = ws.alpha_n1[0];
+
+                if (lane == 0) {
+                    ws.top_mid.init(m - 1, k + 1, d_plan->r_gs, d_plan->r_gs_f64, ws.c1_shift + 1,
+                                    ws.mid_rsq);
+                }
+                __syncwarp();
+
+                while (!ws.top_mid.done) {
+                    if (lane == 0) {
+                        Dyadic256 top_sq = d256_zero(), top_turns = d256_zero();
+                        Dyadic256 partial0 = ws.c1_shift[0];
+                        for (int j = 1; j < m; ++j) {
+                            const Dyadic256 yj = ws.top_mid.y[j - 1];
+                            const int nj = ws.top_mid.n[j - 1];
+                            top_sq = d256_add(top_sq, d256_mul(yj, yj));
+                            top_turns = d256_add(
+                                top_turns,
+                                d256_add(d256_mul(ws.xi_q[k + j], yj),
+                                         d256_mul_i64(ws.alpha_n1[j], int64_t(nj))));
+                            partial0 = d256_add(partial0, d256_mul_i64(r0_row[j], int64_t(nj)));
+                        }
+                        const double rem0 = ws.mid_rsq - d256_to_double(top_sq);
+                        ws.top_sq = top_sq;
+                        ws.top_turns = top_turns;
+                        ws.partial0 = partial0;
+                        ws.rem0 = rem0;
+                        if (rem0 < -1e-11) {
+                            ws.step_state = 1;
+                        } else {
+                            const double rad0 = sqrt(rem0 > 0.0 ? rem0 : 0.0) / r00_f;
+                            int lo0 = 0, hi0 = -1;
+                            if (!dyadic_idx_interval(partial0, r00_d, r00_f, rad0, &lo0, &hi0)) {
+                                ws.step_state = 2;
+                                ws.ovf = true;
+                            } else {
+                                ws.lo0 = lo0;
+                                ws.hi0 = hi0;
+                                ws.step_state = 0;
+                            }
+                        }
+                    }
+                    __syncwarp();
+
+                    if (ws.step_state == 2) break;
+                    if (ws.step_state == 0) {
+                        const int lo0 = ws.lo0;
+                        const int hi0 = ws.hi0;
+                        const Dyadic256 partial0 = ws.partial0;
+                        const double rem0 = ws.rem0;
+                        const Dyadic256 base_dec = d256_add(ws.outer_decay, ws.top_sq);
+                        const Dyadic256 base_trn = d256_add(ws.outer_turns, ws.top_turns);
+                        for (int n0 = lo0 + lane; n0 <= hi0; n0 += 32) {
+                            const Dyadic256 y0 =
+                                d256_add(partial0, d256_mul_i64(r00_d, int64_t(n0)));
+                            const double y0_f = d256_to_double(y0);
+                            if (y0_f * y0_f <= rem0 + 1e-11) {
+                                const Dyadic256 dec = d256_add(base_dec, d256_mul(y0, y0));
+                                const Dyadic256 trn = d256_add(
+                                    base_trn,
+                                    d256_add(d256_mul(xi_k0, y0), d256_mul_i64(alpha0, int64_t(n0))));
+                                DyadicComplex256 z = dc256_polar_exp(dec, trn);
+                                acc_re = d256_add(acc_re, z.re);
+                                acc_im = d256_add(acc_im, z.im);
+                            }
+                        }
+                    }
+                    __syncwarp();
+                    if (lane == 0) {
+                        ws.top_mid.next(d_plan->r_gs, d_plan->r_gs_f64, ws.c1_shift + 1);
+                    }
+                    __syncwarp();
+                }
+                if (lane == 0 && ws.top_mid.ovf) ws.ovf = true;
+            }
+            __syncwarp();
+            if (lane == 0) {
+                ws.dual_it.next(d_plan->l0_dual, d_plan->l0_dual_f64, ws.xi_q);
+            }
+            __syncwarp();
+        }
+        if (lane == 0 && ws.dual_it.ovf) ws.ovf = true;
+        __syncwarp();
+        if (lane == 0) {
+            ws.suf_it.next(d_plan->r_gs, d_plan->r_gs_f64, ws.c_q + l);
+        }
+        __syncwarp();
+    }
+    if (lane == 0 && ws.suf_it.ovf) ws.ovf = true;
+    __syncwarp();
+
+    acc_re = d256_warp_sum(acc_re);
+    acc_im = d256_warp_sum(acc_im);
+    if (lane == 0) {
+        out_ovf[warp_global] = ws.ovf ? 1u : 0u;
+        out_dyadic[warp_global] =
+            ws.ovf ? dc256_zero()
+                   : dc256_scale(DyadicComplex256{acc_re, acc_im}, d_plan->inv_vol0);
+    }
+}
+
+// Host odometer evaluator in Q64.192 (exact bitwise partner of ecdlp_gauss131_dyadic_warp_batch_kernel).
+static ecdlp_dyadic::DyadicComplex256 eval_dyadic_host(
+    const DyadicMiddleLatticePlan &plan, const ecdlp_dyadic::Dyadic256 *c,
+    const ecdlp_dyadic::Dyadic256 *xi, EvalStats *st = nullptr)
+{
+    using namespace ecdlp_dyadic;
+    const int d = plan.d_total;
+    const int k = plan.k_prefix;
+    const int l = plan.l_end;
+    const int m = plan.m_middle;
+    const int s2 = d - l;
+    const double r_sq = plan.radius_r * plan.radius_r;
+
+    Dyadic256 c_q[MAX_DIM], xi_q[MAX_DIM];
+    for (int i = 0; i < d; ++i) {
+        Dyadic256 sc = d256_zero(), sx = d256_zero();
+        const Dyadic256 *qc = plan.q_cols + i * MAX_DIM;
+        for (int row = 0; row < d; ++row) {
+            sc = d256_add(sc, d256_mul(qc[row], c[row]));
+            sx = d256_add(sx, d256_mul(qc[row], xi[row]));
+        }
+        c_q[i] = sc;
+        xi_q[i] = sx;
+    }
+
+    DyadicComplex256 total = dc256_zero();
+    EvalStats local{};
+    EvalStats &out = st ? *st : local;
+    out = EvalStats{};
+    bool ovf = false;
+
+    DyadicUpperIter suf_it;
+    for (suf_it.init(s2, l, plan.r_gs, plan.r_gs_f64, c_q + l, r_sq); !suf_it.done;
+         suf_it.next(plan.r_gs, plan.r_gs_f64, c_q + l)) {
+        Dyadic256 v2_sq = d256_zero(), phase_v2 = d256_zero();
+        for (int i = 0; i < s2; ++i) {
+            v2_sq = d256_add(v2_sq, d256_mul(suf_it.y[i], suf_it.y[i]));
+            phase_v2 = d256_add(phase_v2, d256_mul(xi_q[l + i], suf_it.y[i]));
+        }
+        Dyadic256 c1_shift[MAX_DIM], c0_base[MAX_DIM];
+        for (int i = 0; i < m; ++i) {
+            Dyadic256 s = c_q[k + i];
+            const Dyadic256 *r_row = plan.r_gs + (k + i) * MAX_DIM + l;
+            for (int j = 0; j < s2; ++j) s = d256_add(s, d256_mul_i64(r_row[j], int64_t(suf_it.n[j])));
+            c1_shift[i] = s;
+        }
+        for (int i = 0; i < k; ++i) {
+            Dyadic256 s = c_q[i];
+            const Dyadic256 *r_row = plan.r_gs + i * MAX_DIM + l;
+            for (int j = 0; j < s2; ++j) s = d256_add(s, d256_mul_i64(r_row[j], int64_t(suf_it.n[j])));
+            c0_base[i] = s;
+        }
+        const double v2_f = d256_to_double(v2_sq);
+        const double mid_rsq = (r_sq - v2_f > 4.0) ? (r_sq - v2_f) : 4.0;
+
+        DyadicLowerIter dual_it;
+        for (dual_it.init(k, plan.l0_dual, plan.l0_dual_f64, xi_q, r_sq); !dual_it.done;
+             dual_it.next(plan.l0_dual, plan.l0_dual_f64, xi_q)) {
+            Dyadic256 w_diff_sq = d256_zero(), base_phase_w = d256_zero();
+            for (int i = 0; i < k; ++i) {
+                const Dyadic256 df = d256_sub(dual_it.w[i], xi_q[i]);
+                w_diff_sq = d256_add(w_diff_sq, d256_mul(df, df));
+                base_phase_w = d256_add(base_phase_w, d256_mul(dual_it.w[i], c0_base[i]));
+            }
+            Dyadic256 alpha_n1[MAX_DIM];
+            for (int j = 0; j < m; ++j) {
+                Dyadic256 s = d256_zero();
+                for (int i = 0; i < k; ++i) {
+                    s = d256_add(s, d256_mul(dual_it.w[i], plan.r_gs[i * MAX_DIM + (k + j)]));
+                }
+                alpha_n1[j] = s;
+            }
+            const Dyadic256 outer_dec = d256_add(w_diff_sq, v2_sq);
+            const Dyadic256 outer_trn = d256_add(base_phase_w, phase_v2);
+
+            DyadicUpperIter mid_it;
+            for (mid_it.init(m, k, plan.r_gs, plan.r_gs_f64, c1_shift, mid_rsq); !mid_it.done;
+                 mid_it.next(plan.r_gs, plan.r_gs_f64, c1_shift)) {
+                ++out.nodes;
+                Dyadic256 v1_sq = d256_zero(), p1 = d256_zero(), p_n1 = d256_zero();
+                for (int j = 0; j < m; ++j) {
+                    v1_sq = d256_add(v1_sq, d256_mul(mid_it.y[j], mid_it.y[j]));
+                    p1 = d256_add(p1, d256_mul(xi_q[k + j], mid_it.y[j]));
+                    p_n1 = d256_add(p_n1, d256_mul_i64(alpha_n1[j], int64_t(mid_it.n[j])));
+                }
+                const Dyadic256 dec = d256_add(outer_dec, v1_sq);
+                const Dyadic256 trn = d256_add(outer_trn, d256_add(p1, p_n1));
+                out.term_mass += std::exp(-G131_PI * d256_to_double(dec));
+                total = dc256_add(total, dc256_polar_exp(dec, trn));
+            }
+            ovf = ovf || mid_it.ovf;
+        }
+        ovf = ovf || dual_it.ovf;
+    }
+    ovf = ovf || suf_it.ovf;
+    out.term_mass *= d256_to_double(plan.inv_vol0);
+    out.index_overflow = ovf;
+    if (ovf) return dc256_zero();
+    return dc256_scale(total, plan.inv_vol0);
 }
 
 static void eval_middle_gpu_batch(const MiddleLatticePlan &plan, const std::vector<double> &c_flat,
                                   const std::vector<double> &xi_flat, uint32_t num_queries,
-                                  std::vector<Complex64> *out, double *out_kernel_sec = nullptr)
+                                  std::vector<Complex64> *out, double *out_kernel_sec = nullptr,
+                                  bool host_exec = false)
 {
     out->resize(num_queries);
     if (num_queries == 0) return;
+
+    if (host_exec) {
+        const double t0 = now_sec();
+        const int d = plan.d_total;
+        for (uint32_t q = 0; q < num_queries; ++q) {
+            (*out)[q] = eval_warp_striped_host_one(
+                plan, c_flat.data() + size_t(q) * d, xi_flat.data() + size_t(q) * d);
+        }
+        if (out_kernel_sec) *out_kernel_sec = now_sec() - t0;
+        return;
+    }
+
     const size_t vec_bytes = sizeof(double) * size_t(num_queries) * size_t(plan.d_total);
 
     MiddleLatticePlan *d_plan = nullptr;
@@ -894,9 +1688,8 @@ static void eval_middle_gpu_batch(const MiddleLatticePlan &plan, const std::vect
     G131_CUDA_CHECK(cudaMemcpy(d_xi, xi_flat.data(), vec_bytes, cudaMemcpyHostToDevice));
     G131_CUDA_CHECK(cudaMalloc(&d_out, sizeof(Complex64) * num_queries));
 
-    const uint32_t warps_per_block = 4u;
-    const uint32_t tpb = warps_per_block * 32u;
-    const uint32_t blocks = (num_queries + warps_per_block - 1u) / warps_per_block;
+    const uint32_t tpb = G131_WARPS_PER_BLOCK * 32u;
+    const uint32_t blocks = (num_queries + G131_WARPS_PER_BLOCK - 1u) / G131_WARPS_PER_BLOCK;
 
     G131_CUDA_CHECK(cudaDeviceSynchronize());
     const double t0 = now_sec();
@@ -909,6 +1702,174 @@ static void eval_middle_gpu_batch(const MiddleLatticePlan &plan, const std::vect
     G131_CUDA_CHECK(
         cudaMemcpy(out->data(), d_out, sizeof(Complex64) * num_queries, cudaMemcpyDeviceToHost));
 
+    cudaFree(d_out);
+    cudaFree(d_xi);
+    cudaFree(d_c);
+    cudaFree(d_plan);
+}
+
+static ecdlp_dyadic::DyadicComplex256 eval_dyadic_warp_striped_host_one(
+    const DyadicMiddleLatticePlan &plan, const ecdlp_dyadic::Dyadic256 *c,
+    const ecdlp_dyadic::Dyadic256 *xi, bool *out_ovf)
+{
+    using namespace ecdlp_dyadic;
+    const int d = plan.d_total;
+    const int k = plan.k_prefix;
+    const int l = plan.l_end;
+    const int m = plan.m_middle;
+    const int s2 = d - l;
+    const double r_sq = plan.radius_r * plan.radius_r;
+
+    Dyadic256 c_q[MAX_DIM], xi_q[MAX_DIM];
+    for (int i = 0; i < d; ++i) {
+        Dyadic256 sc = d256_zero(), sx = d256_zero();
+        const Dyadic256 *qc = plan.q_cols + i * MAX_DIM;
+        for (int row = 0; row < d; ++row) {
+            sc = d256_add(sc, d256_mul(qc[row], c[row]));
+            sx = d256_add(sx, d256_mul(qc[row], xi[row]));
+        }
+        c_q[i] = sc;
+        xi_q[i] = sx;
+    }
+
+    DyadicComplex256 lane_acc[32];
+    for (int ln = 0; ln < 32; ++ln) lane_acc[ln] = dc256_zero();
+    uint32_t node_counter = 0;
+    bool ovf = false;
+
+    DyadicUpperIter suf_it;
+    for (suf_it.init(s2, l, plan.r_gs, plan.r_gs_f64, c_q + l, r_sq); !suf_it.done;
+         suf_it.next(plan.r_gs, plan.r_gs_f64, c_q + l)) {
+        Dyadic256 v2_sq = d256_zero(), phase_v2 = d256_zero();
+        for (int i = 0; i < s2; ++i) {
+            v2_sq = d256_add(v2_sq, d256_mul(suf_it.y[i], suf_it.y[i]));
+            phase_v2 = d256_add(phase_v2, d256_mul(xi_q[l + i], suf_it.y[i]));
+        }
+        Dyadic256 c1_shift[MAX_DIM], c0_base[MAX_DIM];
+        for (int i = 0; i < m; ++i) {
+            Dyadic256 s = c_q[k + i];
+            const Dyadic256 *r_row = plan.r_gs + (k + i) * MAX_DIM + l;
+            for (int j = 0; j < s2; ++j) {
+                s = d256_add(s, d256_mul_i64(r_row[j], int64_t(suf_it.n[j])));
+            }
+            c1_shift[i] = s;
+        }
+        for (int i = 0; i < k; ++i) {
+            Dyadic256 s = c_q[i];
+            const Dyadic256 *r_row = plan.r_gs + i * MAX_DIM + l;
+            for (int j = 0; j < s2; ++j) {
+                s = d256_add(s, d256_mul_i64(r_row[j], int64_t(suf_it.n[j])));
+            }
+            c0_base[i] = s;
+        }
+        const double v2_f = d256_to_double(v2_sq);
+        const double mid_rsq = (r_sq - v2_f > 4.0) ? (r_sq - v2_f) : 4.0;
+
+        DyadicLowerIter dual_it;
+        for (dual_it.init(k, plan.l0_dual, plan.l0_dual_f64, xi_q, r_sq); !dual_it.done;
+             dual_it.next(plan.l0_dual, plan.l0_dual_f64, xi_q)) {
+            Dyadic256 w_diff_sq = d256_zero(), base_phase_w = d256_zero();
+            for (int i = 0; i < k; ++i) {
+                const Dyadic256 df = d256_sub(dual_it.w[i], xi_q[i]);
+                w_diff_sq = d256_add(w_diff_sq, d256_mul(df, df));
+                base_phase_w = d256_add(base_phase_w, d256_mul(dual_it.w[i], c0_base[i]));
+            }
+            Dyadic256 alpha_n1[MAX_DIM];
+            for (int j = 0; j < m; ++j) {
+                Dyadic256 s = d256_zero();
+                for (int i = 0; i < k; ++i) {
+                    s = d256_add(s, d256_mul(dual_it.w[i], plan.r_gs[i * MAX_DIM + (k + j)]));
+                }
+                alpha_n1[j] = s;
+            }
+            const Dyadic256 outer_dec = d256_add(w_diff_sq, v2_sq);
+            const Dyadic256 outer_trn = d256_add(base_phase_w, phase_v2);
+
+            DyadicUpperIter mid_it;
+            for (mid_it.init(m, k, plan.r_gs, plan.r_gs_f64, c1_shift, mid_rsq); !mid_it.done;
+                 mid_it.next(plan.r_gs, plan.r_gs_f64, c1_shift)) {
+                const int ln = int(node_counter & 31u);
+                ++node_counter;
+                Dyadic256 v1_sq = d256_zero(), p1 = d256_zero(), p_n1 = d256_zero();
+                for (int j = 0; j < m; ++j) {
+                    v1_sq = d256_add(v1_sq, d256_mul(mid_it.y[j], mid_it.y[j]));
+                    p1 = d256_add(p1, d256_mul(xi_q[k + j], mid_it.y[j]));
+                    p_n1 = d256_add(p_n1, d256_mul_i64(alpha_n1[j], int64_t(mid_it.n[j])));
+                }
+                const Dyadic256 dec = d256_add(outer_dec, v1_sq);
+                const Dyadic256 trn = d256_add(outer_trn, d256_add(p1, p_n1));
+                lane_acc[ln] = dc256_add(lane_acc[ln], dc256_polar_exp(dec, trn));
+            }
+            ovf = ovf || mid_it.ovf;
+        }
+        ovf = ovf || dual_it.ovf;
+    }
+    ovf = ovf || suf_it.ovf;
+    *out_ovf = ovf;
+    if (ovf) return dc256_zero();
+    for (int offset = 16; offset > 0; offset >>= 1) {
+        for (int ln = 0; ln < offset; ++ln) {
+            lane_acc[ln] = dc256_add(lane_acc[ln], lane_acc[ln + offset]);
+        }
+    }
+    return dc256_scale(lane_acc[0], plan.inv_vol0);
+}
+
+static void eval_dyadic_gpu_batch(const DyadicMiddleLatticePlan &plan,
+                                  const std::vector<ecdlp_dyadic::Dyadic256> &c_flat,
+                                  const std::vector<ecdlp_dyadic::Dyadic256> &xi_flat,
+                                  uint32_t num_queries,
+                                  std::vector<ecdlp_dyadic::DyadicComplex256> *out,
+                                  std::vector<uint8_t> *out_ovf, bool host_exec = false)
+{
+    out->resize(num_queries);
+    out_ovf->assign(num_queries, 0u);
+    if (num_queries == 0) return;
+
+    if (host_exec) {
+        const int d = plan.d_total;
+        for (uint32_t q = 0; q < num_queries; ++q) {
+            bool ovf = false;
+            (*out)[q] = eval_dyadic_warp_striped_host_one(
+                plan, c_flat.data() + size_t(q) * d, xi_flat.data() + size_t(q) * d, &ovf);
+            (*out_ovf)[q] = ovf ? 1u : 0u;
+        }
+        return;
+    }
+
+    const size_t vec_bytes =
+        sizeof(ecdlp_dyadic::Dyadic256) * size_t(num_queries) * size_t(plan.d_total);
+
+    DyadicMiddleLatticePlan *d_plan = nullptr;
+    ecdlp_dyadic::Dyadic256 *d_c = nullptr, *d_xi = nullptr;
+    ecdlp_dyadic::DyadicComplex256 *d_out = nullptr;
+    uint8_t *d_ovf = nullptr;
+
+    G131_CUDA_CHECK(cudaMalloc(&d_plan, sizeof(DyadicMiddleLatticePlan)));
+    G131_CUDA_CHECK(
+        cudaMemcpy(d_plan, &plan, sizeof(DyadicMiddleLatticePlan), cudaMemcpyHostToDevice));
+    G131_CUDA_CHECK(cudaMalloc(&d_c, vec_bytes));
+    G131_CUDA_CHECK(cudaMalloc(&d_xi, vec_bytes));
+    G131_CUDA_CHECK(cudaMemcpy(d_c, c_flat.data(), vec_bytes, cudaMemcpyHostToDevice));
+    G131_CUDA_CHECK(cudaMemcpy(d_xi, xi_flat.data(), vec_bytes, cudaMemcpyHostToDevice));
+    G131_CUDA_CHECK(cudaMalloc(&d_out, sizeof(ecdlp_dyadic::DyadicComplex256) * num_queries));
+    G131_CUDA_CHECK(cudaMalloc(&d_ovf, sizeof(uint8_t) * num_queries));
+
+    const uint32_t tpb = G131_WARPS_PER_BLOCK * 32u;
+    const uint32_t blocks = (num_queries + G131_WARPS_PER_BLOCK - 1u) / G131_WARPS_PER_BLOCK;
+
+    ecdlp_gauss131_dyadic_warp_batch_kernel<<<blocks, tpb>>>(d_plan, d_c, d_xi, num_queries, d_out,
+                                                             d_ovf);
+    G131_CUDA_CHECK(cudaGetLastError());
+    G131_CUDA_CHECK(cudaDeviceSynchronize());
+
+    G131_CUDA_CHECK(cudaMemcpy(out->data(), d_out,
+                               sizeof(ecdlp_dyadic::DyadicComplex256) * num_queries,
+                               cudaMemcpyDeviceToHost));
+    G131_CUDA_CHECK(
+        cudaMemcpy(out_ovf->data(), d_ovf, sizeof(uint8_t) * num_queries, cudaMemcpyDeviceToHost));
+
+    cudaFree(d_ovf);
     cudaFree(d_out);
     cudaFree(d_xi);
     cudaFree(d_c);
@@ -1080,20 +2041,99 @@ static void check_batch(const char *tag, int cid, const MiddleLatticePlan &plan,
     }
 }
 
-static int run_verify(int device, bool allow_6000, bool verbose, bool full)
+static void dyadic_direct_enum_rec(const DyadicMiddleLatticePlan &p, int i, double rem,
+                                   const ecdlp_dyadic::Dyadic256 *c_q,
+                                   const ecdlp_dyadic::Dyadic256 *xi_q, int64_t *n,
+                                   ecdlp_dyadic::DyadicComplex256 *acc, EvalStats *st)
 {
-    G131_CUDA_CHECK(cudaSetDevice(device));
-    cudaDeviceProp prop{};
-    G131_CUDA_CHECK(cudaGetDeviceProperties(&prop, device));
-    if (!allow_6000 && std::strstr(prop.name, "6000") != nullptr) {
-        std::fprintf(stderr,
-                     "Refusing to run on %s (--device %d) without --allow-6000; pass --device 1 "
-                     "for RTX PRO 4500.\n",
-                     prop.name, device);
-        return 2;
+    using namespace ecdlp_dyadic;
+    if (i < 0) {
+        Dyadic256 nsq = d256_zero(), turns = d256_zero();
+        for (int j = 0; j < p.d_total; ++j) {
+            Dyadic256 y = c_q[j];
+            for (int t = j; t < p.d_total; ++t) {
+                y = d256_add(y, d256_mul_i64(p.r_gs[j * MAX_DIM + t], n[t]));
+            }
+            nsq = d256_add(nsq, d256_mul(y, y));
+            turns = d256_add(turns, d256_mul(xi_q[j], y));
+        }
+        *acc = dc256_add(*acc, dc256_polar_exp(nsq, turns));
+        ++st->nodes;
+        st->term_mass += std::exp(-G131_PI * d256_to_double(nsq));
+        return;
     }
-    std::printf("ecdlp-gauss131 --verify on GPU %d: %s (sm_%d%d, %d SMs)\n", device, prop.name,
-                prop.major, prop.minor, prop.multiProcessorCount);
+    Dyadic256 partial = c_q[i];
+    for (int j = i + 1; j < p.d_total; ++j) {
+        partial = d256_add(partial, d256_mul_i64(p.r_gs[i * MAX_DIM + j], n[j]));
+    }
+    const double diag_f = p.r_gs_f64[i * MAX_DIM + i];
+    const Dyadic256 diag_d = p.r_gs[i * MAX_DIM + i];
+    const double rad = std::sqrt(rem > 0.0 ? rem : 0.0) / diag_f;
+    int lo = 0, hi = -1;
+    if (!dyadic_idx_interval(partial, diag_d, diag_f, rad, &lo, &hi)) {
+        st->index_overflow = true;
+        return;
+    }
+    for (int ni = lo; ni <= hi; ++ni) {
+        const Dyadic256 yi = d256_add(partial, d256_mul_i64(diag_d, int64_t(ni)));
+        const double yf = d256_to_double(yi);
+        const double next_rem = rem - yf * yf;
+        if (next_rem >= -1e-11) {
+            n[i] = int64_t(ni);
+            dyadic_direct_enum_rec(p, i - 1, next_rem > 0.0 ? next_rem : 0.0, c_q, xi_q, n, acc, st);
+        }
+    }
+}
+
+static ecdlp_dyadic::DyadicComplex256 eval_dyadic_direct_recursive_host(
+    const DyadicMiddleLatticePlan &plan, const ecdlp_dyadic::Dyadic256 *c,
+    const ecdlp_dyadic::Dyadic256 *xi, EvalStats *st)
+{
+    using namespace ecdlp_dyadic;
+    const int d = plan.d_total;
+    Dyadic256 c_q[MAX_DIM], xi_q[MAX_DIM];
+    for (int i = 0; i < d; ++i) {
+        Dyadic256 sc = d256_zero(), sx = d256_zero();
+        for (int row = 0; row < d; ++row) {
+            sc = d256_add(sc, d256_mul(plan.q_cols[i * MAX_DIM + row], c[row]));
+            sx = d256_add(sx, d256_mul(plan.q_cols[i * MAX_DIM + row], xi[row]));
+        }
+        c_q[i] = sc;
+        xi_q[i] = sx;
+    }
+    int64_t n[MAX_DIM] = {0};
+    DyadicComplex256 acc = dc256_zero();
+    *st = EvalStats{};
+    dyadic_direct_enum_rec(plan, d - 1, plan.radius_r * plan.radius_r, c_q, xi_q, n, &acc, st);
+    return acc;
+}
+
+static double dc256_dist(ecdlp_dyadic::DyadicComplex256 a, ecdlp_dyadic::DyadicComplex256 b)
+{
+    using namespace ecdlp_dyadic;
+    const double dr = d256_to_double(d256_sub(a.re, b.re));
+    const double di = d256_to_double(d256_sub(a.im, b.im));
+    return std::hypot(dr, di);
+}
+
+static int run_verify(int device, bool allow_6000, bool verbose, bool full, bool host_exec)
+{
+    if (host_exec) {
+        std::printf("ecdlp-gauss131 --verify [execution_mode=host_shared_kernel, gpu_devices=0]\n");
+    } else {
+        G131_CUDA_CHECK(cudaSetDevice(device));
+        cudaDeviceProp prop{};
+        G131_CUDA_CHECK(cudaGetDeviceProperties(&prop, device));
+        if (!allow_6000 && std::strstr(prop.name, "6000") != nullptr) {
+            std::fprintf(stderr,
+                         "Refusing to run on %s (--device %d) without --allow-6000; pass --device 1 "
+                         "for RTX PRO 4500.\n",
+                         prop.name, device);
+            return 2;
+        }
+        std::printf("ecdlp-gauss131 --verify on GPU %d: %s (sm_%d%d, %d SMs)\n", device, prop.name,
+                    prop.major, prop.minor, prop.multiProcessorCount);
+    }
 
     int fails = 0;
     const double t0 = now_sec();
@@ -1144,7 +2184,7 @@ static int run_verify(int device, bool allow_6000, bool verbose, bool full)
                              xi_flat.data() + size_t(q) * d);
         }
         std::vector<Complex64> gpu_out;
-        eval_middle_gpu_batch(plan, c_flat, xi_flat, uint32_t(nq), &gpu_out);
+        eval_middle_gpu_batch(plan, c_flat, xi_flat, uint32_t(nq), &gpu_out, nullptr, host_exec);
         BatchErr l{};
         check_batch("Check 1", cid, plan, c_flat, xi_flat, gpu_out, nq, n_direct, &fails, &l);
         if (verbose) {
@@ -1215,7 +2255,7 @@ static int run_verify(int device, bool allow_6000, bool verbose, bool full)
             }
         }
         std::vector<Complex64> gpu_out;
-        eval_middle_gpu_batch(plan, c_flat, xi_flat, uint32_t(nq), &gpu_out);
+        eval_middle_gpu_batch(plan, c_flat, xi_flat, uint32_t(nq), &gpu_out, nullptr, host_exec);
         BatchErr l{};
         check_batch("Check 1C", cid, plan, c_flat, xi_flat, gpu_out, nq, n_direct, &fails, &l);
         if (verbose) {
@@ -1262,7 +2302,7 @@ static int run_verify(int device, bool allow_6000, bool verbose, bool full)
                              xi_flat.data() + size_t(q) * full_d);
         }
         std::vector<Complex64> gpu_out;
-        eval_middle_gpu_batch(plan, c_flat, xi_flat, uint32_t(nq), &gpu_out);
+        eval_middle_gpu_batch(plan, c_flat, xi_flat, uint32_t(nq), &gpu_out, nullptr, host_exec);
         uint32_t zero = 0, nonfinite = 0;
         for (int q = 0; q < nq; ++q) {
             if (!c64_finite(gpu_out[size_t(q)])) ++nonfinite;
@@ -1288,17 +2328,144 @@ static int run_verify(int device, bool allow_6000, bool verbose, bool full)
                     double(e2.nodes) / double(e2.evals), zero, nonfinite, nq);
     }
 
+    // ---- Check 3: 256-bit Dyadic Fixed-Point (Q64.192) kernel & host verification ----
+    // 3A: Intended & legacy |c| ~ 4.7e8, |xi| ~ 5.6e8 queries (where f64 loses ~20 turns of
+    //     phase): Dyadic256 warp kernel vs Dyadic256 odometer vs unsplit Q64.192 direct sum,
+    //     plus stability under a 2^-100 perturbation of c.
+    // 3B: Deep cancellation past f64 epsilon (|Z| / mass < 1e-22, 7 orders of magnitude below
+    //     2^-53) verified against unsplit Q64.192 direct enumeration.
+    {
+        using namespace ecdlp_dyadic;
+        double max_dy_gh = 0.0, max_dy_dir = 0.0, max_leg_gh = 0.0, max_leg_pert = 0.0;
+        uint32_t dy_evals = 0, leg_inf = 0;
+
+        for (int cid = 0; cid < 8; ++cid) {
+            const int d = 4;
+            MiddleLatticePlan plan = prepare_middle_lattice_plan(build_check1_basis(cid), 5.5);
+            DyadicMiddleLatticePlan dplan = prepare_dyadic_middle_lattice_plan(plan);
+            const int nq = 4;
+            std::vector<Dyadic256> c_dy(size_t(nq) * d), xi_dy(size_t(nq) * d);
+            for (int q = 0; q < nq; ++q) {
+                double cf[MAX_DIM], xif[MAX_DIM];
+                gen_query_signed(cid, q, d, false, cf, xif);
+                for (int i = 0; i < d; ++i) {
+                    c_dy[size_t(q) * d + i] = d256_from_double(cf[i]);
+                    xi_dy[size_t(q) * d + i] = d256_from_double(xif[i]);
+                }
+            }
+            std::vector<DyadicComplex256> dy_out;
+            std::vector<uint8_t> dy_ovf;
+            eval_dyadic_gpu_batch(dplan, c_dy, xi_dy, uint32_t(nq), &dy_out, &dy_ovf, host_exec);
+            for (int q = 0; q < nq; ++q) {
+                EvalStats sh, sd;
+                const DyadicComplex256 hm =
+                    eval_dyadic_host(dplan, c_dy.data() + size_t(q) * d,
+                                     xi_dy.data() + size_t(q) * d, &sh);
+                const DyadicComplex256 hd =
+                    eval_dyadic_direct_recursive_host(dplan, c_dy.data() + size_t(q) * d,
+                                                      xi_dy.data() + size_t(q) * d, &sd);
+                const double mass = std::max(sh.term_mass, sd.term_mass);
+                if (mass > 0.0 && !dy_ovf[q] && !sh.index_overflow) {
+                    max_dy_gh = std::max(max_dy_gh, dc256_dist(dy_out[q], hm) / mass);
+                    // Partial-Poisson truncation tail at R=4.5 is exp(-pi * 20.25) ~ 2.4e-28.
+                    max_dy_dir = std::max(max_dy_dir, dc256_dist(dy_out[q], hd) / mass);
+                    ++dy_evals;
+                }
+            }
+
+            // Legacy large-shift queries (|c| ~ 4.7e8, |xi| ~ 5.6e8):
+            std::vector<Dyadic256> cl_dy(size_t(nq) * d), xil_dy(size_t(nq) * d);
+            for (int q = 0; q < nq; ++q) {
+                double cf[MAX_DIM], xif[MAX_DIM];
+                gen_query_legacy(cid, q, d, false, cf, xif);
+                for (int i = 0; i < d; ++i) {
+                    cl_dy[size_t(q) * d + i] = d256_from_double(cf[i]);
+                    xil_dy[size_t(q) * d + i] = d256_from_double(xif[i]);
+                }
+            }
+            eval_dyadic_gpu_batch(dplan, cl_dy, xil_dy, uint32_t(nq), &dy_out, &dy_ovf, host_exec);
+            // 2^-100 perturbation in Q64.192 = bit 92 (limb w1 bit 28):
+            const Dyadic256 eps_2m100{0ULL, 1ULL << 28, 0ULL, 0ULL};
+            for (int q = 0; q < nq; ++q) {
+                EvalStats sh, sp;
+                const Dyadic256 *cp = cl_dy.data() + size_t(q) * d;
+                const Dyadic256 *xp = xil_dy.data() + size_t(q) * d;
+                const DyadicComplex256 hm = eval_dyadic_host(dplan, cp, xp, &sh);
+                if (dy_ovf[q] || sh.index_overflow || sh.term_mass <= 0.0) continue;
+                std::vector<Dyadic256> cp_pert(d);
+                for (int i = 0; i < d; ++i) cp_pert[i] = d256_add(cp[i], eps_2m100);
+                const DyadicComplex256 hp = eval_dyadic_host(dplan, cp_pert.data(), xp, &sp);
+                if (sp.index_overflow) continue;
+                max_leg_gh = std::max(max_leg_gh, dc256_dist(dy_out[q], hm) / sh.term_mass);
+                max_leg_pert = std::max(max_leg_pert, dc256_dist(hp, hm) / sh.term_mass);
+                ++leg_inf;
+            }
+        }
+
+        // 3B: Deep cancellation on an orthogonal lattice with R=6.0 (exp(-pi*36) ~ 7e-50)
+        // where shift c = (0.5 + 2^-85, 0, ...) pairs n and -1-n with phase 1/2 along axis 0:
+        // every pair cancels to O(2^-85) ~ 2.6e-26 of mass, 10 orders below f64 epsilon!
+        std::vector<std::vector<double>> orth_b(4, std::vector<double>(4, 0.0));
+        orth_b[0][0] = 0.85; orth_b[1][1] = 1.15; orth_b[2][2] = 1.35; orth_b[3][3] = 1.65;
+        MiddleLatticePlan cplan = prepare_middle_lattice_plan(orth_b, 6.0);
+        DyadicMiddleLatticePlan dcplan = prepare_dyadic_middle_lattice_plan(cplan);
+        // Find smallest-norm column axis in Q-frame; set c_q = (0.5*diag0 + 2^-85, 0, 0, 0)
+        // and xi_q = (0.5 / diag0, 0, 0, 0) so n0 = -1 and n0 = 0 cancel to O(2^-85)!
+        const Dyadic256 diag0 = dcplan.r_gs[0];
+        const Dyadic256 half{0ULL, 0ULL, 1ULL << 63, 0ULL};
+        const Dyadic256 eps_2m85{0ULL, 1ULL << 43, 0ULL, 0ULL}; // 2^(43+64-192) = 2^-85
+        Dyadic256 cq_can[4] = {d256_add(d256_mul(diag0, half), eps_2m85),
+                               d256_zero(), d256_zero(), d256_zero()};
+        Dyadic256 xiq_can[4] = {d256_div(half, diag0),
+                                d256_zero(), d256_zero(), d256_zero()};
+        // Map back c = Q * cq_can, xi = Q * xiq_can:
+        std::vector<Dyadic256> c_can(4, d256_zero()), xi_can(4, d256_zero());
+        std::vector<double> cf_can(4, 0.0), xif_can(4, 0.0);
+        for (int row = 0; row < 4; ++row) {
+            for (int col = 0; col < 4; ++col) {
+                c_can[row] =
+                    d256_add(c_can[row], d256_mul(dcplan.q_cols[col * MAX_DIM + row], cq_can[col]));
+                xi_can[row] = d256_add(
+                    xi_can[row], d256_mul(dcplan.q_cols[col * MAX_DIM + row], xiq_can[col]));
+            }
+            cf_can[row] = d256_to_double(c_can[row]);
+            xif_can[row] = d256_to_double(xi_can[row]);
+        }
+        std::vector<DyadicComplex256> dy_can_out;
+        std::vector<uint8_t> dy_can_ovf;
+        eval_dyadic_gpu_batch(dcplan, c_can, xi_can, 1u, &dy_can_out, &dy_can_ovf, host_exec);
+        EvalStats sd_can{};
+        const DyadicComplex256 hd_can =
+            eval_dyadic_direct_recursive_host(dcplan, c_can.data(), xi_can.data(), &sd_can);
+        const Complex64 f64_can = eval_middle_host(cplan, cf_can.data(), xif_can.data());
+        const double z_can_abs =
+            std::hypot(d256_to_double(hd_can.re), d256_to_double(hd_can.im));
+        const double dy_can_rel_z = dc256_dist(dy_can_out[0], hd_can) / z_can_abs;
+        const double f64_can_rel_z =
+            std::hypot(f64_can.re - d256_to_double(hd_can.re),
+                       f64_can.im - d256_to_double(hd_can.im)) /
+            z_can_abs;
+
+        const bool ok = dy_evals == 32 && leg_inf > 0 && max_dy_gh <= 1e-50 &&
+                        max_dy_dir <= 1e-24 && max_leg_gh <= 1e-50 && max_leg_pert <= 1e-18 &&
+                        z_can_abs > 0.0 && z_can_abs / sd_can.term_mass < 1e-22 &&
+                        dy_can_rel_z <= 1e-20;
+        if (!ok) ++fails;
+        std::printf(
+            "  [%s] Check 3 (256-bit Q64.192 Dyadic kernel & host, %u intended + %u legacy |c|~4.7e8 "
+            "+ deep cancellation):\n"
+            "         intended: GPU-vs-host=%.2e, GPU-vs-direct=%.2e (R=5.5 Poisson tail);\n"
+            "         legacy |c|~4.7e8,|xi|~5.6e8: GPU-vs-host=%.2e, 2^-100 shift-pert=%.2e;\n"
+            "         deep cancellation (|Z|/mass=%.2e): Dyadic rel-err on Z=%.2e (f64 rel-err=%.2e)\n",
+            ok ? "PASS" : "FAIL", dy_evals, leg_inf, max_dy_gh, max_dy_dir, max_leg_gh,
+            max_leg_pert, z_can_abs / sd_can.term_mass, dy_can_rel_z, f64_can_rel_z);
+    }
+
     // ---- [INFO] Legacy data: what the original harness actually fed both evaluators ----
     // ---- (its `uint32_t q` generator, see above). NOT a pass/fail criterion. ----
-    // With |c_q| ~ 4e8 every y = c_q + R n is a cancelling sum whose absolute rounding
-    // error is ~|c_q| 2^-53 ~ 5e-8, and the phase xi_q * y multiplies that by |xi_q| ~ 4e8:
-    // ~20 turns of noise per term. Host and GPU disagree because the device contracts into
-    // FMAs and orders the phase sums differently; both are equally far from the exact value.
-    // The programme measures this instead of asserting it: the host's own change under a
-    // 1-ulp perturbation of every shift component is of the same size as the GPU-host gap.
     {
         double max_gap = 0.0, max_self = 0.0, sum_gap = 0.0, sum_self = 0.0;
-        const int nq_l = 4; // three host evaluations per query; 4 legacy queries per lattice suffice
+        const int nq_l = 4;
         uint32_t n_inf = 0, refused_h = 0, refused_g = 0;
         for (int cid = 0; cid < 24; ++cid) {
             const int d = (cid < 8) ? 4 : (cid < 16) ? 6 : 8;
@@ -1310,7 +2477,8 @@ static int run_verify(int device, bool allow_6000, bool verbose, bool full)
                                  xi_flat.data() + size_t(q) * d);
             }
             std::vector<Complex64> gpu_out;
-            eval_middle_gpu_batch(plan, c_flat, xi_flat, uint32_t(nq), &gpu_out);
+            eval_middle_gpu_batch(plan, c_flat, xi_flat, uint32_t(nq), &gpu_out, nullptr,
+                                  host_exec);
             for (int q = 0; q < nq; ++q) {
                 const double *cp = c_flat.data() + size_t(q) * d;
                 const double *xp = xi_flat.data() + size_t(q) * d;
@@ -1328,7 +2496,7 @@ static int run_verify(int device, bool allow_6000, bool verbose, bool full)
                 }
                 const Complex64 hu = eval_middle_host(plan, cp_up.data(), xp);
                 const Complex64 hd = eval_middle_host(plan, cp_dn.data(), xp);
-                if (!c64_finite(hu) || !c64_finite(hd)) continue; // perturbation hit the index limit
+                if (!c64_finite(hu) || !c64_finite(hd)) continue;
                 const double gap = c64_dist(gpu_out[size_t(q)], hm) / sh.term_mass;
                 const double self =
                     std::max(c64_dist(hu, hm), c64_dist(hd, hm)) / sh.term_mass;
@@ -1339,11 +2507,9 @@ static int run_verify(int device, bool allow_6000, bool verbose, bool full)
                 ++n_inf;
             }
         }
-        std::printf("  [INFO] Legacy data (the harness generator before its uint32_t fix; kept "
-                    "byte-for-byte, NOT a criterion).\n"
+        std::printf("  [INFO] Legacy f64 data (kept byte-for-byte, NOT an f64 criterion).\n"
                     "         Check 1L (24 lattices x 4 legacy queries): |GPU-host| / term mass "
-                    "max=%.2f mean=%.2f; the host's own change under a 1-ulp shift of every "
-                    "shift component (6e-8 on the |c_i| ~ 4.7e8 ones): max=%.2f mean=%.2f.\n"
+                    "max=%.2f mean=%.2f; f64 host 1-ulp shift change: max=%.2f mean=%.2f.\n"
                     "         Refused (|n| >= 2^31-2, reported as NaN): host=%u GPU=%u; "
                     "informative evals=%u of %u.\n",
                     max_gap, n_inf ? sum_gap / double(n_inf) : 0.0, max_self,
@@ -1360,7 +2526,7 @@ static int run_verify(int device, bool allow_6000, bool verbose, bool full)
                              xi_flat.data() + size_t(q) * full_d);
         }
         std::vector<Complex64> gpu_out;
-        eval_middle_gpu_batch(plan, c_flat, xi_flat, uint32_t(nq), &gpu_out);
+        eval_middle_gpu_batch(plan, c_flat, xi_flat, uint32_t(nq), &gpu_out, nullptr, host_exec);
         uint32_t hz = 0, gz = 0, h_ref = 0, g_ref = 0, d_ref_pts = 0;
         uint64_t nodes = 0;
         const int nq_unsplit = 4;
@@ -1375,7 +2541,6 @@ static int run_verify(int device, bool allow_6000, bool verbose, bool full)
             else if (gpu_out[size_t(q)].re == 0.0 && gpu_out[size_t(q)].im == 0.0) ++gz;
             nodes += sh.nodes;
             if (q < nq_unsplit) {
-                // Independent confirmation with 64-bit indices (fast: nothing survives pruning).
                 EvalStats sd;
                 eval_direct_recursive_host(plan, c_flat.data() + size_t(q) * full_d,
                                            xi_flat.data() + size_t(q) * full_d, &sd);
@@ -1389,39 +2554,39 @@ static int run_verify(int device, bool allow_6000, bool verbose, bool full)
                     full_d, hz, nq, gz, nq, (unsigned long long)nodes, nq_unsplit, d_ref_pts,
                     h_ref, g_ref);
     }
-    std::printf("         A legacy coset shift of ~3e8 in directions of spacing 6..48 leaves no "
-                "lattice point inside the truncation ball, so both evaluators return exactly 0: "
-                "the original Check 2 compared zeros (max_rel_err = 0.000e+00).\n");
 
     std::printf("Verification summary: %s (%d failures, %.1f s)\n",
                 fails == 0 ? "ALL PASSED" : "FAILED", fails, now_sec() - t0);
     return fails == 0 ? 0 : 1;
 }
 
-static int run_bench(int device, bool allow_6000)
+static int run_bench(int device, bool allow_6000, bool host_exec)
 {
-    G131_CUDA_CHECK(cudaSetDevice(device));
-    cudaDeviceProp prop{};
-    G131_CUDA_CHECK(cudaGetDeviceProperties(&prop, device));
-    if (!allow_6000 && std::strstr(prop.name, "6000") != nullptr) {
-        std::fprintf(stderr, "Refusing to benchmark on %s without --allow-6000.\n", prop.name);
-        return 2;
+    if (host_exec) {
+        std::printf("ecdlp-gauss131 --bench [execution_mode=host_shared_kernel, gpu_devices=0]\n");
+    } else {
+        G131_CUDA_CHECK(cudaSetDevice(device));
+        cudaDeviceProp prop{};
+        G131_CUDA_CHECK(cudaGetDeviceProperties(&prop, device));
+        if (!allow_6000 && std::strstr(prop.name, "6000") != nullptr) {
+            std::fprintf(stderr, "Refusing to benchmark on %s without --allow-6000.\n", prop.name);
+            return 2;
+        }
+        std::printf("ecdlp-gauss131 --bench on GPU %d: %s (sm_%d%d, %d SMs)\n", device, prop.name,
+                    prop.major, prop.minor, prop.multiProcessorCount);
     }
-    std::printf("ecdlp-gauss131 --bench on GPU %d: %s (sm_%d%d, %d SMs)\n", device, prop.name,
-                prop.major, prop.minor, prop.multiProcessorCount);
 
     for (int d_blk : {6, 10, 12}) {
         const int full_d = 2 * d_blk;
         MiddleLatticePlan plan = prepare_middle_lattice_plan(build_ecc_basis(d_blk), 4.0);
 
-        const uint32_t nq = (d_blk <= 10) ? 16384u : 4096u;
+        const uint32_t nq = host_exec ? 128u : ((d_blk <= 10) ? 16384u : 4096u);
         std::vector<double> c_flat(size_t(nq) * full_d), xi_flat(size_t(nq) * full_d);
         for (int q = 0; q < int(nq); ++q) {
             gen_query_signed(0, q, full_d, true, c_flat.data() + size_t(q) * full_d,
                              xi_flat.data() + size_t(q) * full_d);
         }
 
-        // Measure average nodes/query on host across 32 queries + host throughput:
         uint64_t host_nodes = 0;
         const uint32_t host_q = 32;
         const double th0 = now_sec();
@@ -1438,11 +2603,10 @@ static int run_bench(int device, bool allow_6000)
         const double avg_nodes = double(host_nodes) / double(host_q);
         const double host_qps = double(host_q) / host_sec;
 
-        // Warmup + timed GPU kernel launch:
         std::vector<Complex64> gpu_out;
-        eval_middle_gpu_batch(plan, c_flat, xi_flat, nq, &gpu_out);
+        eval_middle_gpu_batch(plan, c_flat, xi_flat, nq, &gpu_out, nullptr, host_exec);
         double ksec = 0.0;
-        eval_middle_gpu_batch(plan, c_flat, xi_flat, nq, &gpu_out, &ksec);
+        eval_middle_gpu_batch(plan, c_flat, xi_flat, nq, &gpu_out, &ksec, host_exec);
         uint32_t nonfinite = 0;
         for (uint32_t q = 0; q < nq; ++q) {
             if (!c64_finite(gpu_out[q])) ++nonfinite;
@@ -1450,12 +2614,12 @@ static int run_bench(int device, bool allow_6000)
         const double gpu_qps = double(nq) / ksec;
         const double gpu_nodes_ps = gpu_qps * avg_nodes;
 
-        std::printf("  [d=%2d, D=%2d -> m_mid=%d] batch=%5u: kernel=%.3f ms | "
+        std::printf("  [d=%2d, D=%2d -> m_mid=%d] batch=%5u: %s=%.3f ms | "
                     "%.0f queries/s (%.2f M mid-lattice-pts/s, %.1fx 1-core host, "
                     "mid-nodes/eval=%.0f, sink=%.2e%s)\n",
-                    d_blk, full_d, plan.m_middle, nq, ksec * 1e3, gpu_qps, gpu_nodes_ps / 1e6,
-                    gpu_qps / host_qps, avg_nodes, host_sink + gpu_out[0].re,
-                    nonfinite ? ", REFUSED QUERIES PRESENT" : "");
+                    d_blk, full_d, plan.m_middle, nq, host_exec ? "host_emul" : "kernel",
+                    ksec * 1e3, gpu_qps, gpu_nodes_ps / 1e6, gpu_qps / host_qps, avg_nodes,
+                    host_sink + gpu_out[0].re, nonfinite ? ", REFUSED QUERIES PRESENT" : "");
     }
     return 0;
 }
@@ -1470,6 +2634,7 @@ int main(int argc, char **argv)
     bool allow_6000 = false;
     bool verbose = false;
     bool full = false;
+    bool host_exec = false;
 
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--verify") == 0) do_verify = true;
@@ -1477,11 +2642,12 @@ int main(int argc, char **argv)
         else if (std::strcmp(argv[i], "--verbose") == 0) verbose = true;
         else if (std::strcmp(argv[i], "--full") == 0) full = true;
         else if (std::strcmp(argv[i], "--allow-6000") == 0) allow_6000 = true;
+        else if (std::strcmp(argv[i], "--host-exec") == 0) host_exec = true;
         else if (std::strcmp(argv[i], "--device") == 0 && i + 1 < argc) {
             device = std::atoi(argv[++i]);
         } else {
             std::printf("Usage: %s [--verify] [--bench] [--verbose] [--full] [--device N] "
-                        "[--allow-6000]\n",
+                        "[--allow-6000] [--host-exec]\n",
                         argv[0]);
             return (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) ? 0 : 2;
         }
@@ -1489,11 +2655,11 @@ int main(int argc, char **argv)
     if (!do_verify && !do_bench) do_verify = true;
 
     if (do_verify) {
-        int rc = ecdlp_gauss131::run_verify(device, allow_6000, verbose, full);
+        int rc = ecdlp_gauss131::run_verify(device, allow_6000, verbose, full, host_exec);
         if (rc != 0) return rc;
     }
     if (do_bench) {
-        int rc = ecdlp_gauss131::run_bench(device, allow_6000);
+        int rc = ecdlp_gauss131::run_bench(device, allow_6000, host_exec);
         if (rc != 0) return rc;
     }
     return 0;

@@ -1619,7 +1619,7 @@ static int run_bench(int device, double target_secs)
 
 __global__ void ecdlp_net_sphere_sum_kernel(const Net131Context *__restrict__ d_ctx,
                                             const U131 *__restrict__ d_indices, uint32_t n,
-                                            unsigned long long *__restrict__ d_xor_sum3)
+                                            uint32_t *__restrict__ d_xor_sum5)
 {
     const uint32_t tid = blockIdx.x * blockDim.x + threadIdx.x;
     P131 om = p131_zero();
@@ -1632,16 +1632,20 @@ __global__ void ecdlp_net_sphere_sum_kernel(const Net131Context *__restrict__ d_
         }
     }
 
-    unsigned long long v0 = om.v[0], v1 = om.v[1], v2 = om.v[2];
+    uint32_t v0 = om.v[0], v1 = om.v[1], v2 = om.v[2], v3 = om.v[3], v4 = om.v[4] & 7u;
     for (int offset = 16; offset > 0; offset >>= 1) {
         v0 ^= __shfl_down_sync(0xffffffffu, v0, offset);
         v1 ^= __shfl_down_sync(0xffffffffu, v1, offset);
         v2 ^= __shfl_down_sync(0xffffffffu, v2, offset);
+        v3 ^= __shfl_down_sync(0xffffffffu, v3, offset);
+        v4 ^= __shfl_down_sync(0xffffffffu, v4, offset);
     }
     if ((threadIdx.x & 31u) == 0u) {
-        if (v0) atomicXor(&d_xor_sum3[0], v0);
-        if (v1) atomicXor(&d_xor_sum3[1], v1);
-        if (v2) atomicXor(&d_xor_sum3[2], v2);
+        if (v0) atomicXor(&d_xor_sum5[0], v0);
+        if (v1) atomicXor(&d_xor_sum5[1], v1);
+        if (v2) atomicXor(&d_xor_sum5[2], v2);
+        if (v3) atomicXor(&d_xor_sum5[3], v3);
+        if (v4) atomicXor(&d_xor_sum5[4], v4);
     }
 }
 
@@ -1714,13 +1718,13 @@ static SphereSolveStats gpu_sphere_solve_coord_only(const PolyPoint &G, const Po
     }
 
     Net131Context *d_ctx = nullptr;
-    unsigned long long *d_sum3 = nullptr;
+    uint32_t *d_sum5 = nullptr;
     U131 *d_idx = nullptr;
     size_t d_cap = 0;
 
     CUDA_CHECK(cudaMalloc(&d_ctx, sizeof(Net131Context)));
     CUDA_CHECK(cudaMemcpy(d_ctx, &h_ctx, sizeof(Net131Context), cudaMemcpyHostToDevice));
-    CUDA_CHECK(cudaMalloc(&d_sum3, sizeof(unsigned long long) * 3));
+    CUDA_CHECK(cudaMalloc(&d_sum5, sizeof(uint32_t) * 5));
 
     std::vector<U131> pts;
     auto eval_sphere_gpu = [&](int dim, int j_norm, U131 c_cur) -> P131 {
@@ -1735,15 +1739,15 @@ static SphereSolveStats gpu_sphere_solve_coord_only(const PolyPoint &G, const Po
             CUDA_CHECK(cudaMalloc(&d_idx, sizeof(U131) * d_cap));
         }
         CUDA_CHECK(cudaMemcpy(d_idx, pts.data(), sizeof(U131) * pts.size(), cudaMemcpyHostToDevice));
-        CUDA_CHECK(cudaMemset(d_sum3, 0, sizeof(unsigned long long) * 3));
+        CUDA_CHECK(cudaMemset(d_sum5, 0, sizeof(uint32_t) * 5));
         const uint32_t n = uint32_t(pts.size());
         const uint32_t tpb = 128u;
         const uint32_t blocks = (n + tpb - 1u) / tpb;
-        ecdlp_net_sphere_sum_kernel<<<blocks, tpb>>>(d_ctx, d_idx, n, d_sum3);
+        ecdlp_net_sphere_sum_kernel<<<blocks, tpb>>>(d_ctx, d_idx, n, d_sum5);
         CUDA_CHECK(cudaGetLastError());
-        unsigned long long h_sum[3] = {0, 0, 0};
-        CUDA_CHECK(cudaMemcpy(h_sum, d_sum3, sizeof(unsigned long long) * 3, cudaMemcpyDeviceToHost));
-        return P131{{uint64_t(h_sum[0]), uint64_t(h_sum[1]), uint64_t(h_sum[2])}};
+        uint32_t h_sum[5] = {0, 0, 0, 0, 0};
+        CUDA_CHECK(cudaMemcpy(h_sum, d_sum5, sizeof(uint32_t) * 5, cudaMemcpyDeviceToHost));
+        return P131{{h_sum[0], h_sum[1], h_sum[2], h_sum[3], h_sum[4] & 7u}};
     };
 
     // Phase 1 (Section 4.3): sweep J = 0 .. j_max until sphere sum S(C, J, k0) != 0.
@@ -1793,7 +1797,7 @@ static SphereSolveStats gpu_sphere_solve_coord_only(const PolyPoint &G, const Po
     }
 
     if (d_idx) cudaFree(d_idx);
-    cudaFree(d_sum3);
+    cudaFree(d_sum5);
     cudaFree(d_ctx);
     st.elapsed_sec = now_seconds() - t0;
     return st;

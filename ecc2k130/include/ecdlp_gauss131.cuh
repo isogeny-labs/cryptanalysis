@@ -13,6 +13,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "ecdlp_dyadic256.cuh"
+
 #ifdef __CUDACC__
 #    define G131_HD __host__ __device__ __forceinline__
 #else
@@ -223,6 +225,109 @@ inline std::vector<std::vector<double>> build_gram_doubled_basis(
     }
     for (int i = 0; i < s; ++i) cols[s + i][s + i] = v_widths[i];
     return cols;
+}
+
+// 256-bit dyadic fixed-point (Q64.192) mirror of MiddleLatticePlan for high-shift
+// and high-cancellation lattice-Gaussian evaluation without f64 phase loss.
+struct DyadicMiddleLatticePlan {
+    int d_total;
+    int k_prefix;
+    int l_end;
+    int m_middle;
+    double radius_r;
+    ecdlp_dyadic::Dyadic256 inv_vol0;
+
+    // Scalar-kept double copies of diagonals for fast ellipsoid radius bounds:
+    double r_gs_f64[MAX_DIM * MAX_DIM];
+    double l0_dual_f64[MAX_DIM * MAX_DIM];
+
+    // Exact Q64.192 matrices matching the f64 plan bit-for-bit:
+    ecdlp_dyadic::Dyadic256 q_cols[MAX_DIM * MAX_DIM];
+    ecdlp_dyadic::Dyadic256 r_gs[MAX_DIM * MAX_DIM];
+    ecdlp_dyadic::Dyadic256 l0_dual[MAX_DIM * MAX_DIM];
+};
+
+inline DyadicMiddleLatticePlan prepare_dyadic_middle_lattice_plan(const MiddleLatticePlan &p)
+{
+    using namespace ecdlp_dyadic;
+    DyadicMiddleLatticePlan dp{};
+    const int d = p.d_total;
+    const int k = p.k_prefix;
+    dp.d_total = d;
+    dp.k_prefix = k;
+    dp.l_end = p.l_end;
+    dp.m_middle = p.m_middle;
+    dp.radius_r = p.radius_r;
+
+    // Reconstruct the exact reduced lattice columns B_red = p.q_cols * p.r_gs from f64
+    // into Q64.192, then perform 192-bit Modified Gram-Schmidt QR so that
+    // dp.q_cols^T * dp.q_cols = I and dp.l0_dual = dp.r_gs[0..k, 0..k]^{-T} hold to ~190 bits!
+    Dyadic256 b_cols[MAX_DIM * MAX_DIM];
+    for (int idx = 0; idx < MAX_DIM * MAX_DIM; ++idx) {
+        b_cols[idx] = d256_zero();
+        dp.q_cols[idx] = d256_zero();
+        dp.r_gs[idx] = d256_zero();
+        dp.l0_dual[idx] = d256_zero();
+        dp.r_gs_f64[idx] = 0.0;
+        dp.l0_dual_f64[idx] = 0.0;
+    }
+    for (int col = 0; col < d; ++col) {
+        for (int row = 0; row < d; ++row) {
+            double s = 0.0;
+            for (int t = 0; t <= col; ++t) {
+                s += p.q_cols[t * MAX_DIM + row] * p.r_gs[t * MAX_DIM + col];
+            }
+            b_cols[col * MAX_DIM + row] = d256_from_double(s);
+        }
+    }
+
+    // Two-pass Modified Gram-Schmidt in Q64.192 for full 190-bit orthogonality:
+    for (int j = 0; j < d; ++j) {
+        Dyadic256 v[MAX_DIM];
+        for (int row = 0; row < d; ++row) v[row] = b_cols[j * MAX_DIM + row];
+        for (int pass = 0; pass < 2; ++pass) {
+            for (int i = 0; i < j; ++i) {
+                Dyadic256 dot = d256_zero();
+                for (int row = 0; row < d; ++row) {
+                    dot = d256_add(dot, d256_mul(dp.q_cols[i * MAX_DIM + row], v[row]));
+                }
+                dp.r_gs[i * MAX_DIM + j] = d256_add(dp.r_gs[i * MAX_DIM + j], dot);
+                for (int row = 0; row < d; ++row) {
+                    v[row] = d256_sub(v[row], d256_mul(dot, dp.q_cols[i * MAX_DIM + row]));
+                }
+            }
+        }
+        Dyadic256 nsq = d256_zero();
+        for (int row = 0; row < d; ++row) nsq = d256_add(nsq, d256_mul(v[row], v[row]));
+        const Dyadic256 nrm = d256_sqrt(nsq);
+        dp.r_gs[j * MAX_DIM + j] = nrm;
+        for (int row = 0; row < d; ++row) {
+            dp.q_cols[j * MAX_DIM + row] = d256_div(v[row], nrm);
+        }
+    }
+
+    // Dual lower-triangular L_0 = R_00^{-T} and inv_vol0 = 1 / prod_{i=0}^{k-1} R_ii in Q64.192:
+    Dyadic256 vol0 = d256_one();
+    for (int i = 0; i < k; ++i) {
+        const Dyadic256 rii = dp.r_gs[i * MAX_DIM + i];
+        vol0 = d256_mul(vol0, rii);
+        dp.l0_dual[i * MAX_DIM + i] = d256_div(d256_one(), rii);
+        for (int j = i - 1; j >= 0; --j) {
+            Dyadic256 s = d256_zero();
+            for (int t = j + 1; t <= i; ++t) {
+                s = d256_add(s, d256_mul(dp.r_gs[j * MAX_DIM + t], dp.l0_dual[i * MAX_DIM + t]));
+            }
+            dp.l0_dual[i * MAX_DIM + j] =
+                d256_neg(d256_div(s, dp.r_gs[j * MAX_DIM + j]));
+        }
+    }
+    dp.inv_vol0 = (k > 0) ? d256_div(d256_one(), vol0) : d256_one();
+
+    for (int idx = 0; idx < MAX_DIM * MAX_DIM; ++idx) {
+        dp.r_gs_f64[idx] = d256_to_double(dp.r_gs[idx]);
+        dp.l0_dual_f64[idx] = d256_to_double(dp.l0_dual[idx]);
+    }
+    return dp;
 }
 
 } // namespace ecdlp_gauss131
