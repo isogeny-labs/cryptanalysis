@@ -1,14 +1,23 @@
 # Explicit descended Weierstrass model of the GHS genus-3 cover over `F_{p^2}`
 
-- **Status:** `investigating` (explicit F_{p^2}-rational model + finite point
-  count DONE 2026-12-09; Y^2=f(t) reduction + Mumford round-trip remain)
+- **Status:** `resolved` 2026-12-18 by study `ghs-weierstrass-rr-20261215`
+  (`suite/src/highgenus/ghs_rr.rs`,
+  `suite/docs/highgenus/evidence/ghs-weierstrass-rr-20261215/`; no `PCC-*`
+  claim, per the coordinate-input gate). BOTH conjuncts of the requirement are
+  now delivered: the directly-loadable `F_{p^2}[t]` model
+  `H : Y^2 = A(t)*B(t)` of degree 7 and genus 3, AND the Mumford DLP
+  round-trip, via the conorm-norm transfer `E(F_{p^6}) -> Jac(H)(F_{p^2})`.
+  **This record was briefly marked resolved on the model alone, then reopened
+  the same day when the tier-2 reviews on #2952 found the transfer was never
+  implemented, and is now closed on the transfer actually working**
+  [pcc:unverified]
 - **Kind:** implementation gap + access/tool limit
 - **Affected work:** lever 6 study `ghs-cover-fq6-20261208`
   (`suite/docs/highgenus/evidence/ghs-cover-fq6-20261208/`,
   `suite/src/highgenus/ghs_cover.rs`); consumed by lever 7 (genus-3 point
   decomposition over `F_{p^2}`)
 - **Next action owner:** unassigned
-- **Last updated:** 2026-12-09
+- **Last updated:** 2026-12-18
 
 ## Problem
 
@@ -152,3 +161,75 @@ genus-0 parametrisation of `Q` (or the blocked closed form) is required. No
   finite `#H(F_{p²})=p²` check implemented and passing on 12 fixtures.
 - 2026-12-09: block 2 — `Q`-parametrisation + ∞ corrections attempted; left
   OPEN with the Weierstrass-at-infinity obstruction above.
+
+
+## Resolution (2026-12-18)
+
+The obstruction below is a **chart artefact**, not a geometric one. The
+Weierstrass points are the zeros of `G_2 + 2e_2` on the genus-0 quotient
+`Q = H/iota`; they only appear to be at infinity because the symmetric
+`(x, e_2)` chart puts them there. `Q -> P^1_x` is the degree-4 `(Z/2)^2`-cover
+of `P^1_x` branched exactly over `{alpha_0, alpha_1, alpha_2}` with cycle type
+`2+2` over each, so parametrising `Q = P^1_t` gives `x = A(t)/B(t)` with
+`A - alpha_i*B = c_i*q_i^2` (the three-squares condition), and then
+
+```
+    G_2 + 2e_2 = A (P Q_ + Q_ R + R P)^2 / B^3,   P = gamma_0 q_0,  gamma_i^2 = c_i
+```
+
+by the identity `(ab+bc+ca)^2 = a^2b^2 + b^2c^2 + c^2a^2 + 2abc(a+b+c)`, so
+`e_1^2 = G_2 + 2e_2` becomes `Y^2 = A(t)B(t)` of degree 7 with the square roots
+cancelled. Seven Weierstrass points are the roots of `A*B`; the eighth is the
+single point at infinity of an odd-degree model.
+
+The access limit recorded below (Momose–Chao / Thériault closed form behind a
+403) was **not** on the critical path: the construction was derived instead and
+checked in code. Gates W0–W5 pass on 7 toy instances at `p = 5, 7, 11`,
+including `#Jac(H)(F_{p^2}) = #E(F_{p^6})` from the genus-3 `L`-polynomial —
+the first recomputation of that divisibility that does not go through the
+fibre product [pcc:unverified].
+
+
+## Resolution of the transfer (2026-12-18, after the reopening)
+
+The transfer is implemented and W5 passes on all 7 toy instances: the conorm
+Mumford condition holds, the normed divisor is `sigma`-fixed (so it really lies
+in `Jac(H)(F_{p^2})`), `image(dP) = d*image(P)`, and `d` comes back modulo the
+image's order. Construction exactly as sketched below. `gamma = sqrt(c_0 c_1)`
+exists in `F_{p^6}` on every instance, which the branch needs.
+
+Two bugs were found while building it, both in the new driver rather than in the
+mathematics: `ec_add` returned the identity for `O + P` (so every scalar
+multiple was the identity, and the test meant to catch it asserted
+`ec_mul(pt, #E).is_none()`, which a broken implementation satisfies trivially
+and so passed vacuously); and the order finder stepped linearly under a cap the
+`p = 11` image order exceeds. Both fixed, with the order now reduced at each
+prime factor of `#E(F_{p^6})`.
+
+## What remained, as recorded at the reopening
+
+**1. The transfer map was not implemented — this was the reopening. NOW DONE.** Frozen
+PREREG W5 requires a planted `(P, Q = dP)` on `E(F_{p^6})` to TRANSFER to
+`Jac(H_f)(F_{p^2})` with `d` recovered there. No conorm-norm map
+`E(F_{p^6}) -> Jac(H)(F_{p^2})` exists anywhere in that study. What it shipped
+is a logarithm planted on a random divisor ALREADY in `Jac(H)` and recovered
+there, which tests Cantor arithmetic, not the cover homomorphism. The model is
+the input the transfer needs, so this is now a well-posed next step rather than
+a blocked one:
+
+  - conorm: `P = (x_0, y_0)` pulls back along `x = A(t)/B(t)`, so
+    `u(t) = monic(A - x_0*B)` of degree 4 carries the four preimage
+    `t`-coordinates, and `v(t)` interpolates the matching `Y` values;
+  - the branch is fixed by `y_0 = +/- gamma_0*gamma_1*Y*q_0*q_1 / B^2`, which
+    follows from `y_0^2 = A*c_0*c_1*(q_0*q_1)^2 / B^3`;
+  - then norm down: sum the three Galois conjugates of that class to land in
+    `Jac(H)(F_{p^2})`.
+
+**2. The `F_{p^2}`-rationality of the model is empirical, not derived.** The
+`gamma_i` survive in the isomorphism `Y = e_1/s`,
+`s = (P*Q_ + Q_*R + R*P)/B^2`; since `sigma(gamma_0) = +/- gamma_1` one gets
+`sigma(s) = +/- s`, and where the sign is `-1` the equation `Y^2 = A*B` is the
+QUADRATIC TWIST of `H`. The sign is `+` on all 7 toy instances, which looks
+structural, but nothing in the study derives it. Deriving it would turn the
+identity of the untwisted model from evidence into proof; until then it rests
+on W4 passing 7 of 7.
