@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [x] Probes and controls for Zhang L[1/2] on binary curves: Section 6 CRT control, Section 7 negative control and problem record, polarization and weight-solvability probes, middle-band and scale-pruning measurements (OpenCode, started 2026-12-17, branch opencode/ecdlp-l12-probes-20261217, PR 3019)
 - [ ] Implement the elliptic-net/theta L[1/2] ECDLP approach (Zhang 2026 preprint) as Rust modules/binaries in `suite/src/cryptanalysis/ecdlp_l12.rs` and the exact ECC2K-130 binary-field `suite/src/cryptanalysis/ecc2k130_l12.rs` (OpenCode, started 2026-12-15, branch opencode/ecdlp-l12-rust-20261215, PR #2959)
 - [ ] Resolve the trial-drift open item of PR #2795: same-walk attribution study, 17,280 verified solves over 10 trial-semantics configurations, core-Lean congruence and two-row identity (Claude Code via pi orchestrator, started 2026-12-15, branch `research/prime-shifted-m2-trial-drift-20261215`, PR #2947)
 - [ ] Cheon widening regime: larger subgroups and wider relation boxes (`research/prime_field_relation_next_20261211/cheon_widening_regime_20261215`): does the prescribed-lift family ever leave the degree-through-three alias span? Six primes (old r=5,11; new r=17,43,59,71) x bounds {8,16,32}, composed selector+screen instruments, box-arm losslessness reference, frozen P1-P5 (OpenCode, started 2026-12-15, branch research/cheon-widening-regime-20261215) [pcc:unverified]
