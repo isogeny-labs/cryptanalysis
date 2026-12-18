@@ -98,7 +98,8 @@ DEFS := -DECC_BATCH=$(BATCH) -DECC_THREADS=$(THREADS) -DECC_MINBLOCKS=$(MINBLOCK
         -DECC_PACKED_WEIGHTED_PREFIX=2 -DECC_PACKED_COMPACT_STATE=1 $(WALKDEFS)
 
 .PHONY: all test gpu bench verify health cpu cpu-bench cpu-verify metal metal-test metal-bench \
-        metal-verify ecdlp-test ecdlp-bench ecdlp-gate ecdlp-rr131 ecdlp-net131 ecdlp-gauss131 clean
+        metal-verify ecdlp-test ecdlp-bench ecdlp-gate ecdlp-rr131 ecdlp-net131 ecdlp-gauss131 \
+        ecdlp-e2e clean
 
 all: test
 
@@ -312,6 +313,21 @@ $(ECDLPGAUSS131): src/ecdlp_gauss131.cu include/ecdlp_gauss131.cuh $(HDRS) | $(B
 
 ecdlp-gauss131: $(ECDLPGAUSS131)
 	$(ECDLPGAUSS131) --verify --device $(ECDLP_DEVICE)
+
+# Unified Section 7 reduced-period slab + Gauss-Legendre + lattice-Gaussian
+# batch evaluator (f64 and 256-bit Q64.192 dyadic) for the Rust e2e driver.
+ECDLPE2E := $(BUILD)/ecdlp/ecdlp-e2e
+
+$(ECDLPE2E): src/ecdlp_e2e.cu include/ecdlp_e2e.cuh include/ecdlp_dyadic256.cuh include/ca_gate.cuh $(HDRS) | $(BUILD)/ecdlp
+	$(check-ptxas)
+	$(NVCC) -O3 -std=c++17 $(ARCH) -Xptxas -v -lineinfo -Xcompiler -O3,-pthread \
+	    -Iinclude src/ecdlp_e2e.cu -o $@.tmp 2>&1 \
+	    | grep -E "Compiling entry|Used|spill|error" | grep -v "0 bytes spill" || true
+	mv -f $@.tmp $@
+	@test -x $@
+
+ecdlp-e2e: $(ECDLPE2E)
+	$(ECDLPE2E) --verify --device $(ECDLP_DEVICE)
 
 # dp-weight 46 makes a point appear about once in 2^13 steps, so six launches
 # of 96 steps report hundreds of thousands of points; the first 300 are
