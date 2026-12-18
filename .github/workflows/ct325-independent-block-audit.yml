@@ -11,7 +11,7 @@ permissions:
   actions: read
 jobs:
   frozen-record-audit:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-24.04' }}
     timeout-minutes: 8
     steps:
       - name: Exact branch checkout with no write credentials

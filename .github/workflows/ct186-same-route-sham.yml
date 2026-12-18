@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   source-only-sham:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: Check out exact PR head

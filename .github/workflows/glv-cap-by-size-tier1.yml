@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   paired-walltime:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-24.04' }}
     timeout-minutes: 90
     env:
       EXP: experiments/glv-cap-by-size-walltime-20261107

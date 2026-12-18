@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   original-fixture:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Checkout immutable original artifact tool and fixture manifest

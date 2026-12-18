@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   affine:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-latest' }}
     timeout-minutes: 10
     defaults:
       run:
@@ -53,7 +53,7 @@ jobs:
         run: |
           ./verify.sh
   implications:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7

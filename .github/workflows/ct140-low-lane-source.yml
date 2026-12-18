@@ -12,7 +12,7 @@ permissions:
   contents: read
 jobs:
   syntax-guard:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-24.04' }}
     timeout-minutes: 5
     steps:
       - name: Checkout exact head, not a synthetic merge

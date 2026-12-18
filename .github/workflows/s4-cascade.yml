@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   cascade:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-latest' }}
     timeout-minutes: 10
     defaults:
       run:
@@ -64,7 +64,7 @@ jobs:
           diff -u <(git show HEAD:suite/research/s4_cascade_20261213/report.svg) report.svg
           diff -u <(git show HEAD:suite/research/s4_cascade_20261213/regressions.csv) regressions.csv
   implications:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7

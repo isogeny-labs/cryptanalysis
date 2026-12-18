@@ -24,7 +24,7 @@ defaults:
 jobs:
   isolated-bench-contract:
     name: Isolated benchmark contract
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
@@ -97,7 +97,7 @@ jobs:
   # -------------------------------------------------------- sanitizers ----
   sanitizers:
     name: ${{ matrix.name }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-latest' }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -176,7 +176,7 @@ jobs:
   # ----------------------------------------------------------- install ----
   install:
     name: Install and consume
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7

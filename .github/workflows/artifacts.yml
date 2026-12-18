@@ -22,7 +22,7 @@ jobs:
     name: store
     needs: [store]
     if: ${{ always() }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-24.04' }}
     timeout-minutes: 1
     permissions:
       contents: read
@@ -33,7 +33,7 @@ jobs:
         run: test "$ARTIFACT_RESULT" = success
 
   size:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-24.04' }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -60,7 +60,7 @@ jobs:
 
   store:
     name: artifacts
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-24.04' }}
     # A large integration's lazy Git blobs are checked before workflow wiring.
     # Run 40604596682 passed policy/unit checks but was cancelled at ten minutes
     # during wiring. Keep the complete checks and allow their cold I/O to finish.
@@ -108,7 +108,7 @@ jobs:
     name: artifacts
     needs: [store]
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-24.04' }}
     timeout-minutes: 1
     permissions:
       contents: read

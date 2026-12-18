@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   blocks:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-latest' }}
     timeout-minutes: 75
     defaults:
       run:
@@ -56,7 +56,7 @@ jobs:
             suite/research/s4_homogeneous_20261213
       - run: ./replay.sh
   implications:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7

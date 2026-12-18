@@ -6,7 +6,7 @@ on:
 permissions: {contents: read}
 jobs:
   exact-replay:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-24.04' }}
     # The clean suite reaches the no-cache Tian sign replay only after the
     # existing additive and symbolic exact controls.  PR #2471's first hosted
     # run was cancelled at 60 minutes after those controls passed and while

@@ -61,7 +61,7 @@ env:
 
 jobs:
   sage-smoke:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-24.04' }}
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
@@ -213,7 +213,7 @@ jobs:
 
   timed:
     needs: sage-smoke
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-24.04' }}
     timeout-minutes: 200
     steps:
       - uses: actions/checkout@v7

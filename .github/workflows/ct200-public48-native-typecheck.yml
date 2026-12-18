@@ -12,7 +12,7 @@ permissions:
   contents: read
 jobs:
   native-typecheck-only:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - name: Exact source HEAD checkout, no merge-ref substitution

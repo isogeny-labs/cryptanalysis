@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   pinned-reader-producer-source:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-latest' }}
     timeout-minutes: 8
     steps:
       - name: Checkout tested producer at exact PR head

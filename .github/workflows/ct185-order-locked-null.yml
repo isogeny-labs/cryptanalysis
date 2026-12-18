@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   immutable-v2-scorer-negative-control:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: Checkout proposed falsifier

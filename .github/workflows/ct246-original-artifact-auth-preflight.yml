@@ -11,7 +11,7 @@ permissions:
 jobs:
   ct246-readonly-access:
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.repository.private && (vars.RUNS_ON || 'wrx90') || 'ubuntu-24.04' }}
     timeout-minutes: 5
     steps:
       - name: Classify original artifact access without exposing credential identity
