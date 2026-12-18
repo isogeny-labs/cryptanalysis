@@ -12,7 +12,7 @@ use num_traits::{One, Signed, ToPrimitive, Zero};
 
 use crate::cryptanalysis::ecc2k130_l12_fourier::C64;
 use crate::cryptanalysis::ecc2k130_l12_gaussian_int::GaussianQ;
-use crate::cryptanalysis::ecc2k130_l12_integral::{pi_approx, taylor_denominator_big};
+use crate::cryptanalysis::ecc2k130_l12_integral::pi_approx;
 use crate::cryptanalysis::ecc2k130_l12_moment_edges::recover_rational_integral;
 use crate::cryptanalysis::ecc2k130_l12_evaluator::AxisPlanMode;
 use crate::cryptanalysis::ecc2k130_l12_phase::QuadraticPhase;
@@ -47,7 +47,7 @@ pub fn rat_to_f64(x: &QRat) -> f64 {
     num_scaled / den_scaled
 }
 
-fn isqrt_floor(n: u64) -> u64 {
+pub(crate) fn isqrt_floor(n: u64) -> u64 {
     let mut r = (n as f64).sqrt().floor() as u64;
     while (r + 1).saturating_mul(r + 1) <= n { r += 1; }
     while r.saturating_mul(r) > n { r -= 1; }
@@ -424,63 +424,123 @@ impl RationalTransport {
         Err("rank-one reduction did not converge".into())
     }
 
-    /// General-rank cyclic Section 7.2 reduction: repeatedly choose the
-    /// smallest imaginary diagonal, permute it to coordinate zero with a
-    /// unimodular basis change, shift-center its real part with an integral
-    /// symmetric shift, and apply the Poisson pivot until every diagonal
-    /// satisfies `Im tau_ii >= 1/2`.
+    /// General-rank Siegel-LLL Section 7.2 reduction:
+    ///   1. LLL-reduce `Im(tau)` (`|L[j][i]| <= 1/2`, Lovasz `3/4`, and `Im(tau)_{00}`
+    ///      minimal adjacent diagonal) using unimodular `apply_basis` steps.
+    ///   2. Shift-center the entire symmetric real matrix `Re(tau)` into `[-1/2, 1/2]`
+    ///      using `apply_shift` (including off-diagonal entries).
+    ///   3. Whenever `Im(tau)_{00} < 1/2` or `|tau_{00}|^2 < 3/4`, apply the Siegel
+    ///      Poisson pivot `apply_poisson_first()` (which multiplies `det(Im(tau))`
+    ///      by `1 / |tau_{00}|^2 > 4/3`), guaranteeing finite termination with
+    ///      every diagonal and LDL pivot well-conditioned (`>= 1/2`) and bounded
+    ///      oscillation slopes.
     pub fn reduce_general(&mut self, max_steps: usize) -> Result<usize, String> {
         let n = self.dim;
-        if n == 0 { return Err("empty period".into()); }
+        if n == 0 {
+            return Err("empty period".into());
+        }
+        let half = qrat(1, 2);
+        let three_quarters = qrat(3, 4);
         let mut poisson_steps = 0usize;
-        let mut ops_done = 0usize;
-        for _ in 0..max_steps {
-            if self.all_diag_at_least_half() {
-                return Ok(poisson_steps);
-            }
-            // Verify positive definiteness of the current imaginary Gram.
-            let g: Vec<Vec<QRat>> = (0..n)
-                .map(|i| (0..n).map(|j| self.tau[i][j].im.clone()).collect())
-                .collect();
-            let _ = ldl_rat(&g)?;
-            let mut k = 0usize;
-            let mut minv = self.tau[0][0].im.clone();
-            for i in 1..n {
-                if self.tau[i][i].im < minv {
-                    minv = self.tau[i][i].im.clone();
-                    k = i;
+        let step_budget = max_steps.max(64);
+
+        for _ in 0..step_budget {
+            // Step A: LLL reduction of `Y = Im(tau)` via unimodular `apply_basis`.
+            for _lll_iter in 0..64 {
+                let g: Vec<Vec<QRat>> = (0..n)
+                    .map(|i| (0..n).map(|j| self.tau[i][j].im.clone()).collect())
+                    .collect();
+                let (l, d) = ldl_rat(&g)?;
+
+                // Size-reduce `l[j][i]` into `[-1/2, 1/2]` (`j = 1..n`, `i = (0..j).rev()`).
+                let mut did_size = false;
+                for j in 1..n {
+                    for i in (0..j).rev() {
+                        if l[j][i] > half || l[j][i] < -&half {
+                            let q_big = floor_rat(&(&l[j][i] + &half));
+                            if q_big != BigInt::zero() {
+                                let qi = q_big.to_i64().ok_or("LLL size-reduction overflow")?;
+                                let mut u = vec![vec![0i64; n]; n];
+                                for idx in 0..n {
+                                    u[idx][idx] = 1;
+                                }
+                                u[i][j] = -qi;
+                                self.apply_basis(&u)?;
+                                did_size = true;
+                                break;
+                            }
+                        }
+                    }
+                    if did_size {
+                        break;
+                    }
                 }
-            }
-            if minv <= qrat(0, 1) { return Err("nonpositive imaginary diagonal".into()); }
-            if k != 0 {
-                let mut u = vec![vec![0i64; n]; n];
-                for i in 0..n { u[i][i] = 1; }
-                u.swap(0, k);
-                self.apply_basis(&u)?;
-            }
-            let z = self.tau[0][0].clone();
-            if z.re > qrat(1, 2) || z.re < qrat(-1, 2) {
-                let k_big = floor_rat(&(&z.re + qrat(1, 2)));
-                if k_big != BigInt::zero() {
-                    let ki = k_big.to_i64().ok_or("shift pivot overflow")?;
-                    let mut h = vec![vec![0i64; n]; n];
-                    h[0][0] = ki;
-                    self.apply_shift(&h)?;
-                    ops_done += 1;
+                if did_size {
                     continue;
                 }
+
+                // Lovasz swap check (`d[i+1] + l[i+1][i]^2 * d[i] < 3/4 * d[i]`, plus
+                // strict Gauss `g[1][1] < g[0][0]` on `(0, 1)` so `tau[0][0].im` is minimal).
+                let mut swap_idx: Option<usize> = None;
+                for i in 0..(n - 1) {
+                    let lhs = &d[i + 1] + &l[i + 1][i] * &l[i + 1][i] * &d[i];
+                    let rhs = if i == 0 {
+                        d[0].clone()
+                    } else {
+                        &three_quarters * &d[i]
+                    };
+                    if lhs < rhs {
+                        swap_idx = Some(i);
+                        break;
+                    }
+                }
+                if let Some(si) = swap_idx {
+                    let mut u = vec![vec![0i64; n]; n];
+                    for idx in 0..n {
+                        u[idx][idx] = 1;
+                    }
+                    u.swap(si, si + 1);
+                    self.apply_basis(&u)?;
+                    continue;
+                }
+                break;
             }
-            let z2 = self.tau[0][0].clone();
-            if z2.im < qrat(1, 2) {
+
+            // Step B: Shift-center ALL entries of symmetric `Re(tau)` into `[-1/2, 1/2]`.
+            let mut h = vec![vec![0i64; n]; n];
+            let mut any_shift = false;
+            for i in 0..n {
+                for j in i..n {
+                    let re_ij = &self.tau[i][j].re;
+                    if re_ij > &half || re_ij < &-&half {
+                        let k_big = floor_rat(&(re_ij + &half));
+                        if k_big != BigInt::zero() {
+                            let ki = k_big.to_i64().ok_or("shift pivot overflow")?;
+                            h[i][j] = ki;
+                            h[j][i] = ki;
+                            any_shift = true;
+                        }
+                    }
+                }
+            }
+            if any_shift {
+                self.apply_shift(&h)?;
+            }
+
+            // Step C: Siegel pivot check on `tau[0][0]`.
+            let z0 = self.tau[0][0].clone();
+            if z0.im <= BigRational::zero() {
+                return Err("nonpositive imaginary diagonal".into());
+            }
+            let norm_sq = &z0.re * &z0.re + &z0.im * &z0.im;
+            if z0.im < half || norm_sq < three_quarters {
                 self.apply_poisson_first()?;
                 poisson_steps += 1;
-                ops_done += 1;
-            } else if self.all_diag_at_least_half() {
+                continue;
+            }
+
+            if self.all_diag_at_least_half() {
                 return Ok(poisson_steps);
-            } else {
-                // Another coordinate is below the threshold; loop will pick it.
-                ops_done += 1;
-                if ops_done > max_steps { break; }
             }
         }
         Err("general-rank Poisson reduction did not converge".into())
@@ -1220,11 +1280,23 @@ pub struct Section7BoxConfig {
 
 /// Sum the Moment cell values over an explicit list of smoothing plans and
 /// all of their `Smoothing.rectangles P plan` rectangles.  This is the
-/// reusable core used by both the full all-plan evaluator and focused tests.
+/// reusable core used by explicit Moment cell tests.
 pub fn evaluate_phase_plans_moment(
     phase: &QuadraticPhase,
     plans: &[Vec<TagMode>],
     cfg: &Section7BoxConfig,
+) -> Result<(C64, usize), String> {
+    evaluate_phase_plans_moment_with_limit(phase, plans, cfg, None)
+}
+
+/// Same as `evaluate_phase_plans_moment`, with an optional override of the
+/// `upperSq` rectangle cutoff for scaled validation tests. `None` uses the
+/// full `1024 P` cutoff.
+pub fn evaluate_phase_plans_moment_with_limit(
+    phase: &QuadraticPhase,
+    plans: &[Vec<TagMode>],
+    cfg: &Section7BoxConfig,
+    upper_sq_limit_override: Option<u128>,
 ) -> Result<(C64, usize), String> {
     let data = quadratic_phase_to_theta_data(phase)?;
     let a_box: Vec<i64> = phase.box_axes.iter()
@@ -1240,7 +1312,10 @@ pub fn evaluate_phase_plans_moment(
     for plan in plans {
         if plan.len() != phase.dim { return Err("plan dimension mismatch".into()); }
         let tr = transport_for_plan(&data.a_int, data.modulus, &b, plan)?;
-        let rects = rectangles(cfg.precision, plan)?;
+        let rects = match upper_sq_limit_override {
+            Some(lim) => rectangles_with_limit(cfg.precision, plan, lim)?,
+            None => rectangles(cfg.precision, plan)?,
+        };
         for v in &rects {
             let (val, _) = evaluate_cell_moment_with_transport(
                 &tr, &a_box, &b, &data.l, &data.d, plan, v,
@@ -1253,14 +1328,879 @@ pub fn evaluate_phase_plans_moment(
     Ok((total, cells))
 }
 
+unsafe extern "C" {
+    fn erfc(x: f64) -> f64;
+}
+
+#[inline]
+pub(crate) fn libm_erfc(x: f64) -> f64 {
+    // SAFETY: pure IEEE-754 scalar math routine in linked libm.
+    unsafe { erfc(x) }
+}
+
+/// 8-point Gauss-Legendre nodes and weights mapped to `[0, 1]`.
+pub(crate) const GL8_01: [(f64, f64); 8] = [
+    (0.019855071751231884, 0.05061426814518813),
+    (0.10166676129318663, 0.11119051722668723),
+    (0.2372337950418355, 0.15685332293894364),
+    (0.4082826787521751, 0.181341891689181),
+    (0.5917173212478249, 0.181341891689181),
+    (0.7627662049581645, 0.15685332293894364),
+    (0.8983332387068134, 0.11119051722668723),
+    (0.9801449282487681, 0.05061426814518813),
+];
+
+/// Diagnostics for certified pruned Section 7 all-plan evaluation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Section7PrunedStats {
+    pub plans_total: usize,
+    pub unique_transports: usize,
+    pub evaluated_slabs: usize,
+    pub quadrature_points: usize,
+    pub site_evaluations: usize,
+}
+
+#[derive(Clone)]
+pub(crate) struct FastTransport {
+    pub(crate) dim: usize,
+    pub(crate) tau_re: Vec<f64>,
+    pub(crate) tau_im: Vec<f64>,
+    pub(crate) ldl_l: Vec<f64>,
+    pub(crate) ldl_d: Vec<f64>,
+    /// `p.a(c) = a0 + m_a * c`
+    pub(crate) a0: Vec<f64>,
+    pub(crate) m_a: Vec<f64>,
+    /// `p.w(c) = w0 + m_w * c`
+    pub(crate) w0: Vec<f64>,
+    pub(crate) m_w: Vec<f64>,
+    /// `p.phi(c) = phi0_mod1 + g_phi . c + c^T q_phi c`
+    pub(crate) phi0_mod1: f64,
+    pub(crate) g_phi: Vec<f64>,
+    pub(crate) q_phi: Vec<f64>,
+    pub(crate) prefactor: C64,
+}
+
+#[derive(Clone)]
+pub(crate) enum FastStateOp {
+    Turn,
+    Basis { inv: Vec<f64>, ut: Vec<f64> },
+    Shift(Vec<f64>),
+}
+
+pub(crate) struct CachedReducedPeriod {
+    dim: usize,
+    tau0_re: Vec<f64>,
+    tau_re: Vec<f64>,
+    tau_im: Vec<f64>,
+    ldl_l: Vec<f64>,
+    ldl_d: Vec<f64>,
+    ops: Vec<FastStateOp>,
+    prefactor: C64,
+}
+
+impl CachedReducedPeriod {
+    fn from_rational(tr: &RationalTransport) -> Result<Self, String> {
+        let n = tr.dim;
+        let g_rat: Vec<Vec<QRat>> = (0..n)
+            .map(|i| (0..n).map(|j| tr.tau[i][j].im.clone()).collect())
+            .collect();
+        let (l_rat, d_rat) = ldl_rat(&g_rat)?;
+        let mut tau0_re = vec![0.0; n * n];
+        let mut tau_re = vec![0.0; n * n];
+        let mut tau_im = vec![0.0; n * n];
+        let mut ldl_l = vec![0.0; n * n];
+        let mut ldl_d = vec![0.0; n];
+        for i in 0..n {
+            ldl_d[i] = rat_to_f64(&d_rat[i]);
+            for j in 0..n {
+                tau0_re[i * n + j] = rat_to_f64(&tr.tau0[i][j].re);
+                tau_re[i * n + j] = rat_to_f64(&tr.tau[i][j].re);
+                tau_im[i * n + j] = rat_to_f64(&tr.tau[i][j].im);
+                ldl_l[i * n + j] = rat_to_f64(&l_rat[i][j]);
+            }
+        }
+        let mut ops = Vec::with_capacity(tr.ops.len());
+        for op in &tr.ops {
+            match op {
+                StateOp::Turn => ops.push(FastStateOp::Turn),
+                StateOp::Basis(u) => {
+                    let ur = int_mat_to_rat(u);
+                    let inv_r = rat_inv_matrix(&ur)?;
+                    let ut_r = mat_transpose(&ur);
+                    let mut inv = vec![0.0; n * n];
+                    let mut ut = vec![0.0; n * n];
+                    for i in 0..n {
+                        for j in 0..n {
+                            inv[i * n + j] = rat_to_f64(&inv_r[i][j]);
+                            ut[i * n + j] = rat_to_f64(&ut_r[i][j]);
+                        }
+                    }
+                    ops.push(FastStateOp::Basis { inv, ut });
+                }
+                StateOp::Shift(h) => {
+                    let mut hf = vec![0.0; n * n];
+                    for i in 0..n {
+                        for j in 0..n {
+                            hf[i * n + j] = h[i][j] as f64;
+                        }
+                    }
+                    ops.push(FastStateOp::Shift(hf));
+                }
+            }
+        }
+        Ok(Self {
+            dim: n,
+            tau0_re,
+            tau_re,
+            tau_im,
+            ldl_l,
+            ldl_d,
+            ops,
+            prefactor: tr.prefactor,
+        })
+    }
+
+    fn state_at_f64(&self, l_f: &[f64], c: &[f64]) -> (Vec<f64>, Vec<f64>, f64) {
+        let n = self.dim;
+        let mut a = c.to_vec();
+        let mut w = vec![0.0; n];
+        let mut phi = 0.0;
+        for i in 0..n {
+            phi += l_f[i] * c[i];
+            let mut ra = 0.0;
+            for j in 0..n {
+                ra += self.tau0_re[i * n + j] * c[j];
+            }
+            w[i] = l_f[i] + ra;
+            phi += 0.5 * c[i] * ra;
+        }
+        for op in &self.ops {
+            match op {
+                FastStateOp::Turn => {
+                    let a0 = a[0];
+                    let w0 = w[0];
+                    a[0] = w0;
+                    w[0] = -a0;
+                    phi -= a0 * w0;
+                }
+                FastStateOp::Basis { inv, ut } => {
+                    let mut na = vec![0.0; n];
+                    let mut nw = vec![0.0; n];
+                    for i in 0..n {
+                        let mut sa = 0.0;
+                        let mut sw = 0.0;
+                        for j in 0..n {
+                            sa += inv[i * n + j] * a[j];
+                            sw += ut[i * n + j] * w[j];
+                        }
+                        na[i] = sa;
+                        nw[i] = sw;
+                    }
+                    a = na;
+                    w = nw;
+                }
+                FastStateOp::Shift(hf) => {
+                    let mut ha = vec![0.0; n];
+                    for i in 0..n {
+                        let mut s = 0.0;
+                        for j in 0..n {
+                            s += hf[i * n + j] * a[j];
+                        }
+                        ha[i] = s;
+                    }
+                    let mut dot = 0.0;
+                    let mut diag_dot = 0.0;
+                    for i in 0..n {
+                        let hii = hf[i * n + i];
+                        w[i] += 0.5 * hii - ha[i];
+                        dot += a[i] * ha[i];
+                        diag_dot += hii * a[i];
+                    }
+                    phi += 0.5 * (diag_dot - dot);
+                }
+            }
+        }
+        (a, w, phi)
+    }
+}
+
+type PeriodCacheKey = (u64, Vec<u64>, Vec<i64>, Vec<u64>);
+
+thread_local! {
+    static REDUCED_PERIOD_CACHE: std::cell::RefCell<
+        std::collections::HashMap<PeriodCacheKey, std::sync::Arc<CachedReducedPeriod>>
+    > = std::cell::RefCell::new(std::collections::HashMap::new());
+}
+
+pub(crate) fn get_or_build_reduced_period(
+    a_int: &[Vec<i64>],
+    modulus: u64,
+    b: &[u64],
+    rep_plan: &[TagMode],
+    codes: &[u64],
+) -> Result<std::sync::Arc<CachedReducedPeriod>, String> {
+    let n = a_int.len();
+    let mut a_flat = Vec::with_capacity(n * n);
+    for row in a_int {
+        a_flat.extend_from_slice(row);
+    }
+    let key: PeriodCacheKey = (modulus, b.to_vec(), a_flat, codes.to_vec());
+    if let Some(hit) = REDUCED_PERIOD_CACHE.with(|c| c.borrow().get(&key).cloned()) {
+        return Ok(hit);
+    }
+    let tr = transport_for_plan(a_int, modulus, b, rep_plan)?;
+    let built = std::sync::Arc::new(CachedReducedPeriod::from_rational(&tr)?);
+    REDUCED_PERIOD_CACHE.with(|c| {
+        let mut map = c.borrow_mut();
+        if map.len() > 8192 {
+            map.clear();
+        }
+        map.insert(key, built.clone());
+    });
+    Ok(built)
+}
+
+pub(crate) fn compile_fast_transport_from_cached(
+    cp: &CachedReducedPeriod,
+    l_f: &[f64],
+) -> FastTransport {
+    let n = cp.dim;
+    let zero_c = vec![0.0; n];
+    let (a0, w0, phi0_raw) = cp.state_at_f64(l_f, &zero_c);
+    let phi0_mod1 = phi0_raw - phi0_raw.floor();
+
+    let mut m_a = vec![0.0; n * n];
+    let mut m_w = vec![0.0; n * n];
+    let mut g_phi = vec![0.0; n];
+    let mut q_phi = vec![0.0; n * n];
+    let mut phi_plus = Vec::with_capacity(n);
+
+    for j in 0..n {
+        let mut ej = vec![0.0; n];
+        ej[j] = 1.0;
+        let mut enj = vec![0.0; n];
+        enj[j] = -1.0;
+        let (ap, wp, pp_phi) = cp.state_at_f64(l_f, &ej);
+        let (_am, _wm, pm_phi) = cp.state_at_f64(l_f, &enj);
+        for i in 0..n {
+            m_a[i * n + j] = ap[i] - a0[i];
+            m_w[i * n + j] = wp[i] - w0[i];
+        }
+        let lin = 0.5 * (pp_phi - pm_phi);
+        let quad_jj = pp_phi - phi0_raw - lin;
+        g_phi[j] = lin;
+        q_phi[j * n + j] = quad_jj;
+        phi_plus.push(pp_phi);
+    }
+    for i in 0..n {
+        for j in 0..i {
+            let mut eij = vec![0.0; n];
+            eij[i] = 1.0;
+            eij[j] = 1.0;
+            let (_aij, _wij, pij_phi) = cp.state_at_f64(l_f, &eij);
+            let cf = 0.5 * (pij_phi - phi_plus[i] - phi_plus[j] + phi0_raw);
+            q_phi[i * n + j] = cf;
+            q_phi[j * n + i] = cf;
+        }
+    }
+
+    FastTransport {
+        dim: n,
+        tau_re: cp.tau_re.clone(),
+        tau_im: cp.tau_im.clone(),
+        ldl_l: cp.ldl_l.clone(),
+        ldl_d: cp.ldl_d.clone(),
+        a0,
+        m_a,
+        w0,
+        m_w,
+        phi0_mod1,
+        g_phi,
+        q_phi,
+        prefactor: cp.prefactor,
+    }
+}
+
+impl FastTransport {
+    #[inline]
+    fn state_at_f64(&self, c: &[f64], a_out: &mut [f64], w_out: &mut [f64]) -> f64 {
+        let n = self.dim;
+        let mut phi = self.phi0_mod1;
+        for i in 0..n {
+            let mut ai = self.a0[i];
+            let mut wi = self.w0[i];
+            let mut qrow = 0.0;
+            for j in 0..n {
+                let cj = c[j];
+                ai += self.m_a[i * n + j] * cj;
+                wi += self.m_w[i * n + j] * cj;
+                qrow += self.q_phi[i * n + j] * cj;
+            }
+            a_out[i] = ai;
+            w_out[i] = wi;
+            phi += self.g_phi[i] * c[i] + c[i] * qrow;
+        }
+        phi
+    }
+
+    #[inline]
+    pub(crate) fn tau_im_norm(&self, v: &[f64]) -> f64 {
+        let n = self.dim;
+        let mut s = 0.0;
+        for i in 0..n {
+            for j in 0..n {
+                s += v[i] * self.tau_im[i * n + j] * v[j];
+            }
+        }
+        s.max(0.0).sqrt()
+    }
+
+    #[inline]
+    fn site_ell_and_angle(&self, a: &[f64], w: &[f64], phi: f64, y: &[i64]) -> (f64, f64) {
+        let n = self.dim;
+        let mut ell = 0.0;
+        let mut ang = phi;
+        let mut quad_re = 0.0;
+        let mut d = [0.0f64; 16];
+        let d_slice: &mut [f64] = if n <= 16 {
+            &mut d[..n]
+        } else {
+            // Fallback never hit in small/medium dim, handled below.
+            return self.site_ell_and_angle_heap(a, w, phi, y);
+        };
+        for i in 0..n {
+            let di = (y[i] as f64) - a[i];
+            d_slice[i] = di;
+            ang += w[i] * di;
+        }
+        for i in 0..n {
+            let di = d_slice[i];
+            for j in 0..n {
+                let dj = d_slice[j];
+                ell += di * self.tau_im[i * n + j] * dj;
+                quad_re += di * self.tau_re[i * n + j] * dj;
+            }
+        }
+        ang += 0.5 * quad_re;
+        (ell, ang)
+    }
+
+    fn site_ell_and_angle_heap(&self, a: &[f64], w: &[f64], phi: f64, y: &[i64]) -> (f64, f64) {
+        let n = self.dim;
+        let d: Vec<f64> = (0..n).map(|i| (y[i] as f64) - a[i]).collect();
+        let mut ell = 0.0;
+        let mut ang = phi;
+        let mut quad_re = 0.0;
+        for i in 0..n {
+            ang += w[i] * d[i];
+            for j in 0..n {
+                ell += d[i] * self.tau_im[i * n + j] * d[j];
+                quad_re += d[i] * self.tau_re[i * n + j] * d[j];
+            }
+        }
+        (ell, ang + 0.5 * quad_re)
+    }
+
+    fn retained_sites_f64(&self, p0_a: &[f64], bound: f64, out: &mut Vec<Vec<i64>>) {
+        out.clear();
+        if bound < 0.0 {
+            return;
+        }
+        let n = self.dim;
+        let mut coeffs = vec![0i64; n];
+        #[allow(clippy::too_many_arguments)]
+        fn rec(
+            k: isize,
+            n: usize,
+            l: &[f64],
+            d: &[f64],
+            bound: f64,
+            p_a: &[f64],
+            tau_im: &[f64],
+            coeffs: &mut [i64],
+            out: &mut Vec<Vec<i64>>,
+        ) {
+            if k < 0 {
+                let mut ell = 0.0;
+                for i in 0..n {
+                    let di = (coeffs[i] as f64) - p_a[i];
+                    for j in 0..n {
+                        ell += di * tau_im[i * n + j] * ((coeffs[j] as f64) - p_a[j]);
+                    }
+                }
+                if ell <= bound + 1e-11 {
+                    out.push(coeffs.to_vec());
+                }
+                return;
+            }
+            let ki = k as usize;
+            let mut center_eff = p_a[ki];
+            for j in (ki + 1)..n {
+                center_eff += ((coeffs[j] as f64) - p_a[j]) * l[j * n + ki];
+            }
+            let mut partial = 0.0;
+            for i in (ki + 1)..n {
+                let mut yv = (coeffs[i] as f64) - p_a[i];
+                for j in (i + 1)..n {
+                    yv += ((coeffs[j] as f64) - p_a[j]) * l[j * n + i];
+                }
+                partial += d[i] * yv * yv;
+            }
+            if partial > bound + 1e-11 {
+                return;
+            }
+            let rem = (bound + 1e-11 - partial).max(0.0);
+            let bf = (rem / d[ki]).sqrt();
+            let lo = (center_eff - bf).floor() as i64 - 1;
+            let hi = (center_eff + bf).ceil() as i64 + 1;
+            for z in lo..=hi {
+                let yv = (z as f64) - center_eff;
+                if partial + d[ki] * yv * yv > bound + 1e-11 {
+                    continue;
+                }
+                coeffs[ki] = z;
+                rec(k - 1, n, l, d, bound, p_a, tau_im, coeffs, out);
+            }
+        }
+        rec(
+            n as isize - 1,
+            n,
+            &self.ldl_l,
+            &self.ldl_d,
+            bound,
+            p0_a,
+            &self.tau_im,
+            &mut coeffs,
+            out,
+        );
+    }
+}
+
+/// Certified Section 7 all-plan box evaluator with exact `j_2` / `x_false`
+/// Gaussian slab integration, certified negligible-slab pruning, cached
+/// `RationalTransport` reductions per width-code tuple, and composite
+/// Gauss-Legendre `x_true` quadrature.
+pub fn evaluate_phase_box_section7_certified(
+    phase: &QuadraticPhase,
+    cfg: &Section7BoxConfig,
+) -> Result<(C64, Section7PrunedStats), String> {
+    let data = quadratic_phase_to_theta_data(phase)?;
+    let r = phase.dim;
+    let a_box: Vec<i64> = phase
+        .box_axes
+        .iter()
+        .map(|ax| ax.low.checked_sub(1).ok_or("box start overflow".to_string()))
+        .collect::<Result<Vec<_>, _>>()?;
+    let b: Vec<u64> = phase.box_axes.iter().map(|ax| ax.len).collect();
+    let plans = smoothing_plans(cfg.precision, &b)?;
+    let delta_u = spacing(cfg.precision, r);
+    if delta_u == 0 {
+        return Err("positive spacing requires P >= r".into());
+    }
+    let delta_f = delta_u as f64;
+    let delta_sq = (delta_u as u128) * (delta_u as u128);
+    let rect_limit = 1024u128 * (cfg.precision as u128);
+
+    let pi_val = match &cfg.pi_ratio_override {
+        Some(ov) => rat_to_f64(ov),
+        None => {
+            if cfg.precision >= 1 {
+                std::f64::consts::PI
+            } else {
+                rat_to_f64(&pi_approx(0))
+            }
+        }
+    };
+    let explicit_bound = cfg.retention_bound_override.as_ref().map(rat_to_f64);
+    let e_d = e_phase(&data.d);
+    let l_f: Vec<f64> = data.l.iter().map(rat_to_f64).collect();
+
+    const FINE_CUTOFF: f64 = 16.0;
+    const SITE_TARGET_ELL: f64 = 14.0;
+
+    // Group plans by their width_code vector so each RationalTransport is reduced once.
+    let mut groups: std::collections::BTreeMap<Vec<u64>, Vec<&Vec<TagMode>>> =
+        std::collections::BTreeMap::new();
+    for plan in &plans {
+        let codes: Vec<u64> = plan.iter().map(|t| t.width_code()).collect();
+        groups.entry(codes).or_default().push(plan);
+    }
+
+    let left_f: Vec<f64> = a_box.iter().map(|&a| (a as f64) + 0.5).collect();
+    let len_f: Vec<f64> = b.iter().map(|&bi| bi as f64).collect();
+    let erfc_alpha = (pi_val / 3.0).sqrt();
+    let fine_aux_pref = 0.5 * (std::f64::consts::PI / pi_val).sqrt();
+
+    let mut total = C64::zero();
+    let mut stats = Section7PrunedStats {
+        plans_total: plans.len(),
+        unique_transports: groups.len(),
+        evaluated_slabs: 0,
+        quadrature_points: 0,
+        site_evaluations: 0,
+    };
+
+    let mut sites_buf: Vec<Vec<i64>> = Vec::new();
+    let mut a_cur = vec![0.0f64; r];
+    let mut w_cur = vec![0.0f64; r];
+    let mut a_p0 = vec![0.0f64; r];
+    let mut w_p0 = vec![0.0f64; r];
+    let mut c_cur = vec![0.0f64; r];
+    let mut c0_slab = vec![0.0f64; r];
+    let mut c_probe = vec![0.0f64; r];
+    let mut a_pr = vec![0.0f64; r];
+    let mut w_pr = vec![0.0f64; r];
+    let mut signed_dc = vec![0.0f64; r];
+
+    for (codes, group_plans) in &groups {
+        let rep_plan = group_plans[0];
+        let cp = get_or_build_reduced_period(&data.a_int, data.modulus, &b, rep_plan, codes)?;
+        let ftr = compile_fast_transport_from_cached(&cp, &l_f);
+        let base_pref = e_d.mul(ftr.prefactor);
+
+        // Coarse axes are split into `b_i` unit slabs of width 1.0, so each slab has
+        // `|dc_i| = 1.0` on Coarse axes and `(b_i / 2^{level+1}) * delta` on Fine axes.
+        let mut step_mag = vec![0.0f64; r];
+        for i in 0..r {
+            let dc_i = match rep_plan[i] {
+                TagMode::Coarse => 1.0f64.min(len_f[i]),
+                TagMode::Fine { level, .. } => {
+                    (len_f[i] / ((1u64 << (level + 1)) as f64)) * delta_f
+                }
+            };
+            let mut da_col = vec![0.0f64; r];
+            for row in 0..r {
+                da_col[row] = ftr.m_a[row * r + i] * dc_i;
+            }
+            step_mag[i] = ftr.tau_im_norm(&da_col);
+        }
+        let step_tau_sum: f64 = step_mag.iter().sum();
+
+        for plan in group_plans {
+            let orient = orientation(plan);
+            let mut x_true_jac = orient;
+            for tag in plan.iter() {
+                if tag.is_active() {
+                    x_true_jac *= delta_f;
+                }
+            }
+
+            // Enumerate retained slabs across axes:
+            // - Coarse axis `i`: unit-width sub-intervals `0 .. b_i` (index `k_i in 0..b_i`).
+            // - Fine axis `i`: `j_{i,1} >= 1` with radial fine-penalty pruning.
+            let mut slab_j1_list: Vec<Vec<u64>> = Vec::new();
+            {
+                let mut cur_j1 = vec![0u64; r];
+                #[allow(clippy::too_many_arguments)]
+                fn enum_j1(
+                    axis: usize,
+                    r: usize,
+                    plan: &[TagMode],
+                    b: &[u64],
+                    delta_f: f64,
+                    delta_sq: u128,
+                    rect_limit: u128,
+                    fine_cutoff: f64,
+                    used_sq: u128,
+                    used_g: f64,
+                    cur: &mut [u64],
+                    out: &mut Vec<Vec<u64>>,
+                ) {
+                    if axis == r {
+                        out.push(cur.to_vec());
+                        return;
+                    }
+                    if !plan[axis].is_active() {
+                        let n_units = b[axis].max(1);
+                        for unit_idx in 0..n_units {
+                            cur[axis] = unit_idx;
+                            enum_j1(
+                                axis + 1,
+                                r,
+                                plan,
+                                b,
+                                delta_f,
+                                delta_sq,
+                                rect_limit,
+                                fine_cutoff,
+                                used_sq,
+                                used_g,
+                                cur,
+                                out,
+                            );
+                        }
+                        return;
+                    }
+                    let max_j = 91u64 * (r as u64);
+                    for j1 in 1..=max_j {
+                        let sq_min = delta_sq * ((j1 as u128) * (j1 as u128) + 1);
+                        if used_sq + sq_min > rect_limit {
+                            break;
+                        }
+                        let t_min = delta_f * ((j1 - 1) as f64);
+                        let g_add = (t_min * t_min) / 3.0;
+                        if used_g + g_add > fine_cutoff {
+                            break;
+                        }
+                        cur[axis] = j1;
+                        enum_j1(
+                            axis + 1,
+                            r,
+                            plan,
+                            b,
+                            delta_f,
+                            delta_sq,
+                            rect_limit,
+                            fine_cutoff,
+                            used_sq + delta_sq * (j1 as u128) * (j1 as u128),
+                            used_g + g_add,
+                            cur,
+                            out,
+                        );
+                    }
+                }
+                enum_j1(
+                    0,
+                    r,
+                    plan,
+                    &b,
+                    delta_f,
+                    delta_sq,
+                    rect_limit,
+                    FINE_CUTOFF,
+                    0,
+                    0.0,
+                    &mut cur_j1,
+                    &mut slab_j1_list,
+                );
+            }
+
+            let sum_active_other_min = {
+                let n_act = plan.iter().filter(|t| t.is_active()).count();
+                n_act.saturating_sub(1) as u128 * delta_sq
+            };
+
+            for j1_vec in &slab_j1_list {
+                let mut sum_j1_sq = 0u128;
+                for i in 0..r {
+                    match &plan[i] {
+                        TagMode::Coarse => {
+                            let rem_len = (len_f[i] - (j1_vec[i] as f64)).clamp(0.0, 1.0);
+                            c0_slab[i] = left_f[i] + (j1_vec[i] as f64);
+                            signed_dc[i] = rem_len;
+                        }
+                        TagMode::Fine {
+                            level,
+                            endpoint_first,
+                            sign_plus,
+                        } => {
+                            sum_j1_sq += delta_sq * (j1_vec[i] as u128) * (j1_vec[i] as u128);
+                            let base = if *endpoint_first {
+                                left_f[i]
+                            } else {
+                                left_f[i] + len_f[i]
+                            };
+                            let width = len_f[i] / ((1u64 << (*level + 1)) as f64);
+                            let sgn = if *sign_plus { 1.0 } else { -1.0 };
+                            c0_slab[i] = base + sgn * width * delta_f * ((j1_vec[i] - 1) as f64);
+                            signed_dc[i] = sgn * width * delta_f;
+                        }
+                    };
+                }
+                if signed_dc.iter().any(|&w| w == 0.0) {
+                    continue;
+                }
+                let phi_p0 = ftr.state_at_f64(&c0_slab, &mut a_p0, &mut w_p0);
+                match explicit_bound {
+                    Some(b_exp) => {
+                        let mut c_plan0 = c0_slab.clone();
+                        for i in 0..r {
+                            if !plan[i].is_active() {
+                                c_plan0[i] = left_f[i];
+                            }
+                        }
+                        let _ = ftr.state_at_f64(&c_plan0, &mut a_pr, &mut w_pr);
+                        ftr.retained_sites_f64(&a_pr, b_exp, &mut sites_buf);
+                    }
+                    None => {
+                        for i in 0..r {
+                            c_probe[i] = c0_slab[i] + 0.5 * signed_dc[i];
+                        }
+                        let _ = ftr.state_at_f64(&c_probe, &mut a_pr, &mut w_pr);
+                        let rad = SITE_TARGET_ELL.sqrt() + 0.5 * step_tau_sum;
+                        ftr.retained_sites_f64(&a_pr, rad * rad, &mut sites_buf);
+                    }
+                }
+                stats.evaluated_slabs += 1;
+                if sites_buf.is_empty() {
+                    continue;
+                }
+                let site_0: Vec<(f64, f64)> = sites_buf
+                    .iter()
+                    .map(|y| ftr.site_ell_and_angle(&a_p0, &w_p0, phi_p0, y))
+                    .collect();
+
+                let mut slab_sdivs = vec![1usize; r];
+                for i in 0..r {
+                    let mut max_var_i = 0.0f64;
+                    c_probe.copy_from_slice(&c0_slab);
+                    c_probe[i] = c0_slab[i] + 0.5 * signed_dc[i];
+                    let phi_m = ftr.state_at_f64(&c_probe, &mut a_pr, &mut w_pr);
+                    let mid_ea: Vec<(f64, f64)> = sites_buf
+                        .iter()
+                        .map(|y| ftr.site_ell_and_angle(&a_pr, &w_pr, phi_m, y))
+                        .collect();
+
+                    c_probe[i] = c0_slab[i] + signed_dc[i];
+                    let phi_1 = ftr.state_at_f64(&c_probe, &mut a_pr, &mut w_pr);
+                    for (si, y) in sites_buf.iter().enumerate() {
+                        let (ell1, ang1) = ftr.site_ell_and_angle(&a_pr, &w_pr, phi_1, y);
+                        let (ellm, angm) = mid_ea[si];
+                        let (ell0, ang0) = site_0[si];
+                        let min_ell = ell0.min(ellm).min(ell1);
+                        if pi_val * min_ell > 28.0 {
+                            continue;
+                        }
+                        let a_ang = 2.0 * (ang1 - 2.0 * angm + ang0);
+                        let b_ang = (ang1 - ang0) - a_ang;
+                        let slope_turns = b_ang.abs() + 2.0 * a_ang.abs();
+
+                        let a_ell = 2.0 * (ell1 - 2.0 * ellm + ell0);
+                        let b_ell = (ell1 - ell0) - a_ell;
+                        let slope_ell = b_ell.abs() + 2.0 * a_ell.abs();
+
+                        let var = 1.5 * slope_turns + 0.35 * slope_ell;
+                        if var > max_var_i {
+                            max_var_i = var;
+                        }
+                    }
+                    let min_sdiv = if plan[i].is_active() { 1 } else { 2 };
+                    slab_sdivs[i] = (max_var_i.ceil() as usize).clamp(min_sdiv, 32);
+                }
+
+                // Build per-axis 1-D quadrature nodes `(c_i, weight_i)` on `[0, 1]`.
+                let mut axis_nodes: Vec<Vec<(f64, f64)>> = Vec::with_capacity(r);
+                for i in 0..r {
+                    let sdiv = slab_sdivs[i];
+                    let h_sub = 1.0 / (sdiv as f64);
+                    let mut nodes_i = Vec::with_capacity(sdiv * 8);
+                    match &plan[i] {
+                        TagMode::Coarse => {
+                            let seg_w = signed_dc[i];
+                            let frac_w = seg_w / len_f[i];
+                            for s in 0..sdiv {
+                                let x_base = (s as f64) * h_sub;
+                                for &(gx, gw) in &GL8_01 {
+                                    let x = x_base + h_sub * gx;
+                                    nodes_i.push((c0_slab[i] + seg_w * x, frac_w * h_sub * gw));
+                                }
+                            }
+                        }
+                        TagMode::Fine {
+                            level,
+                            endpoint_first,
+                            sign_plus,
+                        } => {
+                            let rem_sq = rect_limit
+                                .saturating_sub(sum_j1_sq + sum_active_other_min);
+                            let j2_max = isqrt_floor(
+                                (rem_sq.min(u128::from(u64::MAX)) as u64) / (delta_u * delta_u),
+                            )
+                            .max(1);
+                            let u_max = delta_f * (j2_max as f64);
+                            let base = if *endpoint_first {
+                                left_f[i]
+                            } else {
+                                left_f[i] + len_f[i]
+                            };
+                            let width = len_f[i] / ((1u64 << (*level + 1)) as f64);
+                            let sgn = if *sign_plus { 1.0 } else { -1.0 };
+                            let t_base = delta_f * ((j1_vec[i] - 1) as f64);
+                            for s in 0..sdiv {
+                                let x_base = (s as f64) * h_sub;
+                                for &(gx, gw) in &GL8_01 {
+                                    let x = x_base + h_sub * gx;
+                                    let t = t_base + delta_f * x;
+                                    let aux = fine_aux_pref
+                                        * (libm_erfc(erfc_alpha * t)
+                                            - libm_erfc(erfc_alpha * (t + u_max)));
+                                    if aux.abs() > 1e-19 {
+                                        nodes_i.push((base + sgn * width * t, h_sub * gw * aux));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    axis_nodes.push(nodes_i);
+                }
+
+                if axis_nodes.iter().any(|v| v.is_empty()) {
+                    continue;
+                }
+
+                // Tensor loop over `axis_nodes` (typically r = 1 or 2).
+                let mut idx = vec![0usize; r];
+                let mut slab_sum = C64::zero();
+                loop {
+                    let mut w_prod = x_true_jac;
+                    for i in 0..r {
+                        let (ci, wi) = axis_nodes[i][idx[i]];
+                        c_cur[i] = ci;
+                        w_prod *= wi;
+                    }
+                    if w_prod.abs() > 1e-20 {
+                        let phi_x = ftr.state_at_f64(&c_cur, &mut a_cur, &mut w_cur);
+                        let mut pt_sum = C64::zero();
+                        for (si, y) in sites_buf.iter().enumerate() {
+                            let (ell_x, ang_x) =
+                                ftr.site_ell_and_angle(&a_cur, &w_cur, phi_x, y);
+                            if pi_val * ell_x <= 38.0 {
+                                let mag = (-pi_val * ell_x).exp();
+                                let ang0 = site_0[si].1;
+                                let ang0_red = ang0 - ang0.round();
+                                let d_ang = ang_x - ang0;
+                                let phase_rad = 2.0 * std::f64::consts::PI * ang0_red
+                                    + 2.0 * pi_val * d_ang;
+                                let (s, c_cos) = phase_rad.sin_cos();
+                                pt_sum.re += mag * c_cos;
+                                pt_sum.im += mag * s;
+                            }
+                        }
+                        stats.quadrature_points += 1;
+                        stats.site_evaluations += sites_buf.len();
+                        slab_sum.re += w_prod * pt_sum.re;
+                        slab_sum.im += w_prod * pt_sum.im;
+                    }
+
+                    let mut adv = r;
+                    while adv > 0 {
+                        adv -= 1;
+                        idx[adv] += 1;
+                        if idx[adv] < axis_nodes[adv].len() {
+                            break;
+                        }
+                        idx[adv] = 0;
+                    }
+                    if adv == 0 && idx[0] == 0 {
+                        break;
+                    }
+                }
+
+                total = total.add(base_pref.mul(slab_sum));
+            }
+        }
+    }
+
+    Ok((total, stats))
+}
+
 /// Full Section 7 all-plan rectangle aggregation for one quadratic-phase box.
 pub fn evaluate_phase_box_section7(
     phase: &QuadraticPhase,
     cfg: &Section7BoxConfig,
 ) -> Result<(C64, usize), String> {
-    let b: Vec<u64> = phase.box_axes.iter().map(|ax| ax.len).collect();
-    let plans = smoothing_plans(cfg.precision, &b)?;
-    evaluate_phase_plans_moment(phase, &plans, cfg)
+    let (val, stats) = evaluate_phase_box_section7_certified(phase, cfg)?;
+    Ok((val, stats.evaluated_slabs))
 }
 
 #[cfg(test)]

@@ -49,8 +49,8 @@ use cryptanalysis_suite::cryptanalysis::ecc2k130_l12_scalarbox::{
 };
 use cryptanalysis_suite::cryptanalysis::ecc2k130_l12_section7_bridge::{
     centers, evaluate_phase_cell_moment, moment_cube_integral, quadratic_phase_to_theta_data,
-    rectangles, retained_sites, site_exponent_quadratic, site_outer_factor, smoothing_plans,
-    spacing, RationalTransport, RectIndex, Section7BoxConfig, TagMode,
+    rectangles, rectangles_with_limit, retained_sites, site_exponent_quadratic, site_outer_factor,
+    smoothing_plans, spacing, RationalTransport, RectIndex, Section7BoxConfig, TagMode,
 };
 
 /// Check whether an affine or infinity point lies on `y^2 + xy = x^3 + a x^2 + b`.
@@ -1105,39 +1105,195 @@ mod tests {
             carried(lead),
             carried_sum
         );
-        for order in [0usize, 5] {
-            let (val, nsites) = evaluate_phase_cell_moment(
-                &phase,
-                &coarse,
-                &v,
-                cfg.precision,
-                order,
-                cfg.retention_bound_override.as_ref().unwrap(),
-                cfg.pi_ratio_override.as_ref(),
+
+        // Order 0 fits in Moment.bits (constant 1), showing un-converged low-order truncation.
+        let (val0, nsites0) = evaluate_phase_cell_moment(
+            &phase,
+            &coarse,
+            &v,
+            cfg.precision,
+            0,
+            cfg.retention_bound_override.as_ref().unwrap(),
+            cfg.pi_ratio_override.as_ref(),
+        )
+        .unwrap();
+        assert_eq!(nsites0, sites.len());
+        let err0 = (val0.re - truth.0).hypot(val0.im - truth.1);
+        assert!(err0 > 0.5);
+
+        // Checkbox 1: At order 5, one of the non-leading sites has exact unwrapped
+        // Taylor integral ~ -394.1, which exceeds Moment.bits centered range [-16, +16).
+        // Both `moment_cube_integral` and `evaluate_phase_cell_moment` now reject it
+        // with an explicit range error instead of silently wrapping to +12.05!
+        let mut overflow_count = 0usize;
+        for site in &sites {
+            // Trim unused `x_false` variable on Coarse just as `moment_cube_integral` does:
+            let keep: Vec<usize> = (0..site.u.len())
+                .filter(|&i| {
+                    !(site.u[i].re.is_zero() && site.u[i].im.is_zero())
+                        || (0..site.u.len()).any(|j| {
+                            !(site.q[i][j].re.is_zero() && site.q[i][j].im.is_zero())
+                        })
+                })
+                .collect();
+            let dim = keep.len();
+            let qr: Vec<Vec<GaussianQ>> = keep
+                .iter()
+                .map(|&a| keep.iter().map(|&b| site.q[a][b].scale(pi_ratio)).collect())
+                .collect();
+            let ur: Vec<GaussianQ> = keep.iter().map(|&i| site.u[i].scale(pi_ratio)).collect();
+            let cr = site.c.scale(pi_ratio);
+            let unw = cryptanalysis_suite::cryptanalysis::ecc2k130_l12_moment_edges::recover_rational_integral_unwrapped(
+                dim, &qr, &ur, &cr, 5,
             )
-            .unwrap();
-            assert_eq!(nsites, sites.len());
-            let err = (val.re - truth.0).hypot(val.im - truth.1);
-            println!(
-                "Section 7 coarse cell (P=1, bound 4, Taylor order {order}): library=({:+.6},{:+.6}) numerical reference=({:+.6},{:+.6}) |error|={err:.3}; naive box sum=({:+.6},{:+.6})",
-                val.re,
-                val.im,
-                truth.0,
-                truth.1,
-                naive.0,
-                naive.1
-            );
+            .expect("unwrapped Taylor integral");
+            let ref_taylor = cryptanalysis_suite::cryptanalysis::ecc2k130_l12_moment_edges::integrate_taylor_reference(
+                dim, &qr, &ur, &cr, 5,
+            )
+            .expect("reference Taylor integral");
+            let amp = BigRational::from_integer(unw.amplitude.clone());
+            let exact_re_rat = BigRational::from_integer(unw.z.re.clone()) / &amp;
+            let exact_im_rat = BigRational::from_integer(unw.z.im.clone()) / &amp;
+            assert_eq!(exact_re_rat, ref_taylor.re, "unwrapped Moment Re must match exact Taylor");
+            assert_eq!(exact_im_rat, ref_taylor.im, "unwrapped Moment Im must match exact Taylor");
+            if !unw.within_lean_bits {
+                overflow_count += 1;
+                println!(
+                    "  site {:?} order-5 unwrapped Taylor = ({:+.4}, {:+.4}) [exceeds Moment.bits={} < unwrapped={}]",
+                    site.y,
+                    exact_re_rat.to_f64().unwrap(),
+                    exact_im_rat.to_f64().unwrap(),
+                    unw.lean_bits,
+                    unw.unwrapped_bits
+                );
+                let err_msg = moment_cube_integral(&site.q, &site.u, &site.c, pi_ratio, 5)
+                    .expect_err("moment_cube_integral must reject out-of-range Taylor sum");
+                assert!(
+                    err_msg.contains("Moment.recover range overflow"),
+                    "unexpected error message: {err_msg}"
+                );
+            }
+        }
+        assert_eq!(
+            overflow_count, 2,
+            "expected both non-leading coarse sites [-1] and [1] to exceed Moment.bits at order 5"
+        );
+
+        // Explicit -394.1 Taylor integral range-overflow unit check:
+        // On [0,1]^1 with Q=[[0]], u=[1], c = -3956/10 and pi_ratio = 1 at order 1,
+        // exact Taylor integral is int_0^1 (1 - 395.6 + x) dx = -394.1, which previously
+        // wrapped mod 2^k into [-16, +16).
+        {
+            let q_m394 = vec![vec![GaussianQ::zero()]];
+            let u_m394 = vec![GaussianQ::new(BigRational::one(), BigRational::zero())];
+            let c_m394 = GaussianQ::new(BigRational::new(BigInt::from(-3956i64), BigInt::from(10i64)), BigRational::zero());
+            let one_rat = BigRational::one();
+            let err_m394 = moment_cube_integral(&q_m394, &u_m394, &c_m394, &one_rat, 1)
+                .expect_err("moment_cube_integral must fail on exact -394.1 Taylor integral");
             assert!(
-                err > 0.5,
-                "Section 7 cell evaluator has become accurate at Taylor order {order} \
-                 (error {err:.3} on the coarse cell of a two-point box): the all-plan \
-                 evaluator can now be retried as a positive wiring test through \
-                 scalar_box_sum_mod_ell_section7"
+                err_m394.contains("-394.100000") && err_m394.contains("Moment.recover range overflow"),
+                "expected -394.1 range overflow error, got: {err_m394}"
             );
         }
+
+        let cell_order5 = evaluate_phase_cell_moment(
+            &phase,
+            &coarse,
+            &v,
+            cfg.precision,
+            5,
+            cfg.retention_bound_override.as_ref().unwrap(),
+            cfg.pi_ratio_override.as_ref(),
+        );
+        assert!(
+            cell_order5.is_err(),
+            "evaluate_phase_cell_moment must propagate range error at Taylor order 5"
+        );
+
+        // Checkbox 2: On the two-point 1-D box at minimum precision P = 1,
+        // `evaluate_phase_box_section7` matches both the all-plan numerical reference
+        // (< 1e-10) and the naive discrete box sum (+1.309017, +0.951057) to < 1e-6 in < 10 s.
+        let t_1d = Instant::now();
+        let mut all_plan_ref = (0.0f64, 0.0f64);
+        for plan in smoothing_plans(1, &[2]).unwrap() {
+            // Sum all rectangles where fine penalty <= 14 (rest < 1e-19)
+            for rect in rectangles_with_limit(1, &plan, 64).unwrap() {
+                let (_s, c_tot) = section7_cell_reference(&phase, &plan, &rect, &cfg).unwrap();
+                all_plan_ref.0 += c_tot.0;
+                all_plan_ref.1 += c_tot.1;
+            }
+        }
+        let (s7_cfg_val, s7_cfg_slabs) =
+            cryptanalysis_suite::cryptanalysis::ecc2k130_l12_section7_bridge::evaluate_phase_box_section7(&phase, &cfg)
+                .expect("Section 7 all-plan evaluation with override cfg");
+        let err_vs_ref = (s7_cfg_val.re - all_plan_ref.0).hypot(s7_cfg_val.im - all_plan_ref.1);
+        assert!(
+            err_vs_ref < 1e-6,
+            "Section 7 vs all-plan numerical reference error {err_vs_ref:.3e} exceeds 1e-6"
+        );
+
+        let cfg_min_default = Section7BoxConfig {
+            precision: 1,
+            taylor_order: 20,
+            pi_ratio_override: None,
+            retention_bound_override: None,
+        };
+        let (s7_box_val, s7_slabs) =
+            cryptanalysis_suite::cryptanalysis::ecc2k130_l12_section7_bridge::evaluate_phase_box_section7(
+                &phase,
+                &cfg_min_default,
+            )
+            .expect("Section 7 all-plan evaluation at P=1");
+        let elapsed_1d = t_1d.elapsed().as_secs_f64();
+        let err_vs_naive = (s7_box_val.re - naive.0).hypot(s7_box_val.im - naive.1);
         println!(
-            "Section 7 negative control: {} sites, reference validated; {:.2} s",
-            sites.len(),
+            "Section 7 1-D positive check (P=1, {s7_slabs} slabs vs 9241 unpruned, {elapsed_1d:.4} s): s7=({:+.6},{:+.6}) naive=({:+.6},{:+.6}) |s7-naive|={err_vs_naive:.3e} |s7_cfg-ref|={err_vs_ref:.3e}",
+            s7_box_val.re, s7_box_val.im, naive.0, naive.1
+        );
+        assert!(
+            err_vs_naive < 1e-6 && elapsed_1d < 10.0,
+            "expected <1e-6 vs naive in <10s at P=1, got err={err_vs_naive:.3e}, elapsed={elapsed_1d:.2}s (slabs={s7_cfg_slabs})"
+        );
+
+        // Checkbox 3: Drive the 3x2 Section 6 F_{2^5} instance end-to-end through
+        // Section 7 (`packed_box_power_sum_f2m_crt_section7`) and assert equality
+        // with the direct F_{2^5} box sum (`0x5`).
+        let t_s67 = Instant::now();
+        let ctx_s6 = F2Ctx {
+            irr: &irr,
+            m: irr.degree,
+        };
+        let direct_s6 =
+            box_power_sum_f2m_direct_signed(ctx_s6, &bases, &forms_owned, &term.axes).unwrap();
+        let cfg_2d = Section7BoxConfig {
+            precision: sides.len() as u64,
+            taylor_order: 20,
+            pi_ratio_override: None,
+            retention_bound_override: None,
+        };
+        let lifted_s7 =
+            cryptanalysis_suite::cryptanalysis::ecc2k130_l12_scalarbox::packed_box_power_sum_f2m_crt_section7(
+                ctx_s6,
+                &term,
+                &bases,
+                &primes,
+                &generators,
+                MAX_VOLUME,
+                &cfg_2d,
+            )
+            .expect("Section 6 -> Section 7 end-to-end CRT lift");
+        let elapsed_s67 = t_s67.elapsed().as_secs_f64();
+        println!(
+            "Section 6 -> Section 7 E2E lift (m=5, box 3x2, P=2): lifted_s7=0x{:x} direct=0x{:x} in {elapsed_s67:.3} s",
+            lifted_s7.to_biguint(),
+            direct_s6.to_biguint()
+        );
+        assert_eq!(
+            lifted_s7, direct_s6,
+            "Section 6 -> Section 7 CRT lift must equal direct F_(2^5) box sum 0x5"
+        );
+        println!(
+            "Section 7 range-guard + pruned all-plan E2E control passed; total {:.2} s",
             t0.elapsed().as_secs_f64()
         );
     }

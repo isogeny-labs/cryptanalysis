@@ -380,6 +380,7 @@ pub fn common_polynomial_denominator(
 /// `bits`, evaluates `pathTotal` over `Z[i]/(2^k)`, and returns the unique
 /// centered Gaussian integer `z` with
 /// `z / amplitude = integrateTaylor(Q,u,c,N)`.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecoveredMomentIntegral {
     pub z: GaussianInt,
     pub denominator: BigInt,
@@ -388,16 +389,96 @@ pub struct RecoveredMomentIntegral {
     pub amplitude: BigInt,
 }
 
-pub fn recover_rational_integral(
+/// Unwrapped exact rational Taylor cube integral together with the certified
+/// check of whether it fits inside Lean `Moment.bits`'s centered range.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnwrappedMomentIntegral {
+    pub z: GaussianInt,
+    pub denominator: BigInt,
+    pub common_scale: u64,
+    pub lean_bits: u64,
+    pub unwrapped_bits: u64,
+    pub amplitude: BigInt,
+    pub within_lean_bits: bool,
+}
+
+fn ceil_nonneg_rat(r: &BigRational) -> BigInt {
+    if *r <= BigRational::zero() {
+        return BigInt::zero();
+    }
+    let num = r.numer();
+    let den = r.denom();
+    (num + den - BigInt::one()) / den
+}
+
+/// Exact rational upper bound on `sup_{x in [0,1]^n} (|Re p(x)| + |Im p(x)|)`
+/// for `p(x) = c + u^T x + x^T Q x`.
+pub fn polynomial_cube_l1_sup_bound(
+    q: &[Vec<GaussianQ>],
+    u: &[GaussianQ],
+    c: &GaussianQ,
+) -> BigRational {
+    use num_traits::Signed;
+    let mut acc = c.re.abs() + c.im.abs();
+    for x in u {
+        acc += x.re.abs() + x.im.abs();
+    }
+    for row in q {
+        for x in row {
+            acc += x.re.abs() + x.im.abs();
+        }
+    }
+    acc
+}
+
+/// Rigorous integer upper bound `B >= 2` on `sup_{x in [0,1]^n} |T_N(p(x))|_1`,
+/// where `T_N(z) = sum_{j=0}^N z^j / j!`. Because `[0,1]^n` has unit volume,
+/// `|integrateTaylor(Q, u, c, N)| <= B` in both real and imaginary parts, so a
+/// modulus with `2 * amplitude * B < 2^k` cannot wrap modulo `2^k`.
+pub fn taylor_cube_integral_abs_bound(
+    q: &[Vec<GaussianQ>],
+    u: &[GaussianQ],
+    c: &GaussianQ,
+    n_order: usize,
+) -> BigInt {
+    let m_rat = polynomial_cube_l1_sup_bound(q, u, c);
+    let m_int = ceil_nonneg_rat(&m_rat);
+    if m_int.is_zero() {
+        return BigInt::from(2u8);
+    }
+    // Compute ceil(sum_{j=0}^N m_int^j / j!) = ceil((sum_{j=0}^N m_int^j * (N!/j!)) / N!)
+    let mut fact_n = BigInt::one();
+    for j in 2..=n_order {
+        fact_n *= BigInt::from(j as u64);
+    }
+    let mut num_sum = BigInt::zero();
+    let mut m_pow = BigInt::one();
+    let mut fact_j = BigInt::one();
+    for j in 0..=n_order {
+        if j > 0 {
+            m_pow *= &m_int;
+            fact_j *= BigInt::from(j as u64);
+        }
+        let scale = &fact_n / &fact_j;
+        num_sum += &m_pow * scale;
+    }
+    let ceil_sum = (&num_sum + &fact_n - BigInt::one()) / &fact_n;
+    (ceil_sum + BigInt::from(2u8)).max(BigInt::from(2u8))
+}
+
+/// Recover the exact unwrapped rational Taylor integral by choosing a certified
+/// non-wrapping `2^k_unwrapped` modulus, while also recording whether the
+/// result lies within Lean's fixed `Moment.bits` centered range.
+pub fn recover_rational_integral_unwrapped(
     n: usize,
     q: &[Vec<GaussianQ>],
     u: &[GaussianQ],
     c: &GaussianQ,
     n_order: usize,
-) -> Result<RecoveredMomentIntegral, String> {
+) -> Result<UnwrappedMomentIntegral, String> {
     use crate::cryptanalysis::ecc2k130_l12_gaussian_int::{
-        centered, recovery_amplitude_big, recovery_bits_big,
-        recover_centered_from_path_total, GaussianInt,
+        centered, nat_clog2_big, recover_centered_from_path_total, recovery_amplitude_big,
+        recovery_bits_big,
     };
     use crate::cryptanalysis::ecc2k130_l12_integral::taylor_denominator_big;
     use crate::cryptanalysis::ecc2k130_l12_transfer::{
@@ -421,12 +502,16 @@ pub fn recover_rational_integral(
     let d_big = taylor_denominator_big(n as u64, &d, n_order as u64);
     let (blocks, verts_q, states) = build_gq_transfer_edges(n, q, u, c, n_order)?;
     let h = common_scale_gq_data(&blocks, &verts_q);
-    let k = recovery_bits_big(n as u64, h, &d_big);
-    let blocks_mod = residue_blocks_from_gq(k, h, &blocks)?;
-    let verts_mod = residue_vector_from_gq(k, h, &verts_q)?;
+    let lean_bits = recovery_bits_big(n as u64, h, &d_big);
+    let abs_bound = taylor_cube_integral_abs_bound(q, u, c, n_order);
+    let guard_bits = (nat_clog2_big(&abs_bound) + 3).max(4);
+    let k_unwrapped = (h * (n as u64 + 1) + nat_clog2_big(&d_big) + guard_bits).max(lean_bits);
+
+    let blocks_mod = residue_blocks_from_gq(k_unwrapped, h, &blocks)?;
+    let verts_mod = residue_vector_from_gq(k_unwrapped, h, &verts_q)?;
     let slots = n_order + n + 1;
     let tr = Transfer {
-        k,
+        k: k_unwrapped,
         states: states.len(),
         slots,
         blocks: blocks_mod,
@@ -442,17 +527,56 @@ pub fn recover_rational_integral(
         .map(|(i, _)| i)
         .collect();
     let path = path_total(n, &tr, &verts_mod, root, &zero_states, n_order + 1)?;
-    let z = recover_centered_from_path_total(k, &d_big, &path.z)?;
-    if !centered(k, &z) {
-        return Err("recovered Gaussian integer is not strictly centered".into());
+    let z = recover_centered_from_path_total(k_unwrapped, &d_big, &path.z)?;
+    if !centered(k_unwrapped, &z) {
+        return Err("unwrapped Gaussian integer violated certified bit bound".into());
     }
+    let within_lean_bits = centered(lean_bits, &z);
     let amplitude = recovery_amplitude_big(n as u64, h, &d_big);
-    Ok(RecoveredMomentIntegral {
+    Ok(UnwrappedMomentIntegral {
         z,
         denominator: d_big,
         common_scale: h,
-        recovery_bits: k,
+        lean_bits,
+        unwrapped_bits: k_unwrapped,
         amplitude,
+        within_lean_bits,
+    })
+}
+
+pub fn recover_rational_integral(
+    n: usize,
+    q: &[Vec<GaussianQ>],
+    u: &[GaussianQ],
+    c: &GaussianQ,
+    n_order: usize,
+) -> Result<RecoveredMomentIntegral, String> {
+    use num_traits::ToPrimitive;
+    let unwrapped = recover_rational_integral_unwrapped(n, q, u, c, n_order)?;
+    if !unwrapped.within_lean_bits {
+        let amp = BigRational::from_integer(unwrapped.amplitude.clone());
+        let re = (BigRational::from_integer(unwrapped.z.re.clone()) / &amp)
+            .to_f64()
+            .unwrap_or(f64::NAN);
+        let im = (BigRational::from_integer(unwrapped.z.im.clone()) / &amp)
+            .to_f64()
+            .unwrap_or(f64::NAN);
+        let max_rep = (BigRational::from_integer(BigInt::one() << (unwrapped.lean_bits - 1)) / &amp)
+            .to_f64()
+            .unwrap_or(f64::NAN);
+        return Err(format!(
+            "Moment.recover range overflow: exact Taylor integral ({re:+.6}, {im:+.6}) at order {n_order} \
+             exceeds Moment.bits centered range (-{max_rep:.3}, +{max_rep:.3}) \
+             (lean_bits={}, unwrapped_bits={})",
+            unwrapped.lean_bits, unwrapped.unwrapped_bits
+        ));
+    }
+    Ok(RecoveredMomentIntegral {
+        z: unwrapped.z,
+        denominator: unwrapped.denominator,
+        common_scale: unwrapped.common_scale,
+        recovery_bits: unwrapped.lean_bits,
+        amplitude: unwrapped.amplitude,
     })
 }
 

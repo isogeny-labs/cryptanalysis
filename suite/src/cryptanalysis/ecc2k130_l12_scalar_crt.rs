@@ -384,6 +384,369 @@ pub fn packed_box_power_sum_f2m_crt(
     box_power_sum_f2m_crt_signed(ctx, bases, &forms_owned, &term.axes, primes)
 }
 
+/// Exact algebraic `(upper_height_sum, min_form_lower)` bounds on `forms` over
+/// the integer box `axes`, computed in `O(|forms| * dim^2)` from interval/corner
+/// bounds with zero box enumeration.
+pub fn algebraic_exponent_bounds(
+    forms: &[RationalQuadratic],
+    axes: &[PackedAxis],
+) -> (BigRational, BigRational) {
+    fn span(upper: &mut BigRational, lower: &mut BigRational, a: BigRational, b: BigRational) {
+        if a >= b {
+            *upper += a;
+            *lower += b;
+        } else {
+            *upper += b;
+            *lower += a;
+        }
+    }
+    let range: Vec<(i128, i128)> = axes
+        .iter()
+        .map(|ax| (ax.low as i128, ax.low as i128 + ax.len as i128 - 1))
+        .collect();
+    let monomial_range = |i: usize, j: usize| -> (i128, i128) {
+        let mut lo = i128::MAX;
+        let mut hi = i128::MIN;
+        for &a in &[range[i].0, range[i].1] {
+            for &b in &[range[j].0, range[j].1] {
+                let p = a * b;
+                lo = lo.min(p);
+                hi = hi.max(p);
+            }
+        }
+        if i == j && range[i].0 <= 0 && 0 <= range[i].1 {
+            lo = lo.min(0);
+        }
+        if i == j {
+            lo = lo.max(0);
+        }
+        (lo, hi)
+    };
+
+    let mut total_upper = BigRational::zero();
+    let mut min_lower: Option<BigRational> = None;
+    for f in forms {
+        let mut upper = f.c0.clone();
+        let mut lower = f.c0.clone();
+        for (i, &(l, h)) in range.iter().enumerate() {
+            span(
+                &mut upper,
+                &mut lower,
+                &f.linear[i] * BigRational::from_integer(BigInt::from(l)),
+                &f.linear[i] * BigRational::from_integer(BigInt::from(h)),
+            );
+            for j in 0..range.len() {
+                let (plo, phi) = monomial_range(i, j);
+                span(
+                    &mut upper,
+                    &mut lower,
+                    &f.q[i][j] * BigRational::from_integer(BigInt::from(plo)),
+                    &f.q[i][j] * BigRational::from_integer(BigInt::from(phi)),
+                );
+            }
+        }
+        total_upper += &upper;
+        min_lower = Some(match min_lower {
+            Some(prev) => prev.min(lower),
+            None => lower,
+        });
+    }
+    (total_upper, min_lower.unwrap_or_else(BigRational::zero))
+}
+
+fn mod_inv_prime(a: u64, p: u64) -> u64 {
+    mod_pow_u64(a % p, p - 2, p)
+}
+
+/// Recover coefficients `0..=degree_bound` of a polynomial `P(X) mod ell` of
+/// degree `<= degree_bound` from `(x_k, y_k)` evaluations via Newton
+/// interpolation in `O(D^2)` field operations.
+pub fn interpolate_poly_coeffs_mod_ell(
+    xs: &[u64],
+    ys: &[u64],
+    ell: u64,
+    degree_bound: usize,
+) -> Result<Vec<u64>, String> {
+    let n = degree_bound + 1;
+    if xs.len() < n || ys.len() < n {
+        return Err("insufficient unit-safe evaluation points for interpolation".into());
+    }
+    // Divided differences dd[k]
+    let mut dd: Vec<u64> = ys[..n].iter().map(|&y| y % ell).collect();
+    for step in 1..n {
+        for k in (step..n).rev() {
+            let num = (dd[k] + ell - dd[k - 1]) % ell;
+            let den = (xs[k] + ell - (xs[k - step] % ell)) % ell;
+            if den == 0 {
+                return Err("duplicate evaluation nodes mod ell".into());
+            }
+            dd[k] = ((num as u128 * mod_inv_prime(den, ell) as u128) % ell as u128) as u64;
+        }
+    }
+    // Convert Newton form to standard basis c[0] + c[1] X + ... + c[n-1] X^{n-1}
+    let mut coeffs = vec![0u64; n];
+    for k in (0..n).rev() {
+        let xk = xs[k] % ell;
+        for j in (1..=n - 1 - k).rev() {
+            let sub = ((coeffs[j] as u128 * xk as u128) % ell as u128) as u64;
+            coeffs[j - 1] = (coeffs[j - 1] + ell - sub) % ell;
+        }
+        // shift up and add dd[k]: P <- P * (X - x_k) + dd[k]
+        // Wait: standard Horner-to-monomial step:
+        // If cur(X) = sum_{j=0}^{deg} c[j] X^j, then cur(X)*(X - x_k) + dd[k]
+        // has new_c[0] = dd[k] - x_k * c[0], new_c[j] = c[j-1] - x_k * c[j].
+        let _ = xk;
+    }
+    // Clean exact Horner-to-monomial expansion:
+    coeffs.fill(0);
+    for k in (0..n).rev() {
+        let xk = xs[k] % ell;
+        let deg = n - 1 - k;
+        for j in (1..=deg).rev() {
+            let prod = ((coeffs[j - 1] as u128) + ell as u128
+                - ((coeffs[j] as u128 * xk as u128) % ell as u128))
+                % (ell as u128);
+            coeffs[j] = prod as u64;
+        }
+        let c0_sub = ((coeffs[0] as u128 * xk as u128) % ell as u128) as u64;
+        coeffs[0] = (dd[k] + ell - c0_sub) % ell;
+    }
+    Ok(coeffs)
+}
+
+/// Deterministically select unit-safe odd auxiliary primes `ell` and primitive
+/// roots `g_ell` for a non-enumerative Section 6 CRT lift.
+pub fn select_unit_safe_auxiliary_primes(
+    m: usize,
+    bases: &[F2mElement],
+    forms: &[RationalQuadratic],
+    axes: &[PackedAxis],
+) -> Result<(Vec<u64>, Vec<u64>), String> {
+    use num_traits::ToPrimitive;
+    for b in bases {
+        if b.is_zero() {
+            return Err("zero field base in select_unit_safe_auxiliary_primes".into());
+        }
+    }
+    let (_upper_sum, min_lower) = algebraic_exponent_bounds(forms, axes);
+    let floor_low = {
+        let q = min_lower.numer() / min_lower.denom();
+        let r = min_lower.numer() % min_lower.denom();
+        if min_lower.numer().is_negative() && !r.is_zero() {
+            q - BigInt::one()
+        } else {
+            q
+        }
+    };
+    let shift = if floor_low.is_negative() {
+        (-floor_low)
+            .to_i64()
+            .ok_or_else(|| "exponent shift overflow".to_string())?
+    } else {
+        0i64
+    };
+    let shifted_forms: Vec<RationalQuadratic> =
+        forms.iter().map(|f| add_constant_form(f, shift)).collect();
+    let (shifted_upper, _) = algebraic_exponent_bounds(&shifted_forms, axes);
+    let h_bound = ((shifted_upper.numer() + shifted_upper.denom() - BigInt::one())
+        / shifted_upper.denom())
+    .to_usize()
+    .ok_or_else(|| "height bound overflow".to_string())?;
+    let degree_bound = h_bound * m;
+
+    let volume: BigUint = axes.iter().map(|a| BigUint::from(a.len)).product();
+    let popcount_max = bases
+        .iter()
+        .map(|b| binary_encoding_digits(b, m).iter().map(|&d| d as u64).sum::<u64>())
+        .max()
+        .unwrap_or(1)
+        .max(1);
+    let coeff_bound = &volume * BigUint::from(popcount_max).pow(h_bound as u32);
+    let target_modulus = BigUint::from(2u32) * coeff_bound + BigUint::one();
+
+    let is_prime = |n: u64| -> bool {
+        if n < 2 {
+            return false;
+        }
+        if n % 2 == 0 {
+            return n == 2;
+        }
+        let mut d = 3u64;
+        while d * d <= n {
+            if n % d == 0 {
+                return false;
+            }
+            d += 2;
+        }
+        true
+    };
+    let primitive_root = |ell: u64| -> u64 {
+        let phi = ell - 1;
+        let mut factors = Vec::new();
+        let mut rem = phi;
+        let mut f = 2u64;
+        while f * f <= rem {
+            if rem % f == 0 {
+                factors.push(f);
+                while rem % f == 0 {
+                    rem /= f;
+                }
+            }
+            f += 1;
+        }
+        if rem > 1 {
+            factors.push(rem);
+        }
+        for g in 2..ell {
+            if factors.iter().all(|&q| mod_pow_u64(g, phi / q, ell) != 1) {
+                return g;
+            }
+        }
+        2
+    };
+
+    let mut primes = Vec::new();
+    let mut gens = Vec::new();
+    let mut prod = BigUint::one();
+    let mut cand = (degree_bound as u64 + 3) | 1;
+    while prod <= target_modulus {
+        if is_prime(cand) && (cand - 1) as usize > degree_bound {
+            let safe_nodes = (1..cand)
+                .filter(|&x| bases.iter().all(|b| digit_eval_mod(b, m, x, cand) != 0))
+                .count();
+            if safe_nodes > degree_bound {
+                primes.push(cand);
+                gens.push(primitive_root(cand));
+                prod *= BigUint::from(cand);
+            }
+        }
+        cand += 2;
+    }
+    Ok((primes, gens))
+}
+
+/// Non-enumerative Section 6 signed box-sum CRT reconstruction with a pluggable
+/// unit-base prime-node evaluator `node(digits, ell, shift)`.
+///
+/// Zero box enumeration occurs anywhere:
+/// - `shift` and `degree_bound` are derived algebraically via `algebraic_exponent_bounds`,
+/// - for each prime `ell`, if all `ell - 1` nonzero points are unit-safe (`digits[rho] != 0`),
+///   each node is evaluated once and `ScalarSelector.residue` extracts all coefficients,
+/// - if some `x in F_ell^*` hits a root of a digit polynomial, `degree_bound + 1` unit-safe
+///   nodes `x_k in F_ell^*` are evaluated and interpolated via exact Newton divided differences.
+pub fn box_power_sum_f2m_crt_signed_non_enumerative_with_node<F>(
+    ctx: F2Ctx<'_>,
+    bases: &[F2mElement],
+    forms: &[RationalQuadratic],
+    axes: &[PackedAxis],
+    primes: &[u64],
+    mut node: F,
+) -> Result<F2mElement, String>
+where
+    F: FnMut(&[u64], u64, i64) -> Result<u64, String>,
+{
+    use num_traits::ToPrimitive;
+    if primes.is_empty() {
+        return Err("no auxiliary primes supplied".into());
+    }
+    if bases.len() != forms.len() {
+        return Err("base/form count mismatch".into());
+    }
+    for b in bases {
+        if b.is_zero() {
+            return Err("signed power sum requires nonzero bases".into());
+        }
+    }
+    let m = ctx.m as usize;
+    let (_, min_lower) = algebraic_exponent_bounds(forms, axes);
+    let floor_low = {
+        let q = min_lower.numer() / min_lower.denom();
+        let r = min_lower.numer() % min_lower.denom();
+        if min_lower.numer().is_negative() && !r.is_zero() {
+            q - BigInt::one()
+        } else {
+            q
+        }
+    };
+    let shift = if floor_low.is_negative() {
+        (-floor_low)
+            .to_i64()
+            .ok_or_else(|| "exponent shift overflow".to_string())?
+    } else {
+        0i64
+    };
+    let shifted_forms: Vec<RationalQuadratic> =
+        forms.iter().map(|f| add_constant_form(f, shift)).collect();
+    let (shifted_upper, _) = algebraic_exponent_bounds(&shifted_forms, axes);
+    let h_bound = ((shifted_upper.numer() + shifted_upper.denom() - BigInt::one())
+        / shifted_upper.denom())
+    .to_usize()
+    .ok_or_else(|| "height bound overflow".to_string())?;
+    let degree_bound = h_bound * m;
+
+    // Evaluate all coefficients mod ell for each prime once (caching node values across i=0..=D).
+    let mut per_prime_coeffs: Vec<Vec<u64>> = Vec::with_capacity(primes.len());
+    for &ell in primes {
+        if ell < 3 || ell % 2 == 0 {
+            return Err("auxiliary modulus must be odd".into());
+        }
+        if degree_bound >= (ell - 1) as usize {
+            return Err(format!(
+                "degree bound {degree_bound} is not below ell-1 for ell={ell}"
+            ));
+        }
+        let mut safe_xs = Vec::with_capacity(degree_bound + 1);
+        let mut safe_ys = Vec::with_capacity(degree_bound + 1);
+        for x in 1..ell {
+            let digits: Vec<u64> = bases.iter().map(|b| digit_eval_mod(b, m, x, ell)).collect();
+            if digits.iter().any(|&d| d % ell == 0) {
+                continue;
+            }
+            let y = node(&digits, ell, shift)?;
+            safe_xs.push(x);
+            safe_ys.push(y);
+            if safe_xs.len() == degree_bound + 1 {
+                break;
+            }
+        }
+        if safe_xs.len() < degree_bound + 1 {
+            return Err(format!(
+                "prime ell={ell} has only {} unit-safe nodes, need {} (choose larger prime)",
+                safe_xs.len(),
+                degree_bound + 1
+            ));
+        }
+        let coeffs_mod_ell =
+            interpolate_poly_coeffs_mod_ell(&safe_xs, &safe_ys, ell, degree_bound)?;
+        per_prime_coeffs.push(coeffs_mod_ell);
+    }
+
+    let mut coeff_bits = Vec::with_capacity(degree_bound + 1);
+    for i in 0..=degree_bound {
+        let residues: Vec<u64> = per_prime_coeffs.iter().map(|c| c[i]).collect();
+        let value = crt_centered(primes, &residues)?;
+        let bit = u8::from(value % BigInt::from(2u8) != BigInt::zero());
+        coeff_bits.push(bit);
+    }
+
+    let alpha = F2mElement::from_bit_positions(&[1], ctx.m);
+    let mut acc = ctx.zero();
+    for &bit in coeff_bits.iter().rev() {
+        acc = ctx.mul(&acc, &alpha);
+        if bit == 1 {
+            acc = ctx.add(&acc, &ctx.one());
+        }
+    }
+    if shift > 0 {
+        for b in bases {
+            let inv = ctx.inv(b);
+            let inv_j = ctx.pow(&inv, &BigUint::from(shift as u64));
+            acc = ctx.mul(&acc, &inv_j);
+        }
+    }
+    Ok(acc)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

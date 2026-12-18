@@ -196,6 +196,8 @@ where
 }
 
 /// Scalar box reconstruction wired to the Section 7 all-plan evaluator.
+/// Uses exact `u = 0` volume identity and conjugate symmetry `S_{m'-u} = conj(S_u)`
+/// on `1 <= u < m' - u` so each conjugate frequency pair requires one Section 7 call.
 pub fn scalar_box_sum_mod_ell_section7(
     term: &PackedTerm,
     ell: u64,
@@ -204,10 +206,245 @@ pub fn scalar_box_sum_mod_ell_section7(
     max_volume: u128,
     cfg: &Section7BoxConfig,
 ) -> Result<u64, String> {
-    scalar_box_sum_mod_ell_with(term, ell, generator, bases, max_volume, |phase| {
-        let (v, _cells) = evaluate_phase_box_section7(phase, cfg)?;
-        Ok((v.re, v.im))
-    })
+    if ell < 3 || ell % 2 == 0 {
+        return Err("ell must be odd prime".into());
+    }
+    let forms = unit_forms(term);
+    if forms.len() != bases.len() {
+        return Err("base count mismatch".into());
+    }
+    let volume: u128 = term.axes.iter().map(|a| a.len as u128).product();
+    if volume > max_volume {
+        return Err(format!(
+            "box volume {volume} exceeds reference limit {max_volume}"
+        ));
+    }
+    for &b in bases {
+        if b % ell == 0 {
+            return Err("zero base".into());
+        }
+    }
+    // Validate precision >= dim even at u = 0 so invalid configs fail fast.
+    if term.axes.is_empty() {
+        return Err("empty box".into());
+    }
+    if crate::cryptanalysis::ecc2k130_l12_section7_bridge::spacing(cfg.precision, term.axes.len()) == 0
+    {
+        return Err("positive spacing requires P >= r".into());
+    }
+
+    let mprime = ell - 1;
+    let mut w = Vec::with_capacity(mprime as usize);
+    let mut cur = 1u64;
+    for _ in 0..mprime {
+        w.push(cur);
+        cur = ((cur as u128 * generator as u128) % ell as u128) as u64;
+    }
+    let fourier_weight = |u: u64| -> (f64, f64) {
+        let pi = std::f64::consts::PI;
+        let mut wu_re = 0.0f64;
+        let mut wu_im = 0.0f64;
+        for (j, &wj) in w.iter().enumerate() {
+            let ang = -2.0 * pi * (u as f64) * (j as f64) / (mprime as f64);
+            wu_re += (wj as f64) * ang.cos();
+            wu_im += (wj as f64) * ang.sin();
+        }
+        (wu_re, wu_im)
+    };
+
+    // u = 0: phase is identically 0, so S_0 = volume exactly without enumeration.
+    let (w0_re, _w0_im) = fourier_weight(0);
+    let mut acc_re = w0_re * (volume as f64);
+
+    let half = mprime / 2;
+    for u in 1..=half {
+        let phase = packed_term_to_phase(term, ell, generator, bases, u)?;
+        let (v, _cells) = evaluate_phase_box_section7(&phase, cfg)?;
+        let (wu_re, wu_im) = fourier_weight(u);
+        let contrib = wu_re * v.re - wu_im * v.im;
+        if u < mprime - u {
+            // Since w_{m' - u} = conj(w_u) and S_{m' - u} = conj(S_u),
+            // Re(w_{m' - u} * S_{m' - u}) == Re(w_u * S_u).
+            acc_re += 2.0 * contrib;
+        } else {
+            acc_re += contrib;
+        }
+    }
+
+    let avg_re = acc_re / (mprime as f64);
+    let rounded = avg_re.round();
+    if !rounded.is_finite() {
+        return Err("non-finite Fourier reconstruction".into());
+    }
+    let z_mod = (rounded as i128).rem_euclid(ell as i128) as u64;
+    let mut prod_bases = 1u64;
+    for &b in bases {
+        prod_bases = ((prod_bases as u128 * (b % ell) as u128) % ell as u128) as u64;
+    }
+    let inv_prod = mod_pow(prod_bases, -1, ell);
+    Ok(((z_mod as u128 * inv_prod as u128) % ell as u128) as u64)
+}
+
+/// Non-enumerative packed-term auxiliary-prime CRT reconstruction in `F_{2^m}`
+/// driven by a caller-supplied `QuadraticPhase` evaluator (zero box enumeration).
+pub fn packed_box_power_sum_f2m_crt_fourier<F>(
+    ctx: crate::cryptanalysis::ecc2k130_l12::F2Ctx<'_>,
+    term: &PackedTerm,
+    bases_in_field: &[crate::binary_ecc::f2m::F2mElement],
+    primes: &[u64],
+    generators: &[u64],
+    max_volume: u128,
+    mut phase_eval: F,
+) -> Result<crate::binary_ecc::f2m::F2mElement, String>
+where
+    F: FnMut(&QuadraticPhase) -> Result<(f64, f64), String>,
+{
+    if primes.len() != generators.len() {
+        return Err("prime/generator count mismatch".into());
+    }
+    let forms_owned: Vec<_> =
+        crate::cryptanalysis::ecc2k130_l12_scalar_crt::packed_unit_forms(term)
+            .into_iter()
+            .cloned()
+            .collect();
+    crate::cryptanalysis::ecc2k130_l12_scalar_crt::box_power_sum_f2m_crt_signed_non_enumerative_with_node(
+        ctx,
+        bases_in_field,
+        &forms_owned,
+        &term.axes,
+        primes,
+        |digits, ell, shift| {
+            let idx = primes
+                .iter()
+                .position(|&p| p == ell)
+                .ok_or_else(|| "prime not in generator table".to_string())?;
+            let generator = generators[idx];
+            let orig = scalar_box_sum_mod_ell_with(term, ell, generator, digits, max_volume, |p| {
+                phase_eval(p)
+            })?;
+            let mut val = orig;
+            if shift > 0 {
+                for &d in digits {
+                    val = ((val as u128 * mod_pow(d % ell, shift, ell) as u128) % ell as u128)
+                        as u64;
+                }
+            }
+            Ok(val)
+        },
+    )
+}
+
+/// Non-enumerative Section 6 -> Section 7 packed-term `F_{2^m}` CRT lift
+/// driven end-to-end by `scalar_box_sum_mod_ell_section7` (with Rayon
+/// parallelism across unit-safe prime nodes).
+pub fn packed_box_power_sum_f2m_crt_section7(
+    ctx: crate::cryptanalysis::ecc2k130_l12::F2Ctx<'_>,
+    term: &PackedTerm,
+    bases_in_field: &[crate::binary_ecc::f2m::F2mElement],
+    primes: &[u64],
+    generators: &[u64],
+    max_volume: u128,
+    cfg: &Section7BoxConfig,
+) -> Result<crate::binary_ecc::f2m::F2mElement, String> {
+    use rayon::prelude::*;
+    if primes.len() != generators.len() {
+        return Err("prime/generator count mismatch".into());
+    }
+    let forms_owned: Vec<_> =
+        crate::cryptanalysis::ecc2k130_l12_scalar_crt::packed_unit_forms(term)
+            .into_iter()
+            .cloned()
+            .collect();
+    let m = ctx.m as usize;
+    let (_, min_lower) = crate::cryptanalysis::ecc2k130_l12_scalar_crt::algebraic_exponent_bounds(
+        &forms_owned,
+        &term.axes,
+    );
+    let shift = {
+        use num_traits::{One, Signed, ToPrimitive, Zero};
+        let q = min_lower.numer() / min_lower.denom();
+        let r = min_lower.numer() % min_lower.denom();
+        let fl = if min_lower.numer().is_negative() && !r.is_zero() {
+            q - BigInt::one()
+        } else {
+            q
+        };
+        if fl.is_negative() {
+            (-fl).to_i64().ok_or_else(|| "shift overflow".to_string())?
+        } else {
+            0i64
+        }
+    };
+    let shifted_forms: Vec<_> = forms_owned
+        .iter()
+        .map(|f| {
+            let mut g = f.clone();
+            g.c0 += num_rational::BigRational::from_integer(BigInt::from(shift));
+            g
+        })
+        .collect();
+    let (shifted_upper, _) =
+        crate::cryptanalysis::ecc2k130_l12_scalar_crt::algebraic_exponent_bounds(
+            &shifted_forms,
+            &term.axes,
+        );
+    let h_bound = {
+        use num_traits::{One, ToPrimitive};
+        ((shifted_upper.numer() + shifted_upper.denom() - BigInt::one()) / shifted_upper.denom())
+            .to_usize()
+            .ok_or_else(|| "height bound overflow".to_string())?
+    };
+    let needed_nodes = h_bound * m + 1;
+
+    // Collect the first `needed_nodes` unit-safe `(ell, generator, x, digits)` per prime:
+    let mut tasks: Vec<(u64, u64, u64, Vec<u64>)> = Vec::new();
+    for (&ell, &gen) in primes.iter().zip(generators.iter()) {
+        let mut count = 0usize;
+        for x in 1..ell {
+            let digits: Vec<u64> = bases_in_field
+                .iter()
+                .map(|b| crate::cryptanalysis::ecc2k130_l12_scalar_crt::digit_eval_mod(b, m, x, ell))
+                .collect();
+            if digits.iter().all(|&d| d % ell != 0) {
+                tasks.push((ell, gen, x, digits));
+                count += 1;
+                if count == needed_nodes {
+                    break;
+                }
+            }
+        }
+    }
+
+    let results: Result<Vec<((u64, Vec<u64>), u64)>, String> = tasks
+        .into_par_iter()
+        .map(|(ell, gen, _x, digits)| {
+            let orig =
+                scalar_box_sum_mod_ell_section7(term, ell, gen, &digits, max_volume, cfg)?;
+            Ok(((ell, digits), orig))
+        })
+        .collect();
+    let map: std::collections::HashMap<(u64, Vec<u64>), u64> = results?.into_iter().collect();
+
+    crate::cryptanalysis::ecc2k130_l12_scalar_crt::box_power_sum_f2m_crt_signed_non_enumerative_with_node(
+        ctx,
+        bases_in_field,
+        &forms_owned,
+        &term.axes,
+        primes,
+        |digits, ell, shift| {
+            let orig = *map
+                .get(&(ell, digits.to_vec()))
+                .ok_or_else(|| "missing precomputed Section 7 node".to_string())?;
+            let mut val = orig;
+            if shift > 0 {
+                for &d in digits {
+                    val = ((val as u128 * mod_pow(d % ell, shift, ell) as u128) % ell as u128)
+                        as u64;
+                }
+            }
+            Ok(val)
+        },
+    )
 }
 
 /// Reconstruct a scalar box sum across several auxiliary primes via centered
