@@ -823,7 +823,8 @@ mod cuda {
         code: String,
         compute: (i32, i32),
         sm_count: u32,
-        /// Threads per block.
+        /// Threads per block, 32..=256: the kernel's `__launch_bounds__(256, 5)`
+        /// admits no larger block.
         pub threads: u32,
         /// Resident blocks per multiprocessor to launch for.
         pub blocks_per_sm: u32,
@@ -951,11 +952,15 @@ mod cuda {
                     .collect::<Result<Vec<_>, _>>()
                     .ok()
                     .map(|v| [v[0], v[1], v[2], v[3], v[4]]);
+                // `f4_gf2_decide_batch` is compiled with
+                // `__launch_bounds__(256, 5)`, which the driver upholds by
+                // refusing a larger block: a `CA_F4_THREADS` above 256 is
+                // clamped here rather than passed on to the launch.
                 let threads = std::env::var("CA_F4_THREADS")
                     .ok()
                     .and_then(|v| v.parse().ok())
                     .unwrap_or(256u32)
-                    .clamp(32, 1024);
+                    .clamp(32, 256);
                 let scratch_budget = std::env::var("CA_F4_SCRATCH_MB")
                     .ok()
                     .and_then(|v| v.parse::<usize>().ok())
