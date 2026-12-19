@@ -1224,6 +1224,7 @@ mod fix_sweep_tests {
     }
 
     /// Detector-only variant: runs just the run detector and dumps MM.
+    #[allow(dead_code)]
     fn detector_debug_primitive() -> Primitive {
         let ops = vec![
             ArxOp::AddConst {
