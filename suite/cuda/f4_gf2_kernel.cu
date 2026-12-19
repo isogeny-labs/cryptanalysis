@@ -4,7 +4,8 @@
  * algorithm is in f4_gf2_device.cuh and f4_gf2_echelon.cuh; this file only
  * maps blocks and threads onto them.
  *
- * Launch with any grid and a block of at most 1024 threads.  Block b
+ * Launch with any grid and a block of at most 256 threads, the most the
+ * entry point's `__launch_bounds__(256, 5)` lets the driver start.  Block b
  * decides systems b, b + gridDim.x, ..., each in its own
  * `scratch_words`-word slice of `scratch`.  System s may carry an F5 row
  * mask in skip_bits[skip_start[s] .. skip_start[s + 1]] (see
@@ -22,12 +23,10 @@
 #    include "f4_gf2_echelon.cuh"
 #endif
 
-extern "C" __global__ void f4_gf2_decide_batch(const f4_u64 *terms, const f4_u32 *poly_start,
-                                               const f4_u32 *sys_poly_start, const f4_u32 *sys_meta,
-                                               const f4_u32 *skip_bits, const f4_u32 *skip_start,
-                                               f4_u32 n_systems, f4_u32 max_rows, f4_u32 max_cols,
-                                               f4_u64 *scratch, f4_u64 scratch_words,
-                                               F4Result *results)
+extern "C" __global__ __launch_bounds__(256, 5) void f4_gf2_decide_batch(
+    const f4_u64 *terms, const f4_u32 *poly_start, const f4_u32 *sys_poly_start,
+    const f4_u32 *sys_meta, const f4_u32 *skip_bits, const f4_u32 *skip_start, f4_u32 n_systems,
+    f4_u32 max_rows, f4_u32 max_cols, f4_u64 *scratch, f4_u64 scratch_words, F4Result *results)
 {
     __shared__ F4Shared sh;
     const f4_u32 nt = blockDim.x;

@@ -1,6 +1,7 @@
 # Active research tasks
 
 ## Active items
+- [ ] CUDA kernels and elliptic-net / Riemann-Roch acceleration for Zhang L[1/2] & Stage-2 ECDLP on ECC2K-130 (`ecc2k130/src/ecdlp_phase.cu`, `ecdlp_gate.cu`, `ecdlp_net131.cu`, `ecdlp_rr131.cu`, plus `suite/src/cryptanalysis/ecdlp_tate.rs` and `ecdlp_gate*.rs`) (OpenCode, started 2026-12-16, branch opencode/ecdlp-gate-cuda-20261216, PR #2961) [pcc:unverified]
 - [ ] Implement the elliptic-net/theta L[1/2] ECDLP approach (Zhang 2026 preprint) as Rust modules/binaries in `suite/src/cryptanalysis/ecdlp_l12.rs` and the exact ECC2K-130 binary-field `suite/src/cryptanalysis/ecc2k130_l12.rs` (OpenCode, started 2026-12-15, branch opencode/ecdlp-l12-rust-20261215, PR #2959)
 - [ ] Resolve the trial-drift open item of PR #2795: same-walk attribution study, 17,280 verified solves over 10 trial-semantics configurations, core-Lean congruence and two-row identity (Claude Code via pi orchestrator, started 2026-12-15, branch `research/prime-shifted-m2-trial-drift-20261215`, PR #2947)
 - [ ] Cheon widening regime: larger subgroups and wider relation boxes (`research/prime_field_relation_next_20261211/cheon_widening_regime_20261215`): does the prescribed-lift family ever leave the degree-through-three alias span? Six primes (old r=5,11; new r=17,43,59,71) x bounds {8,16,32}, composed selector+screen instruments, box-arm losslessness reference, frozen P1-P5 (OpenCode, started 2026-12-15, branch research/cheon-widening-regime-20261215) [pcc:unverified]

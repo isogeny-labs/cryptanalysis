@@ -52,6 +52,14 @@ typedef struct {
     f4_u32 reserved;
 } F4Result;
 
+/* Candidate rows each thread owns in stage 4's scans: row tid + k * nt for
+ * k < F4E_OWNED, with its leading column (F4E_NONE: none) and used state
+ * (F4E_USED) in one block-shared word.  A system with more candidate rows,
+ * or a column count that does not fit 15 bits, takes the plain scans. */
+#define F4E_OWNED 2u
+#define F4E_NONE  0xffffu
+#define F4E_USED  0x80000000u
+
 /* Block-shared state.  Scalars that one thread computes and the others
  * read live here, never in registers, so the host emulator sees them too. */
 typedef struct {
@@ -80,6 +88,8 @@ typedef struct {
     f4_u32 n_low, lrank;
     f4_u32 lpivot[65];
     f4_u32 thread_sum[F4_MAX_THREADS];
+    /* Stage 4's per-thread row index (see f4_stage_echelon). */
+    f4_u32 own_lead[F4E_OWNED * F4_MAX_THREADS];
 } F4Shared;
 
 #if defined(__CUDACC__)
@@ -477,23 +487,59 @@ F4_BLOCK_FN void f4_stage_fill(F4Shared *sh, f4_u32 nt, const f4_u64 *terms,
 /* Stage 4: forward elimination over the high columns.  Each round takes
  * the unused row with the smallest (leading column, index) as the pivot, so
  * columns without a pivot cost nothing, and clears that column from every
- * other unused row that leads there. */
+ * other unused row that leads there.
+ *
+ * Each thread's own candidate rows, tid + k * nt for k < F4E_OWNED, keep
+ * their leading column and used state in block-shared arrays, and a
+ * cleared row's new lead is read off the words it just XORed.  So a round
+ * goes to the matrix only for the rows it clears, instead of twice through
+ * every row's index in device memory; the pivots, hence the word count,
+ * are the plain scans'.  A system with more candidate rows than the threads
+ * own, or with a column count that does not fit 16 bits, is scanned
+ * through `lead` and `meta` as before. */
 F4_BLOCK_FN void f4_stage_echelon(F4Shared *sh, f4_u32 nt, f4_u64 *scratch)
 {
     f4_u64 *mat = scratch + sh->off_mat;
     f4_u32 *lead = (f4_u32 *)(scratch + sh->off_lead);
     f4_u32 *meta = (f4_u32 *)(scratch + sh->off_meta);
     const f4_u32 stride = sh->stride;
+    const int owned = sh->n_cand <= nt * F4E_OWNED && sh->n_cols < F4E_NONE;
+    if (owned) {
+        F4_FOR_THREADS(tid)
+            for (f4_u32 k = 0u; k < F4E_OWNED; ++k) {
+                const f4_u32 i = k * F4_MAX_THREADS + tid;
+                const f4_u32 row = tid + k * nt;
+                /* A row the F5 mask left out is marked used from the start,
+                 * exactly as `meta`'s 0x200 bit says. */
+                sh->own_lead[i] =
+                    (row < sh->n_cand && lead[row] != F4_NONE ? lead[row] : F4E_NONE) |
+                    (row < sh->n_cand && (meta[row] & 0x200u) ? F4E_USED : 0u);
+            }
+        F4_END_THREADS
+        F4_SYNC();
+    }
     for (f4_u32 round = 0;; ++round) {
         f4_u32 slot = round % 3u;
         F4_FOR_THREADS(tid)
             if (tid == 0u) sh->best[(slot + 1u) % 3u] = ~0ull;
             f4_u64 mine = ~0ull;
-            for (f4_u32 row = tid; row < sh->n_cand; row += nt) {
-                f4_u32 l = lead[row];
-                if (!(meta[row] & 0x200u) && l < sh->low_start) {
-                    f4_u64 key = ((f4_u64)l << 32) | row;
-                    mine = key < mine ? key : mine;
+            if (owned) {
+                for (f4_u32 k = 0u; k < F4E_OWNED; ++k) {
+                    const f4_u32 i = k * F4_MAX_THREADS + tid;
+                    const f4_u32 row = tid + k * nt;
+                    const f4_u32 l = sh->own_lead[i] & ~F4E_USED;
+                    if (row < sh->n_cand && l < sh->low_start && !(sh->own_lead[i] & F4E_USED)) {
+                        const f4_u64 key = ((f4_u64)l << 32) | row;
+                        mine = key < mine ? key : mine;
+                    }
+                }
+            } else {
+                for (f4_u32 row = tid; row < sh->n_cand; row += nt) {
+                    f4_u32 l = lead[row];
+                    if (!(meta[row] & 0x200u) && l < sh->low_start) {
+                        f4_u64 key = ((f4_u64)l << 32) | row;
+                        mine = key < mine ? key : mine;
+                    }
                 }
             }
             if (mine != ~0ull) F4_ATOMIC_MIN64(&sh->best[slot], mine);
@@ -506,19 +552,57 @@ F4_BLOCK_FN void f4_stage_echelon(F4Shared *sh, f4_u32 nt, f4_u64 *scratch)
         const f4_u32 from = pcol >> 6;
         F4_FOR_THREADS(tid)
             f4_u64 ops_here = 0ull;
-            for (f4_u32 row = tid; row < sh->n_cand; row += nt) {
-                if (row == prow) {
-                    meta[row] |= 0x200u;
-                    continue;
+            if (owned) {
+                for (f4_u32 k = 0u; k < F4E_OWNED; ++k) {
+                    const f4_u32 i = k * F4_MAX_THREADS + tid;
+                    const f4_u32 row = tid + k * nt;
+                    if (row >= sh->n_cand) break;
+                    if (row == prow) {
+                        sh->own_lead[i] |= F4E_USED;
+                        continue;
+                    }
+                    if (sh->own_lead[i] != pcol) continue;
+                    f4_u64 *dst = mat + (f4_u64)row * stride;
+                    const f4_u64 *src = mat + (f4_u64)prow * stride;
+                    f4_u32 nl = F4_NONE;
+                    for (f4_u32 w = from; w < stride; ++w) {
+                        const f4_u64 x = dst[w] ^ src[w];
+                        dst[w] = x;
+                        if (nl == F4_NONE && x != 0ull) nl = w * 64u + F4_CTZ(x);
+                    }
+                    sh->own_lead[i] = nl == F4_NONE ? F4E_NONE : nl;
+                    ops_here += stride - from;
                 }
-                if ((meta[row] & 0x200u) || lead[row] != pcol) continue;
-                f4_u64 *dst = mat + (f4_u64)row * stride;
-                const f4_u64 *src = mat + (f4_u64)prow * stride;
-                for (f4_u32 w = from; w < stride; ++w) dst[w] ^= src[w];
-                ops_here += stride - from;
-                lead[row] = f4_lead(dst, from, stride);
+            } else {
+                for (f4_u32 row = tid; row < sh->n_cand; row += nt) {
+                    if (row == prow) {
+                        meta[row] |= 0x200u;
+                        continue;
+                    }
+                    if ((meta[row] & 0x200u) || lead[row] != pcol) continue;
+                    f4_u64 *dst = mat + (f4_u64)row * stride;
+                    const f4_u64 *src = mat + (f4_u64)prow * stride;
+                    for (f4_u32 w = from; w < stride; ++w) dst[w] ^= src[w];
+                    ops_here += stride - from;
+                    lead[row] = f4_lead(dst, from, stride);
+                }
             }
             if (ops_here) F4_ATOMIC_ADD64(&sh->word_ops, ops_here);
+        F4_END_THREADS
+        F4_SYNC();
+    }
+    if (owned) {
+        /* The index arrays stage 5 reads: the final leads and used marks. */
+        F4_FOR_THREADS(tid)
+            for (f4_u32 k = 0u; k < F4E_OWNED; ++k) {
+                const f4_u32 i = k * F4_MAX_THREADS + tid;
+                const f4_u32 row = tid + k * nt;
+                if (row < sh->n_cand) {
+                    const f4_u32 l = sh->own_lead[i] & ~F4E_USED;
+                    lead[row] = l == F4E_NONE ? F4_NONE : l;
+                    if (sh->own_lead[i] & F4E_USED) meta[row] |= 0x200u;
+                }
+            }
         F4_END_THREADS
         F4_SYNC();
     }
