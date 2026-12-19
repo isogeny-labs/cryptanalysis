@@ -1,5 +1,61 @@
 # Changelog
 
+## [0.1.62](https://github.com/isogeny-labs/cryptanalysis/compare/cryptanalysis-v0.1.61...cryptanalysis-v0.1.62) (2026-12-19)
+
+
+### Features
+
+* **cuda:** Blackwell sm_120 PDP2ht linearized half-trace 2-decomposition kernel for Koblitz curves ([59deddb](https://github.com/isogeny-labs/cryptanalysis/commit/59deddb6d0acaea49e58957b185566a2946ac929))
+* **cuda:** Blackwell sm_120 PDP2ht linearized half-trace 2-decomposition kernel for Koblitz curves ([77313e3](https://github.com/isogeny-labs/cryptanalysis/commit/77313e3f258b5f6acbc722b58af5591b05e7caa3))
+* **ecc2k130:** CUDA engines for Zhang's L[1/2] ECDLP on ECC2K-130 ([ae299f1](https://github.com/isogeny-labs/cryptanalysis/commit/ae299f112b24fcd3066ad0bd89791bb5dfd7f3d7))
+* **ecc2k130:** CUDA engines for Zhang's L[1/2] ECDLP on ECC2K-130 ([b28870a](https://github.com/isogeny-labs/cryptanalysis/commit/b28870af64f83cfb44be129c529b3e5f9bc8a847))
+* **ecdlp-ic:** add Rust ATJCS Hasse-jet & Catalecticant Pure-IC solver ([065d100](https://github.com/isogeny-labs/cryptanalysis/commit/065d100e47967101ba20c386120cb0e987e98891))
+* **graeffe-membership:** replay-check stage (re-runs the panel from the frozen streams and compares every verdict and counter with the published rows) ([390b244](https://github.com/isogeny-labs/cryptanalysis/commit/390b24438758291e6bd8aba0b31547faf5d248be))
+* **highgenus:** specialised k=2 product for odd extension fields behind --fast-fq-mul ([a0cab89](https://github.com/isogeny-labs/cryptanalysis/commit/a0cab890aa9c1550fbf8a0b4801a664165acb3e6))
+* **suite:** Zhang sphere-sum search-layer instrument for the ECC2K-130 family, Stage A protocol frozen ([e334483](https://github.com/isogeny-labs/cryptanalysis/commit/e334483aeb59b22b3bf9d8d48c814636d1aab0bd))
+* **suite:** ZS-1a instrument, minimal common-weight table length H_min(B, h), protocol frozen ([c71fcb5](https://github.com/isogeny-labs/cryptanalysis/commit/c71fcb5601f38c9f0f89adb2a4d6a73099088685))
+* **zhang:** map the L[1/2] sphere-sum constant and score every lever against sqrt 6 ([edd2c19](https://github.com/isogeny-labs/cryptanalysis/commit/edd2c19e96534fed141056c83b95719875a7fc01))
+* **zs2:** the s = d grid runs, and amendment A3 extends it to correlated forms ([3ffabfc](https://github.com/isogeny-labs/cryptanalysis/commit/3ffabfc88fcbe90859355b8a6e5824c58b72e3ae))
+* **zs2:** the scale-group instrument, and amendment A1 on the control ([0ab1d49](https://github.com/isogeny-labs/cryptanalysis/commit/0ab1d49a5b647bd76b2cee2ea7a14d3ee1ca7bf1))
+* **zs2:** the scale-group product does not concentrate - H0 confirmed, H1 and H2 refuted ([ca1c790](https://github.com/isogeny-labs/cryptanalysis/commit/ca1c790fc126ce892e2bc9c575149255c682ddef))
+
+
+### Bug Fixes
+
+* **graeffe-membership:** the replay check re-runs the rho reference too, so its rows are compared instead of reported as a sentinel ([36d72d7](https://github.com/isogeny-labs/cryptanalysis/commit/36d72d72ee004eaed4c9026d190448a444a81100))
+* **pcc:** re-chain this study's two ledger entries onto main's tip ([bb85763](https://github.com/isogeny-labs/cryptanalysis/commit/bb85763545710f4e8857fcce56e4fb7acd0907a6))
+* six confirmed correctness defects from the 2026-12-12 audit ([c91c39b](https://github.com/isogeny-labs/cryptanalysis/commit/c91c39b9d051826e04a9976d15d72fc294da39e1))
+* **test_wide_ffi:** run off-curve predicate checks before caw_free(k1) ([9c85015](https://github.com/isogeny-labs/cryptanalysis/commit/9c850157fc10eb8351638e4acc116ba11c6af0a4))
+
+
+### Performance
+
+* **cuda:** 32-bit binomial fold in PDP2ht batch kernel ([52c05f8](https://github.com/isogeny-labs/cryptanalysis/commit/52c05f837410d8d9e9b6ab650fb2e9b873eb43ff))
+* **cuda:** 32-bit binomial fold in PDP2ht batch kernel ([0d92930](https://github.com/isogeny-labs/cryptanalysis/commit/0d92930a78411a5b569c1846af6eb2ccc9021188))
+* **cuda:** branchless GF(2^n) reduction specializations in PDP2ht batch kernel ([f88eec5](https://github.com/isogeny-labs/cryptanalysis/commit/f88eec5df37badc909dd7d29e25cd0eb2d858e4a))
+* **cuda:** branchless GF(2^n) reduction specializations in PDP2ht batch kernel ([13948e6](https://github.com/isogeny-labs/cryptanalysis/commit/13948e6c35d67d92146e2ee5efd338a681c041de))
+* **cuda:** PDP2ht batch workspace in dynamic smem sized by l, 5 blocks/SM at n=29 ([2d03890](https://github.com/isogeny-labs/cryptanalysis/commit/2d03890c5615ee091ca2502d23ba3d7ef5301458))
+* **cuda:** PDP2ht batch workspace in dynamic smem sized by l, 5 blocks/SM at n=29 ([ec08446](https://github.com/isogeny-labs/cryptanalysis/commit/ec08446eb917a8d78ec62cb6caacdc1d8e3284c4))
+* **cuda:** PDP2ht persistent grid + 5-blocks/SM occupancy, 1.08x on sm_120 ([d0f63c7](https://github.com/isogeny-labs/cryptanalysis/commit/d0f63c7bd9864e9b46fb500fa9a54a9c6996797b))
+* **cuda:** PDP2ht persistent grid + 5-blocks/SM occupancy, 1.08x on sm_120 ([f90f380](https://github.com/isogeny-labs/cryptanalysis/commit/f90f380c8567cf866662b8293e36ad835e7cce6a))
+* **cuda:** single dual-RHS RREF for both eps in PDP2ht batch setup ([fcf190a](https://github.com/isogeny-labs/cryptanalysis/commit/fcf190a290f55615b7850e77717627f022e121d8))
+* **cuda:** single dual-RHS RREF for both eps in PDP2ht batch setup ([1c1b547](https://github.com/isogeny-labs/cryptanalysis/commit/1c1b5470dec902f25de10dfb55974733cbb0c550))
+* **cuda:** split 64-bit reduction extraction to 32-bit funnel shift (K12) ([2c75ead](https://github.com/isogeny-labs/cryptanalysis/commit/2c75eadfb0c2a8796da909f8e13dde633aa0a0e9))
+* **ecc2k130:** 1.22x-1.69x ecdlp-rr131 Gram and fused kernels (103.5 Gmul/s at k=0) ([8f3d9d0](https://github.com/isogeny-labs/cryptanalysis/commit/8f3d9d0c776e3c21bd028dcc77653578d1a07c3d))
+* **ecc2k130:** 1.22x-1.69x ecdlp-rr131 Gram and fused kernels (103.5 Gmul/s at k=0) ([413e293](https://github.com/isogeny-labs/cryptanalysis/commit/413e293081dd170dd70c2aba8a0b82567bb59228))
+* **ecc2k130:** 1.58x-3.93x ecdlp-net131 --sphere-solve via batched multi-bucket GPU launches ([9cd365c](https://github.com/isogeny-labs/cryptanalysis/commit/9cd365c65eeff908374508920294f3ca293b85cf))
+* **ecc2k130:** 1.58x-3.94x ecdlp-net131 --sphere-solve via batched multi-bucket GPU launches ([722090e](https://github.com/isogeny-labs/cryptanalysis/commit/722090e1b9a55dde9b988c85e9171f4c60c90ffb))
+* **ecc2k130:** 6.5x-6.9x ecdlp-gauss131 via zero-stack shared-memory plan and batched phasor recurrence ([edc6a97](https://github.com/isogeny-labs/cryptanalysis/commit/edc6a97e178608c3dfa1bf852345c7ac773cf154))
+* **ecc2k130:** 6.5x-6.9x ecdlp-gauss131 via zero-stack shared-memory plan and batched phasor recurrence ([f1bd1c4](https://github.com/isogeny-labs/cryptanalysis/commit/f1bd1c46e549eeaa247f6557f03024ece57c8558))
+* **f4:** 1.22x f4_gf2_decide_batch echelon via owned-index state and a 48-register cap ([03789f4](https://github.com/isogeny-labs/cryptanalysis/commit/03789f474b68ede2d42b37ce8ca032897d75af60))
+* **f4:** 1.22x f4_gf2_decide_batch echelon via owned-index state and a 48-register cap ([dea3d44](https://github.com/isogeny-labs/cryptanalysis/commit/dea3d448617447647fb85c86dd5404a99fc34f99))
+* **f4:** 1.45x F4 GPU decide stage via pinned staging, 5 blocks/SM, and persistent host packing ([7055459](https://github.com/isogeny-labs/cryptanalysis/commit/7055459b4bee2b1f80be8168c85adbed38d2616b))
+* **f4:** 1.45x F4 GPU decide stage via pinned staging, 5 blocks/SM, and persistent host packing ([07bb3c4](https://github.com/isogeny-labs/cryptanalysis/commit/07bb3c4c77a18d90765fef9b90e88277bf01f7be))
+* **pdp2ht:** CLMUL field mul + chain target init in Koblitz E2E (gen 4-15x, cold 1.7-3.2x) ([01a4a29](https://github.com/isogeny-labs/cryptanalysis/commit/01a4a29e2c63f1533e1333882e1558c7338ee4db))
+* **pdp2ht:** CLMUL field multiplication + chain target init in Koblitz E2E ([76281f8](https://github.com/isogeny-labs/cryptanalysis/commit/76281f81ac1586d85e5d3918b998e63c06ed4355))
+* **pdp2ht:** compile-time-NB byte-table application (K43) ([54b0d9d](https://github.com/isogeny-labs/cryptanalysis/commit/54b0d9d2623fca63fb84715ceb610d05a7954537))
+* **pdp2ht:** compile-time-NB byte-table application (K43) — 1.0788x on n29 cold kernel ([4fff1af](https://github.com/isogeny-labs/cryptanalysis/commit/4fff1aff706ab7660dad506320214ab8e07bdb38))
+
 ## [0.1.61](https://github.com/isogeny-labs/cryptanalysis/compare/cryptanalysis-v0.1.60...cryptanalysis-v0.1.61) (2026-12-10)
 
 
